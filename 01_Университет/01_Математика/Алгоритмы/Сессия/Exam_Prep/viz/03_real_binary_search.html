@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>03. Вещественнозначный бинарный поиск — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .stat { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+  .stat:last-child { border-bottom: none; }
+  .stat .v { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>03. Вещественный бинарный поиск: корень f(x) = x³ + x − 5 = 0 на [0, 3]</h1>
+  <p class="sub">Истинный корень x* ≈ 1.515980. Точность ε = 0.05 → требуется ⌈log₂(3 / 0.05)⌉ = 6 шагов. Инвариант: f(L) ≤ 0 ≤ f(R).</p>
+
+  <div class="controls">
+    <button class="ctrl" id="b0" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="bp" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="bn" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="bl" onclick="go(STEPS.length - 1)">⏭ В конец</button>
+    <span class="progress" id="prog"></span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <svg id="plot" viewBox="0 0 560 340"></svg>
+      <div class="explain" id="explain"></div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:1.05rem;color:#38bdf8">Состояние отрезка [L<sub>k</sub>, R<sub>k</sub>]</h2>
+      <div id="stats"></div>
+      <div style="margin-top:14px">
+        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:6px">Шкала сужения длины Δ<sub>k</sub> = 3 / 2<sup>k</sup>:</div>
+        <svg id="barSvg" viewBox="0 0 360 110"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const f = x => x * x * x + x - 5;
+const X_STAR = 1.5159802277;
+const EPS = 0.05;
+
+const STEPS = [];
+(function build() {
+  let L = 0, R = 3;
+  STEPS.push({ k: 0, L, R, m: null, fm: null, note: "Старт (k=0): f(0) = −5 < 0, f(3) = +25 > 0. По теореме Больцано–Коши на [0, 3] есть корень x*." });
+  for (let k = 1; k <= 6; k++) {
+    const m = (L + R) / 2;
+    const fm = f(m);
+    const oldL = L, oldR = R;
+    let action;
+    if (fm >= 0) { R = m; action = `f(m) = +${fm.toFixed(4)} ≥ 0 → сдвигаем правую границу R ← ${m.toFixed(6)}.`; }
+    else { L = m; action = `f(m) = ${fm.toFixed(4)} < 0 → сдвигаем левую границу L ← ${m.toFixed(6)}.`; }
+    STEPS.push({
+      k, L, R, oldL, oldR, m, fm,
+      note: `Шаг k=${k}: середина [${oldL.toFixed(4)}, ${oldR.toFixed(4)}] равна m = ${m.toFixed(6)}. ${action} Новая длина: ${(R-L).toFixed(6)}.`
+    });
+  }
+  const ans = (L + R) / 2;
+  STEPS.push({
+    k: 6, L, R, m: ans, fm: f(ans), done: true,
+    note: `Готово! Длина R − L = ${(R-L).toFixed(6)} ≤ ε = 0.05. Возвращаем середину x̂ = ${ans.toFixed(6)}; фактическая ошибка |x̂ − x*| = ${Math.abs(ans - X_STAR).toFixed(6)} ≤ (R−L)/2 = ${((R-L)/2).toFixed(6)}.`
+  });
+})();
+
+let step = 0;
+function go(s) { step = Math.max(0, Math.min(STEPS.length - 1, s)); render(); }
+
+function render() {
+  const st = STEPS[step];
+  document.getElementById('prog').textContent = `Шаг ${step + 1} / ${STEPS.length}`;
+  document.getElementById('b0').disabled = step === 0;
+  document.getElementById('bp').disabled = step === 0;
+  document.getElementById('bn').disabled = step === STEPS.length - 1;
+  document.getElementById('bl').disabled = step === STEPS.length - 1;
+
+  // Plot coordinates: x in [0, 3], y in [-8, 26]
+  const padL = 46, padR = 20, padT = 20, padB = 34;
+  const W = 560, H = 340;
+  const tx = x => padL + (x / 3) * (W - padL - padR);
+  const ty = y => H - padB - ((y - (-8)) / (26 - (-8))) * (H - padT - padB);
+
+  let s = '';
+  // grid & axes
+  const y0 = ty(0);
+  s += `<line x1="${padL}" y1="${y0}" x2="${W - padR}" y2="${y0}" stroke="#475569" stroke-width="1.5"/>`;
+  s += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#475569" stroke-width="1.5"/>`;
+  for (let gx = 0; gx <= 3; gx += 0.5) {
+    const px = tx(gx);
+    s += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${H - padB}" stroke="#1e293b" stroke-width="1"/>`;
+    s += `<text x="${px}" y="${H - 12}" text-anchor="middle" fill="#94a3b8" font-size="11">${gx}</text>`;
+  }
+  for (const gy of [-5, 0, 5, 10, 15, 20, 25]) {
+    const py = ty(gy);
+    s += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#1e293b" stroke-width="1"/>`;
+    s += `<text x="${padL - 8}" y="${py + 4}" text-anchor="end" fill="#94a3b8" font-size="11">${gy}</text>`;
+  }
+
+  // Highlight active interval [L, R]
+  const xL = tx(st.L), xR = tx(st.R);
+  s += `<rect x="${xL}" y="${padT}" width="${Math.max(2, xR - xL)}" height="${H - padT - padB}" fill="#38bdf8" opacity="0.16"/>`;
+  s += `<line x1="${xL}" y1="${padT}" x2="${xL}" y2="${H - padB}" stroke="#fb7185" stroke-width="2" stroke-dasharray="5 3"/>`;
+  s += `<line x1="${xR}" y1="${padT}" x2="${xR}" y2="${H - padB}" stroke="#34d399" stroke-width="2" stroke-dasharray="5 3"/>`;
+
+  // Curve f(x)
+  let path = '';
+  for (let i = 0; i <= 150; i++) {
+    const x = (3 * i) / 150;
+    const px = tx(x), py = ty(f(x));
+    path += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+  }
+  s += `<path d="${path}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;
+
+  // True root marker
+  s += `<circle cx="${tx(X_STAR)}" cy="${y0}" r="4.5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>`;
+  s += `<text x="${tx(X_STAR) + 6}" y="${y0 + 15}" fill="#f8fafc" font-size="10.5" font-weight="700">x*≈1.516</text>`;
+
+  // L, R labels
+  s += `<text x="${xL}" y="${padT + 14}" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">L</text>`;
+  s += `<text x="${xR}" y="${padT + 14}" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">R</text>`;
+
+  // m marker
+  if (st.m !== null) {
+    const xm = tx(st.m), ym = ty(st.fm);
+    const col = st.done ? '#34d399' : '#fbbf24';
+    s += `<line x1="${xm}" y1="${y0}" x2="${xm}" y2="${ym}" stroke="${col}" stroke-width="2"/>`;
+    s += `<circle cx="${xm}" cy="${ym}" r="5.5" fill="${col}"/>`;
+    s += `<text x="${xm + 6}" y="${Math.max(30, ym - 6)}" fill="${col}" font-size="11" font-weight="700">${st.done ? 'x̂' : 'm'}</text>`;
+  }
+  document.getElementById('plot').innerHTML = s;
+  document.getElementById('explain').textContent = st.note;
+
+  const len = st.R - st.L;
+  const midNow = (st.L + st.R) / 2;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><span>Итерация k</span><span class="v">${st.k}</span></div>
+    <div class="stat"><span>Левая граница L<sub>k</sub></span><span class="v" style="color:#fb7185">${st.L.toFixed(6)}</span></div>
+    <div class="stat"><span>Правая граница R<sub>k</sub></span><span class="v" style="color:#34d399">${st.R.toFixed(6)}</span></div>
+    <div class="stat"><span>f(L<sub>k</sub>) / f(R<sub>k</sub>)</span><span class="v">${f(st.L).toFixed(3)} / +${f(st.R).toFixed(3)}</span></div>
+    <div class="stat"><span>Длина R<sub>k</sub> − L<sub>k</sub></span><span class="v" style="color:${len<=EPS?'#34d399':'#fbbf24'}">${len.toFixed(6)}</span></div>
+    <div class="stat"><span>Текущая середина (L+R)/2</span><span class="v">${midNow.toFixed(6)}</span></div>
+    <div class="stat"><span>Макс. ошибка (R−L)/2</span><span class="v">≤ ${(len/2).toFixed(6)}</span></div>
+  `;
+
+  // Zoomed bar showing [1.4, 1.8] or full [0, 3]
+  const bw = 320, bx0 = 20;
+  let b = `<line x1="${bx0}" y1="44" x2="${bx0 + bw}" y2="44" stroke="#475569" stroke-width="4" stroke-linecap="round"/>`;
+  const aL = bx0 + (st.L / 3) * bw, aR = bx0 + (st.R / 3) * bw;
+  b += `<line x1="${aL}" y1="44" x2="${aR}" y2="44" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/>`;
+  const axStar = bx0 + (X_STAR / 3) * bw;
+  b += `<circle cx="${axStar}" cy="44" r="4" fill="#f8fafc"/>`;
+  b += `<text x="${bx0}" y="72" fill="#94a3b8" font-size="11">0</text>`;
+  b += `<text x="${bx0 + bw/2}" y="72" text-anchor="middle" fill="#94a3b8" font-size="11">1.5</text>`;
+  b += `<text x="${bx0 + bw}" y="72" text-anchor="end" fill="#94a3b8" font-size="11">3.0</text>`;
+  b += `<text x="${bx0 + bw/2}" y="96" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="700">Δ = 3 / 2^${st.k} = ${len.toFixed(5)} (порог ε = 0.05)</text>`;
+  document.getElementById('barSvg').innerHTML = b;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(STEPS.length - 1);
+});
+render();
+</script>
+</body>
+</html>

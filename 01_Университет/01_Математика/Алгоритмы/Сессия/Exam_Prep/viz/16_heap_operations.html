@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>16. Основные операции бинарной пирамиды — Insert, ExtractMin, DecreaseKey, Erase</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1150px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.98rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.81rem; color: #cbd5e1; white-space: pre-wrap; margin-top: 6px; line-height: 1.5; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .log { margin-top: 10px; background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 0.81rem; }
+  .log-title { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+  .log-item { padding: 3px 6px; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #94a3b8; display: flex; justify-content: space-between; }
+  .log-item.done { color: #34d399; }
+  .log-item.cur { background: #0c4a6e; color: #f8fafc; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>16. Основные операции на бинарной min-пирамиде</h1>
+  <p class="sub">Пошаговая последовательность: <code>Insert(3)</code> → <code>ExtractMin()</code> → <code>DecreaseKey(3, 20→9)</code> → <code>Erase(4)</code> (контрпример с <b>SiftUp</b>!) → <code>IncreaseKey(1, 7→18)</code>.</p>
+
+  <div class="tabs" id="opTabs">
+    <button class="tab active" onclick="jumpOp(0)">1. Insert(3)</button>
+    <button class="tab" onclick="jumpOp(1)">2. ExtractMin()</button>
+    <button class="tab" onclick="jumpOp(2)">3. DecreaseKey(3→9)</button>
+    <button class="tab" onclick="jumpOp(3)">4. Erase(4) [SiftUp!]</button>
+    <button class="tab" onclick="jumpOp(4)">5. IncreaseKey(1→18)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(STEPS.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 16</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Min-куча: дерево + массив</h2>
+      <svg id="heapSvg" viewBox="0 0 680 390"></svg>
+      <div class="legend">
+        <span><span class="dot" style="background:#38bdf8"></span>Активный узел i</span>
+        <span><span class="dot" style="background:#fbbf24"></span>Сравниваемый / извлечённый</span>
+        <span><span class="dot" style="background:#fb7185"></span>Нарушение / swap</span>
+        <span><span class="dot" style="background:#a78bfa"></span>Последний лист (перенос)</span>
+        <span><span class="dot" style="background:#34d399"></span>Операция завершена ✓</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Детали операции</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <div class="log" id="logBox"></div>
+      <p class="hint">Управление: кнопки выше, вкладки операций или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const OP_NAMES = [
+  { name: "Insert(3)", startStep: 0, complexity: "O(log n)" },
+  { name: "ExtractMin()", startStep: 4, complexity: "O(log n)" },
+  { name: "DecreaseKey(3, 20→9)", startStep: 7, complexity: "O(log n)" },
+  { name: "Erase(4) [удаляем 30]", startStep: 10, complexity: "O(log n)" },
+  { name: "IncreaseKey(1, 7→18)", startStep: 13, complexity: "O(log n)" }
+];
+
+const STEPS = [
+  // ---- OP 0: Insert(3) ----
+  {
+    opIdx: 0,
+    title: "Старт: корректная min-куча (n = 6), GetMin() = 4",
+    badge: "GetMin() = 4 (O(1))",
+    badgeColor: "#34d399",
+    arr: [4, 12, 5, 20, 30, 7],
+    cur: 0,
+    compare: [],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [],
+    done: true,
+    returned: "—",
+    code: "// Исходная min-куча: H = [4, 12, 5, 20, 30, 7]\nGetMin() => H[0] == 4  // O(1)\n// Далее выполним Insert(3)",
+    explain: "Начинаем с корректной min-пирамиды из 6 элементов. Корень H[0] = 4 — глобальный минимум за O(1). Сейчас вставим новый ключ 3."
+  },
+  {
+    opIdx: 0,
+    title: "Insert(3): push_back(3) в позицию i = 6",
+    badge: "push_back(3)",
+    badgeColor: "#fb7185",
+    arr: [4, 12, 5, 20, 30, 7, 3],
+    cur: 6,
+    compare: [2],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [[2, 6]],
+    done: false,
+    returned: "—",
+    code: "H.push_back(3);          // H[6] = 3, n = 7\nSiftUp(6);               // parent(6) = ⌊(6-1)/2⌋ = 2\n// H[6] = 3 < H[2] = 5  => swap(6, 2)",
+    explain: "Чтобы сохранить структурное свойство почти полного дерева, добавляем 3 в самый конец массива (индекс i = 6). Нарушено единственное ребро (2, 6): 5 > 3."
+  },
+  {
+    opIdx: 0,
+    title: "Insert(3) → SiftUp: swap(H[6], H[2]), подъём в i = 2",
+    badge: "swap(6, 2)",
+    badgeColor: "#fbbf24",
+    arr: [4, 12, 3, 20, 30, 7, 5],
+    cur: 2,
+    compare: [0],
+    swapPair: [2, 6],
+    movedFrom: null,
+    violatedEdges: [[0, 2]],
+    done: false,
+    returned: "—",
+    code: "swap(H[6], H[2]);        // 3 поднялось в i = 2\ni = 2;                   // parent(2) = ⌊(2-1)/2⌋ = 0\n// H[2] = 3 < H[0] = 4  => swap(2, 0)",
+    explain: "Меняем 3 и 5 местами. Ребро (2, 6) и (2, 5) корректны (3 ≤ 7, 3 ≤ 5), но теперь нарушено ребро (0, 2): 4 > 3. Продолжаем всплытие!"
+  },
+  {
+    opIdx: 0,
+    title: "Insert(3) → SiftUp: swap(H[2], H[0]), корень достигнут!",
+    badge: "Insert(3) готов ✓",
+    badgeColor: "#34d399",
+    arr: [3, 12, 4, 20, 30, 7, 5],
+    cur: 0,
+    compare: [],
+    swapPair: [0, 2],
+    movedFrom: null,
+    violatedEdges: [],
+    done: true,
+    returned: "—",
+    code: "swap(H[2], H[0]);        // 3 стало новым корнем!\ni = 0;                   // i == 0 => выход из SiftUp\n// Новый минимум H[0] = 3",
+    explain: "После второго обмена ключ 3 стал корнем (i = 0). Условие цикла while (i > 0) ложно — Insert(3) завершён за 2 обмена!"
+  },
+
+  // ---- OP 1: ExtractMin() ----
+  {
+    opIdx: 1,
+    title: "ExtractMin(): сохраняем H[0]=3, ставим лист H[6]=5 в корень",
+    badge: "ans = 3; H[0]←H[6]",
+    badgeColor: "#a78bfa",
+    arr: [5, 12, 4, 20, 30, 7],
+    cur: 0,
+    compare: [1, 2],
+    swapPair: null,
+    movedFrom: 6,
+    violatedEdges: [[0, 2]],
+    done: false,
+    returned: "3 (извлекается)",
+    code: "ans = H[0];              // ans = 3\nH[0] = H[6];             // H[0] = 5 (последний лист!)\nH.pop_back();            // n = 6\nSiftDown(0);             // min(H[1]=12, H[2]=4) = 4",
+    explain: "Извлекаем минимум ans = 3. Чтобы не сломать форму дерева, переносим самый последний лист H[6] = 5 в корень H[0] и укорачиваем массив до n = 6. Оба поддерева корня корректны; выбираем меньшего ребёнка: min(12, 4) = 4 (индекс 2)."
+  },
+  {
+    opIdx: 1,
+    title: "ExtractMin() → SiftDown(0): swap(H[0], H[2]), спуск в i = 2",
+    badge: "swap(0, 2)",
+    badgeColor: "#fbbf24",
+    arr: [4, 12, 5, 20, 30, 7],
+    cur: 2,
+    compare: [5],
+    swapPair: [0, 2],
+    movedFrom: null,
+    violatedEdges: [],
+    done: false,
+    returned: "3",
+    code: "swap(H[0], H[2]);        // 4 стало новым корнем\ni = 2;                   // left = 5 < 6, right = 6 >= 6\n// Единственный ребёнок H[5] = 7 >= H[2] = 5 => break!",
+    explain: "Меняем H[0] = 5 и H[2] = 4. Теперь в узле i = 2 есть только левый ребёнок H[5] = 7. Сравниваем: 7 ≥ 5, свойство min-кучи уже выполнено!"
+  },
+  {
+    opIdx: 1,
+    title: "ExtractMin() завершён! Возвращено значение 3",
+    badge: "Вернули 3 ✓",
+    badgeColor: "#34d399",
+    arr: [4, 12, 5, 20, 30, 7],
+    cur: null,
+    compare: [],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [],
+    done: true,
+    returned: "3",
+    code: "return ans;              // возвращено 3\n// Min-куча: [4, 12, 5, 20, 30, 7], новый минимум = 4",
+    explain: "ExtractMin() успешно вернул 3 и восстановил min-кучу за 1 обмен. Текущий минимум в корне снова 4."
+  },
+
+  // ---- OP 2: DecreaseKey(3, 20 -> 9) ----
+  {
+    opIdx: 2,
+    title: "DecreaseKey(pos = 3, 20 → 9): уменьшаем ключ в узле i = 3",
+    badge: "H[3]: 20 → 9",
+    badgeColor: "#fb7185",
+    arr: [4, 12, 5, 9, 30, 7],
+    cur: 3,
+    compare: [1],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [[1, 3]],
+    done: false,
+    returned: "3",
+    code: "H[3] = 9;                // было 20, новый ключ меньше!\nSiftUp(3);               // parent(3) = ⌊(3-1)/2⌋ = 1\n// H[3] = 9 < H[1] = 12 => swap(3, 1)",
+    explain: "Уменьшаем ключ в позиции pos = 3 с 20 до 9. Поскольку ключ уменьшился, рёбра вниз не могут сломаться; нарушилось только ребро вверх (1, 3): 12 > 9."
+  },
+  {
+    opIdx: 2,
+    title: "DecreaseKey → SiftUp(3): swap(H[3], H[1]), проверка с корнем",
+    badge: "swap(3, 1)",
+    badgeColor: "#fbbf24",
+    arr: [4, 9, 5, 12, 30, 7],
+    cur: 1,
+    compare: [0],
+    swapPair: [1, 3],
+    movedFrom: null,
+    violatedEdges: [],
+    done: false,
+    returned: "3",
+    code: "swap(H[3], H[1]);        // 9 поднялось в i = 1\ni = 1;                   // parent(1) = 0 (H[0] = 4)\n// H[1] = 9 >= H[0] = 4 => break!",
+    explain: "После обмена H[1] = 9, H[3] = 12 (и правый брат H[4] = 30 ≥ 9 ✓). Сравниваем с корнем: 9 ≥ 4 — останавливаемся!"
+  },
+  {
+    opIdx: 2,
+    title: "DecreaseKey(3, 9) завершён! Min-куча корректна",
+    badge: "DecreaseKey готов ✓",
+    badgeColor: "#34d399",
+    arr: [4, 9, 5, 12, 30, 7],
+    cur: null,
+    compare: [],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [],
+    done: true,
+    returned: "3",
+    code: "// Куча после DecreaseKey(3, 9): [4, 9, 5, 12, 30, 7]\n// Далее: важный экзаменационный случай Erase(pos = 4)!",
+    explain: "DecreaseKey сработал за 1 обмен. Обратите внимание на массив [4, 9, 5, 12, 30, 7]: сейчас мы удалим узел pos = 4 (ключ 30) и увидим, почему в Erase(pos) одного SiftDown НЕДОСТАТОЧНО!"
+  },
+
+  // ---- OP 3: Erase(4) [SiftUp!] ----
+  {
+    opIdx: 3,
+    title: "Erase(pos = 4): заменяем H[4]=30 на последний лист H[5]=7",
+    badge: "ЛОВУШКА: нужен SiftUp!",
+    badgeColor: "#fb7185",
+    arr: [4, 9, 5, 12, 7],
+    cur: 4,
+    compare: [1],
+    swapPair: null,
+    movedFrom: 5,
+    violatedEdges: [[1, 4]],
+    done: false,
+    returned: "3",
+    code: "// pos = 4 != last (5):\nH[4] = H[5];             // H[4] = 7 (пришёл из правой ветки!)\nH.pop_back();            // n = 5\n// i=4 — лист! SiftDown(4) ничего не сделает!\n// Но H[4]=7 < H[parent(4)]=H[1]=9 => вызываем SiftUp(4)!",
+    explain: "КЛЮЧЕВОЙ ЭКЗАМЕНАЦИОННЫЙ ПРИМЕР! Удалили H[4] = 30, поставили на его место последний лист H[5] = 7. Позиция i = 4 — лист, поэтому SiftDown(4) не сделал бы НИЧЕГО, оставив нарушение 9 > 7! Проверка H[4] < H[1] выбирает ветку SiftUp(4)."
+  },
+  {
+    opIdx: 3,
+    title: "Erase(4) → SiftUp(4): swap(H[4], H[1]), проверка с корнем",
+    badge: "swap(4, 1)",
+    badgeColor: "#fbbf24",
+    arr: [4, 7, 5, 12, 9],
+    cur: 1,
+    compare: [0],
+    swapPair: [1, 4],
+    movedFrom: null,
+    violatedEdges: [],
+    done: false,
+    returned: "3",
+    code: "swap(H[4], H[1]);        // 7 поднялось в i = 1, 9 опустилось в i = 4\ni = 1;                   // parent(1) = 0 (H[0] = 4)\n// H[1] = 7 >= H[0] = 4 => break!",
+    explain: "SiftUp(4) меняет H[4] = 7 и H[1] = 9 (брат H[3] = 12 ≥ 7 ✓). Сравниваем с корнем H[0] = 4: 4 ≤ 7 — выходим из цикла!"
+  },
+  {
+    opIdx: 3,
+    title: "Erase(4) завершён! Свойство min-кучи восстановлено через SiftUp",
+    badge: "Erase(4) готов ✓",
+    badgeColor: "#34d399",
+    arr: [4, 7, 5, 12, 9],
+    cur: null,
+    compare: [],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [],
+    done: true,
+    returned: "3",
+    code: "// Куча после Erase(4): [4, 7, 5, 12, 9], n = 5\n// Запомнить: в Erase(pos) может понадобиться ЛИБО SiftUp, ЛИБО SiftDown!",
+    explain: "Элемент 30 удалён за O(log n) без перестроения кучи. Далее для полноты покажем IncreaseKey(1, 7→18), который требует SiftDown."
+  },
+
+  // ---- OP 4: IncreaseKey(1, 7 -> 18) ----
+  {
+    opIdx: 4,
+    title: "IncreaseKey(pos = 1, 7 → 18): увеличиваем ключ в i = 1",
+    badge: "H[1]: 7 → 18",
+    badgeColor: "#fb7185",
+    arr: [4, 18, 5, 12, 9],
+    cur: 1,
+    compare: [3, 4],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [[1, 3], [1, 4]],
+    done: false,
+    returned: "3",
+    code: "H[1] = 18;               // ключ увеличился (было 7)\nSiftDown(1);             // дети: H[3]=12, H[4]=9\n// Наименьший ребёнок best = 4 (9 < 12); 9 < 18 => swap(1, 4)",
+    explain: "Увеличиваем H[1] с 7 до 18. Ребро вверх (0, 1) осталось корректным (4 ≤ 18), а оба ребра вниз (1, 3) и (1, 4) нарушены. Выбираем наименьшего ребёнка: min(12, 9) = 9 (индекс 4)."
+  },
+  {
+    opIdx: 4,
+    title: "IncreaseKey → SiftDown(1): swap(H[1], H[4]), достигнут лист i = 4",
+    badge: "swap(1, 4)",
+    badgeColor: "#fbbf24",
+    arr: [4, 9, 5, 12, 18],
+    cur: 4,
+    compare: [],
+    swapPair: [1, 4],
+    movedFrom: null,
+    violatedEdges: [],
+    done: false,
+    returned: "3",
+    code: "swap(H[1], H[4]);        // 9 поднялось в i = 1, 18 ушло в лист i = 4\ni = 4;                   // 2*4 + 1 = 9 >= 5 => лист, выход!",
+    explain: "Ключ 9 встал в i = 1 (4 ≤ 9 ≤ 12 и 9 ≤ 18 ✓), а 18 опустилось в лист i = 4. Детей у i = 4 нет — цикл завершён."
+  },
+  {
+    opIdx: 4,
+    title: "Вся серия операций завершена! Итоговая min-куча корректна",
+    badge: "Все 5 операций ✓",
+    badgeColor: "#34d399",
+    arr: [4, 9, 5, 12, 18],
+    cur: null,
+    compare: [],
+    swapPair: null,
+    movedFrom: null,
+    violatedEdges: [],
+    done: true,
+    returned: "3",
+    code: "// Итоговая min-куча: [4, 9, 5, 12, 18], n = 5, GetMin() = 4\n// Все операции отработали за O(log n) и O(1) доп. памяти!",
+    explain: "Мы прошли все основные операции бинарной пирамиды: GetMin O(1), Insert, ExtractMin, DecreaseKey, Erase(pos) (со случаем SiftUp!) и IncreaseKey — каждая за O(log n) и O(1) доппамяти."
+  }
+];
+
+let step = 0;
+
+function go(s) {
+  step = Math.max(0, Math.min(STEPS.length - 1, s));
+  render();
+}
+
+function jumpOp(opIdx) {
+  go(OP_NAMES[opIdx].startStep);
+}
+
+function nodePos(i) {
+  const d = Math.floor(Math.log2(i + 1));
+  const offset = i - (Math.pow(2, d) - 1);
+  const count = Math.pow(2, d);
+  const padX = 64;
+  const usableW = 680 - 2 * padX;
+  const slot = usableW / count;
+  const x = padX + slot * (offset + 0.5);
+  const ys = [46, 120, 196, 260];
+  return { x, y: ys[d], d };
+}
+
+function edgeKey(a, b) { return a < b ? `${a}-${b}` : `${b}-${a}`; }
+
+function renderSvg(st) {
+  const svg = document.getElementById('heapSvg');
+  const n = st.arr.length;
+  const violatedSet = new Set((st.violatedEdges || []).map(([a, b]) => edgeKey(a, b)));
+  const swapSet = new Set(st.swapPair || []);
+  const cmpSet = new Set(st.compare || []);
+
+  let html = '';
+
+  // Ghost slot if an element was just popped (movedFrom)
+  if (st.movedFrom !== null && st.movedFrom === n) {
+    const p = Math.floor((n - 1) / 2);
+    const p1 = nodePos(p);
+    const p2 = nodePos(n);
+    html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    html += `<circle cx="${p2.x}" cy="${p2.y}" r="20" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5 3"/>`;
+    html += `<text x="${p2.x}" y="${p2.y + 4}" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700">pop</text>`;
+    // Dashed transfer arrow to cur
+    if (st.cur !== null) {
+      const dst = nodePos(st.cur);
+      const midX = (p2.x + dst.x) / 2 + 28;
+      const midY = (p2.y + dst.y) / 2 - 22;
+      html += `<path d="M ${p2.x} ${p2.y - 20} Q ${midX} ${midY} ${dst.x + 18} ${dst.y}" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-dasharray="5 3"/>`;
+    }
+  }
+
+  // Edges
+  for (let i = 1; i < n; i++) {
+    const p = Math.floor((i - 1) / 2);
+    const p1 = nodePos(p);
+    const p2 = nodePos(i);
+    const ek = edgeKey(p, i);
+    let stroke = '#334155';
+    let sw = 2;
+    let dash = '';
+    if (st.swapPair && ((st.swapPair[0] === p && st.swapPair[1] === i) || (st.swapPair[0] === i && st.swapPair[1] === p))) {
+      stroke = '#fb7185'; sw = 3.5;
+    } else if (violatedSet.has(ek)) {
+      stroke = '#fb7185'; sw = 3; dash = '6 4';
+    } else if (st.done) {
+      stroke = '#34d399'; sw = 2.4;
+    } else if ((st.cur === p && cmpSet.has(i)) || (st.cur === i && cmpSet.has(p))) {
+      stroke = '#fbbf24'; sw = 2.8;
+    }
+    html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+  }
+
+  // Nodes
+  for (let i = 0; i < n; i++) {
+    const { x, y } = nodePos(i);
+    let fill = '#0f172a', stroke = '#64748b', sw = 2;
+    if (st.done && i === st.cur) {
+      fill = '#064e3b'; stroke = '#34d399'; sw = 3;
+    } else if (st.done) {
+      fill = '#064e3b'; stroke = '#34d399'; sw = 2.2;
+    } else if (i === st.cur) {
+      fill = st.movedFrom !== null ? '#2e1065' : '#0c4a6e';
+      stroke = st.movedFrom !== null ? '#a78bfa' : '#38bdf8';
+      sw = 3;
+    } else if (swapSet.has(i)) {
+      fill = '#4c0519'; stroke = '#fb7185'; sw = 2.8;
+    } else if (cmpSet.has(i)) {
+      fill = '#451a03'; stroke = '#fbbf24'; sw = 2.8;
+    }
+
+    html += `<circle cx="${x}" cy="${y}" r="22" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="800" font-family="ui-monospace, monospace">${st.arr[i]}</text>`;
+    html += `<rect x="${x + 13}" y="${y - 25}" width="20" height="15" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>`;
+    html += `<text x="${x + 23}" y="${y - 14}" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" font-family="ui-monospace, monospace">${i}</text>`;
+  }
+
+  // Array section
+  html += `<line x1="20" y1="252" x2="660" y2="252" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>`;
+  html += `<text x="24" y="274" fill="#94a3b8" font-size="12" font-weight="700">Массив H[0..${n - 1}] (размер n = ${n}, высота H = ⌊log₂ ${n}⌋ = ${Math.floor(Math.log2(n))}):</text>`;
+
+  const maxSlots = 7;
+  const cellW = 74;
+  const cellH = 42;
+  const gap = 8;
+  const totalW = maxSlots * cellW + (maxSlots - 1) * gap;
+  const startX = (680 - totalW) / 2;
+  const arrY = 294;
+
+  for (let i = 0; i < maxSlots; i++) {
+    const cx = startX + i * (cellW + gap);
+    if (i < n) {
+      let fill = '#0f172a', stroke = '#475569', sw = 1.8;
+      if (st.done) { fill = '#064e3b'; stroke = '#34d399'; sw = 2; }
+      else if (i === st.cur) {
+        fill = st.movedFrom !== null ? '#2e1065' : '#0c4a6e';
+        stroke = st.movedFrom !== null ? '#a78bfa' : '#38bdf8';
+        sw = 2.8;
+      } else if (swapSet.has(i)) { fill = '#4c0519'; stroke = '#fb7185'; sw = 2.6; }
+      else if (cmpSet.has(i)) { fill = '#451a03'; stroke = '#fbbf24'; sw = 2.6; }
+      html += `<rect x="${cx}" y="${arrY}" width="${cellW}" height="${cellH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      html += `<text x="${cx + cellW / 2}" y="${arrY + 26}" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800" font-family="ui-monospace, monospace">${st.arr[i]}</text>`;
+      html += `<text x="${cx + cellW / 2}" y="${arrY + cellH + 16}" text-anchor="middle" fill="${i === st.cur ? '#38bdf8' : '#94a3b8'}" font-size="11" font-weight="700" font-family="ui-monospace, monospace">H[${i}]</text>`;
+    } else {
+      const isPopped = st.movedFrom === i;
+      html += `<rect x="${cx}" y="${arrY}" width="${cellW}" height="${cellH}" rx="8" fill="none" stroke="${isPopped ? '#a78bfa' : '#1e293b'}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+      html += `<text x="${cx + cellW / 2}" y="${arrY + 25}" text-anchor="middle" fill="${isPopped ? '#a78bfa' : '#334155'}" font-size="12" font-weight="700">${isPopped ? 'popped' : '—'}</text>`;
+      html += `<text x="${cx + cellW / 2}" y="${arrY + cellH + 16}" text-anchor="middle" fill="#475569" font-size="11" font-family="ui-monospace, monospace">[${i}]</text>`;
+    }
+  }
+
+  // Arc for swapPair or movedFrom
+  if (st.swapPair) {
+    const [a, b] = st.swapPair;
+    const x1 = startX + a * (cellW + gap) + cellW / 2;
+    const x2 = startX + b * (cellW + gap) + cellW / 2;
+    const midX = (x1 + x2) / 2;
+    const yBase = arrY + cellH + 22;
+    html += `<path d="M ${x1} ${yBase} Q ${midX} ${yBase + 24} ${x2} ${yBase}" fill="none" stroke="#fb7185" stroke-width="2.4"/>`;
+  } else if (st.movedFrom !== null && st.cur !== null) {
+    const x1 = startX + st.movedFrom * (cellW + gap) + cellW / 2;
+    const x2 = startX + st.cur * (cellW + gap) + cellW / 2;
+    const midX = (x1 + x2) / 2;
+    const yBase = arrY + cellH + 22;
+    html += `<path d="M ${x1} ${yBase} Q ${midX} ${yBase + 26} ${x2} ${yBase}" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-dasharray="5 3"/>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const st = STEPS[step];
+  const total = STEPS.length;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === total - 1;
+  document.getElementById('btnLast').disabled = step === total - 1;
+
+  document.querySelectorAll('#opTabs .tab').forEach((t, i) => t.classList.toggle('active', i === st.opIdx));
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor};border:1px solid ${st.badgeColor}55">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+  document.getElementById('codeBox').textContent = st.code;
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Текущий минимум H[0]</div><div class="v" style="color:${st.done ? '#34d399' : '#fbbf24'}">${st.arr[0]}</div></div>
+    <div class="metric"><div class="k">Размер n / Высота H</div><div class="v">n = ${st.arr.length}, H = ${Math.floor(Math.log2(st.arr.length))}</div></div>
+    <div class="metric"><div class="k">Извлечено (ExtractMin)</div><div class="v">${st.returned}</div></div>
+    <div class="metric"><div class="k">Статус свойства кучи</div><div class="v" style="color:${st.done ? '#34d399' : '#fb7185'}">${st.done ? 'Корректна ✓' : 'Восстанавливается…'}</div></div>
+  `;
+
+  let logHtml = '<div class="log-title">Журнал операций</div>';
+  OP_NAMES.forEach((op, idx) => {
+    const cls = idx < st.opIdx ? 'done' : (idx === st.opIdx ? 'cur' : '');
+    const mark = idx < st.opIdx ? '✓' : (idx === st.opIdx ? '▶' : '•');
+    logHtml += `<div class="log-item ${cls}"><span>${mark} ${idx + 1}. ${op.name}</span><span>${op.complexity}</span></div>`;
+  });
+  document.getElementById('logBox').innerHTML = logHtml;
+
+  renderSvg(st);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(STEPS.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

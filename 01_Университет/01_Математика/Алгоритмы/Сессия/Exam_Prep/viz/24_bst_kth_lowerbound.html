@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>24. BST — FindKth (порядковая статистика) и LowerBound</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.91rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 700; transition: 0.15s; }
+  .tab:hover { border-color: #64748b; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subtabs { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .subtab-lbl { font-size: 0.8rem; color: var(--muted); font-weight: 700; margin-right: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .subtab { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 0.82rem; font-weight: 600; transition: 0.15s; }
+  .subtab:hover { color: var(--text); border-color: #64748b; }
+  .subtab.active { background: #1e3a5f; border-color: var(--accent); color: #e0f2fe; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.87rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.91rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 11px 14px; border-radius: 6px; margin-top: 11px; font-size: 0.89rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; color: #94a3b8; margin-top: 6px; line-height: 1.52; overflow-x: auto; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; }
+  .code-line.active { background: #0c4a6e; color: #f8fafc; font-weight: 700; border-left: 3px solid var(--accent); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.79rem; color: var(--muted); margin-top: 9px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .formula-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; margin-top: 9px; font-size: 0.83rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; }
+  .inv-bar { background: #0b1220; border: 1px solid #1e3a5f; border-radius: 8px; padding: 8px 11px; margin-top: 8px; font-size: 0.81rem; color: #bae6fd; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .hint { color: var(--muted); font-size: 0.79rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>24. Дополненное BST: порядковая статистика FindKth(k) и LowerBound(x)</h1>
+  <p class="sub">В каждом узле хранится размер поддерева <code>sz(v) = 1 + sz(v.left) + sz(v.right)</code>. Синхронно показано отсортированное разложение <code>Inorder[0..8]</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. FindKth(k) — поиск k-й порядковой статистики (0-индексация)</button>
+    <button class="tab" onclick="selectTab(1)">2. LowerBound(x) — минимальный ключ ≥ x</button>
+  </div>
+
+  <div class="subtabs" id="subtabs"></div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentScenario().steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 4</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Дополненное BST (key | sz)</h2>
+      <svg id="bstSvg" viewBox="0 0 680 438"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Трассировка алгоритма</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="formula-bar" id="formulaBox"></div>
+      <div class="inv-bar" id="invBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const NODES = [
+  { id: 30, key: 30, sz: 9, x: 300, y: 52,  l: 20, r: 60 },
+  { id: 20, key: 20, sz: 3, x: 150, y: 128, l: 10, r: 25 },
+  { id: 60, key: 60, sz: 5, x: 480, y: 128, l: 40, r: 70 },
+  { id: 10, key: 10, sz: 1, x: 85,  y: 206, l: null, r: null },
+  { id: 25, key: 25, sz: 1, x: 215, y: 206, l: null, r: null },
+  { id: 40, key: 40, sz: 3, x: 390, y: 206, l: 35, r: 50 },
+  { id: 70, key: 70, sz: 1, x: 580, y: 206, l: null, r: null },
+  { id: 35, key: 35, sz: 1, x: 325, y: 282, l: null, r: null },
+  { id: 50, key: 50, sz: 1, x: 455, y: 282, l: null, r: null }
+];
+
+const INORDER = [10, 20, 25, 30, 35, 40, 50, 60, 70];
+
+const TABS = [
+  {
+    id: "kth",
+    code: [
+      "Node* FindKth(Node* root, int k) { // 0-индексация",
+      "  if (k < 0 || k >= sz(root)) return nullptr;",
+      "  Node* cur = root;",
+      "  while (cur != nullptr) {",
+      "    int left_sz = sz(cur->left);",
+      "    if (k == left_sz) return cur;",
+      "    if (k < left_sz)  cur = cur->left;",
+      "    else {",
+      "      k = k - left_sz - 1;  // вычитаем left_sz и сам cur!",
+      "      cur = cur->right;",
+      "    }",
+      "  }",
+      "}"
+    ],
+    legend: [
+      ["#38bdf8", "Текущий узел cur"],
+      ["#fbbf24", "Левое поддерево (left_sz)"],
+      ["#fb7185", "Отброшено при шаге вправо"],
+      ["#34d399", "Найденная k-я статистика"]
+    ],
+    scenarios: [
+      {
+        label: "FindKth(k = 6) → 50 (вправо → влево → вправо)",
+        title: "FindKth(root, k = 6)",
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — сравниваем k = 6 с left_sz = 3",
+            badge: "6 > 3 → вправо, k ← 2",
+            badgeColor: "#fb7185",
+            cur: 30, leftRoot: 20, path: [30], dimmed: [], skipped: [10, 20, 25],
+            range: [0, 8], leftRange: [0, 2], pivotIdx: 3, targetIdx: 6,
+            activeLines: [2, 4, 7, 8, 9],
+            formula: "k = 6 > left_sz = 3 ⇒ пропускаем T₂₀ (3 эл.) и узел 30 (1 эл.): k ← 6 - 3 - 1 = 2",
+            inv: "K₆(T₃₀) = K₂(T₆₀) — глобальный индекс 6 стал локальным индексом 2 в T₆₀",
+            metrics: [["cur (sz)", "30 (sz = 9)"], ["left_sz = sz(20)", "3"], ["Текущее k (0-инд)", "6 → 2 (1-инд: 7 → 3)"], ["Переход", "cur = 60 (вправо)"]],
+            explain: "В корне 30 размер левого поддерева left_sz = sz(20) = 3 (ключи 10, 20, 25 занимают позиции 0..2, сам корень 30 стоит на позиции 3). Поскольку k = 6 > 3, ответ в правом поддереве T₆₀ с новым локальным индексом k' = 6 - 3 - 1 = 2."
+          },
+          {
+            title: "Шаг 2: узел 60 — сравниваем k = 2 с left_sz = 3",
+            badge: "2 < 3 → влево, k = 2",
+            badgeColor: "#fbbf24",
+            cur: 60, leftRoot: 40, path: [30, 60], dimmed: [20, 10, 25], skipped: [],
+            range: [4, 8], leftRange: [4, 6], pivotIdx: 7, targetIdx: 6,
+            activeLines: [4, 6],
+            formula: "k = 2 < left_sz = sz(40) = 3 ⇒ ответ в T₄₀, индекс k НЕ меняется (k = 2)",
+            inv: "K₂(T₆₀) = K₂(T₄₀) — левый блок T₄₀ начинается с локальной позиции 0",
+            metrics: [["cur (sz)", "60 (sz = 5)"], ["left_sz = sz(40)", "3"], ["Текущее k (0-инд)", "2 (без изменений)"], ["Переход", "cur = 40 (влево)"]],
+            explain: "В узле 60 (поддерево T₆₀ = [35, 40, 50, 60, 70]) левое поддерево T₄₀ имеет размер left_sz = 3 (локальные позиции 0, 1, 2). Так как k = 2 < 3, мы идём влево к 40, сохраняя k = 2."
+          },
+          {
+            title: "Шаг 3: узел 40 — сравниваем k = 2 с left_sz = 1",
+            badge: "2 > 1 → вправо, k ← 0",
+            badgeColor: "#fb7185",
+            cur: 40, leftRoot: 35, path: [30, 60, 40], dimmed: [20, 10, 25, 70], skipped: [35],
+            range: [4, 6], leftRange: [4, 4], pivotIdx: 5, targetIdx: 6,
+            activeLines: [4, 7, 8, 9],
+            formula: "k = 2 > left_sz = sz(35) = 1 ⇒ вычитаем left_sz + 1 = 2: k ← 2 - 1 - 1 = 0",
+            inv: "K₂(T₄₀) = K₀(T₅₀) — нужен 0-й (минимальный) элемент в T₅₀",
+            metrics: [["cur (sz)", "40 (sz = 3)"], ["left_sz = sz(35)", "1"], ["Текущее k (0-инд)", "2 → 0"], ["Переход", "cur = 50 (вправо)"]],
+            explain: "В узле 40 (T₄₀ = [35, 40, 50]) слева лежит 1 узел (35). Поскольку k = 2 > 1, пропускаем 35 и сам узел 40: k ← 2 - 1 - 1 = 0, и переходим в правого сына cur = 50."
+          },
+          {
+            title: "Шаг 4: узел 50 — совпадение k == left_sz (0 == 0)!",
+            badge: "Ответ: 50 ✓",
+            badgeColor: "#34d399",
+            cur: null, found: 50, path: [30, 60, 40, 50], dimmed: [20, 10, 25, 70, 35], skipped: [],
+            range: [6, 6], leftRange: null, pivotIdx: 6, targetIdx: 6,
+            activeLines: [4, 5],
+            formula: "left_sz = sz(nullptr) = 0; k == left_sz (0 == 0) ⇒ возвращаем узел 50!",
+            inv: "Проверка: Inorder[6] = 50 (строго меньше 50 ровно 6 ключей: 10,20,25,30,35,40) ✓",
+            metrics: [["Найден узел", "50 (idx = 6)"], ["left_sz", "0"], ["k == left_sz", "0 == 0 ✓"], ["Шагов", "4 ≤ h + 1"]],
+            explain: "У листа 50 левого ребёнка нет (left_sz = 0), и текущее k = 0 совпадает с left_sz! Алгоритм возвращает узел 50. Это 6-й (в 0-индексации) или 7-й (в 1-индексации) ключ дерева."
+          }
+        ]
+      },
+      {
+        label: "FindKth(k = 4) → 35 (минимум правого поддерева)",
+        title: "FindKth(root, k = 4)",
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — k = 4 > left_sz = 3",
+            badge: "4 > 3 → вправо, k ← 0",
+            badgeColor: "#fb7185",
+            cur: 30, leftRoot: 20, path: [30], dimmed: [], skipped: [10, 20, 25],
+            range: [0, 8], leftRange: [0, 2], pivotIdx: 3, targetIdx: 4,
+            activeLines: [4, 7, 8, 9],
+            formula: "k = 4 > left_sz = 3 ⇒ k ← 4 - 3 - 1 = 0, уходим вправо в T₆₀",
+            inv: "K₄(T₃₀) = K₀(T₆₀) — теперь ищем минимум в правом поддереве T₆₀!",
+            metrics: [["cur (sz)", "30 (sz = 9)"], ["left_sz", "3"], ["k (0-инд)", "4 → 0"], ["Переход", "cur = 60"]],
+            explain: "Индекс 4 стоит сразу после корня 30 (позиция 3). При переходе вправо k становится 4 - 3 - 1 = 0: дальше алгоритм будет просто спускаться влево до минимума T₆₀."
+          },
+          {
+            title: "Шаг 2: узел 60 — k = 0 < left_sz = 3",
+            badge: "0 < 3 → влево",
+            badgeColor: "#fbbf24",
+            cur: 60, leftRoot: 40, path: [30, 60], dimmed: [20, 10, 25], skipped: [],
+            range: [4, 8], leftRange: [4, 6], pivotIdx: 7, targetIdx: 4,
+            activeLines: [4, 6],
+            formula: "k = 0 < left_sz = sz(40) = 3 ⇒ идём влево к 40, k = 0",
+            inv: "K₀(T₆₀) = K₀(T₄₀)",
+            metrics: [["cur (sz)", "60 (sz = 5)"], ["left_sz", "3"], ["k (0-инд)", "0"], ["Переход", "cur = 40"]],
+            explain: "В 60 слева 3 элемента, а нужно k = 0. Идём в левого сына 40, k не меняется."
+          },
+          {
+            title: "Шаг 3: узел 40 — k = 0 < left_sz = 1",
+            badge: "0 < 1 → влево",
+            badgeColor: "#fbbf24",
+            cur: 40, leftRoot: 35, path: [30, 60, 40], dimmed: [20, 10, 25, 70], skipped: [],
+            range: [4, 6], leftRange: [4, 4], pivotIdx: 5, targetIdx: 4,
+            activeLines: [4, 6],
+            formula: "k = 0 < left_sz = sz(35) = 1 ⇒ идём влево к 35, k = 0",
+            inv: "K₀(T₄₀) = K₀(T₃₅)",
+            metrics: [["cur (sz)", "40 (sz = 3)"], ["left_sz", "1"], ["k (0-инд)", "0"], ["Переход", "cur = 35"]],
+            explain: "У 40 слева ещё есть узел 35 (left_sz = 1 > 0). Спускаемся влево к листу 35."
+          },
+          {
+            title: "Шаг 4: узел 35 — k == left_sz (0 == 0)!",
+            badge: "Ответ: 35 ✓",
+            badgeColor: "#34d399",
+            cur: null, found: 35, path: [30, 60, 40, 35], dimmed: [20, 10, 25, 70, 50], skipped: [],
+            range: [4, 4], leftRange: null, pivotIdx: 4, targetIdx: 4,
+            activeLines: [4, 5],
+            formula: "left_sz = 0 == k = 0 ⇒ возвращаем узел 35 (Inorder[4])!",
+            inv: "Проверка: 35 — медиана 9-элементного дерева (по 4 ключа слева и справа) ✓",
+            metrics: [["Найден узел", "35 (медиана!)"], ["left_sz", "0"], ["k == left_sz", "0 == 0 ✓"], ["Шагов", "4"]],
+            explain: "Нашли 35 — ровно 4-ю (в 0-индексации) статистику, то есть медиану всего дерева из 9 ключей!"
+          }
+        ]
+      },
+      {
+        label: "FindKth(k = 2) → 25 (влево → вправо)",
+        title: "FindKth(root, k = 2)",
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — k = 2 < left_sz = 3",
+            badge: "2 < 3 → влево",
+            badgeColor: "#fbbf24",
+            cur: 30, leftRoot: 20, path: [30], dimmed: [], skipped: [],
+            range: [0, 8], leftRange: [0, 2], pivotIdx: 3, targetIdx: 2,
+            activeLines: [4, 6],
+            formula: "k = 2 < left_sz = sz(20) = 3 ⇒ идём влево в T₂₀, k остаётся 2",
+            inv: "K₂(T₃₀) = K₂(T₂₀)",
+            metrics: [["cur (sz)", "30 (sz = 9)"], ["left_sz", "3"], ["k (0-инд)", "2"], ["Переход", "cur = 20"]],
+            explain: "В корне 30 левое поддерево T₂₀ содержит 3 элемента (позиции 0, 1, 2). Индекс k = 2 строго меньше 3, поэтому переходим влево."
+          },
+          {
+            title: "Шаг 2: узел 20 — k = 2 > left_sz = 1",
+            badge: "2 > 1 → вправо, k ← 0",
+            badgeColor: "#fb7185",
+            cur: 20, leftRoot: 10, path: [30, 20], dimmed: [60, 40, 70, 35, 50], skipped: [10],
+            range: [0, 2], leftRange: [0, 0], pivotIdx: 1, targetIdx: 2,
+            activeLines: [4, 7, 8, 9],
+            formula: "k = 2 > left_sz = sz(10) = 1 ⇒ k ← 2 - 1 - 1 = 0, идём вправо к 25",
+            inv: "K₂(T₂₀) = K₀(T₂₅)",
+            metrics: [["cur (sz)", "20 (sz = 3)"], ["left_sz", "1"], ["k (0-инд)", "2 → 0"], ["Переход", "cur = 25"]],
+            explain: "В узле 20 пропускаем левого сына 10 (1 узел) и сам узел 20 (1 узел): k ← 2 - 1 - 1 = 0, уходим в правого сына 25."
+          },
+          {
+            title: "Шаг 3: узел 25 — k == left_sz (0 == 0)!",
+            badge: "Ответ: 25 ✓",
+            badgeColor: "#34d399",
+            cur: null, found: 25, path: [30, 20, 25], dimmed: [60, 40, 70, 35, 50, 10], skipped: [],
+            range: [2, 2], leftRange: null, pivotIdx: 2, targetIdx: 2,
+            activeLines: [4, 5],
+            formula: "left_sz = 0 == k = 0 ⇒ возвращаем узел 25 (Inorder[2])!",
+            inv: "Проверка: Inorder[2] = 25 (строго меньше ровно 2 ключа: 10, 20) ✓",
+            metrics: [["Найден узел", "25 (idx = 2)"], ["left_sz", "0"], ["k == left_sz", "0 == 0 ✓"], ["Шагов", "3"]],
+            explain: "Совпадение 0 == 0 в узле 25. Ответ найден за 3 шага!"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: "lb",
+    code: [
+      "Node* LowerBound(Node* root, int x) {",
+      "  Node* ans = nullptr;       // лучший кандидат >= x",
+      "  Node* cur = root;",
+      "  while (cur != nullptr) {",
+      "    if (cur->key >= x) {",
+      "      ans = cur;             // поворот ВЛЕВО: обновляем ans!",
+      "      cur = cur->left;",
+      "    } else {",
+      "      cur = cur->right;      // cur и T_{cur.left} < x: отбрасываем",
+      "    }",
+      "  }",
+      "  return ans;",
+      "}"
+    ],
+    legend: [
+      ["#38bdf8", "Текущий узел cur"],
+      ["#a78bfa", "Лучший кандидат ans (≥ x)"],
+      ["#fb7185", "Отброшено (< x)"],
+      ["#34d399", "Итоговый ответ ans"]
+    ],
+    scenarios: [
+      {
+        label: "LowerBound(x = 55) → 60 (нет в дереве; ответ НЕ последний узел!)",
+        title: "LowerBound(root, x = 55)",
+        xQuery: 55,
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — 30 < 55 (поворот вправо)",
+            badge: "30 < 55 → вправо",
+            badgeColor: "#fb7185",
+            cur: 30, ans: null, path: [30], dimmed: [], skipped: [10, 20, 25],
+            lbEligibleFrom: 7,
+            activeLines: [1, 2, 3, 7, 8],
+            formula: "30 < 55 ⇒ 30 и всё T₂₀ = {10, 20, 25} строго < 55; ans остаётся nullptr",
+            inv: "Инвариант: min(+∞, LB(T₃₀, 55)) = min(+∞, LB(T₆₀, 55)) = 60",
+            metrics: [["Запрос x", "55 (нет в BST)"], ["cur", "30 (< 55)"], ["ans", "nullptr (+∞)"], ["Шаг", "cur = 60 (вправо)"]],
+            explain: "Ищем минимальный ключ ≥ 55 (самого 55 в дереве нет!). В корне 30 < 55, поэтому ни 30, ни всё его левое поддерево T₂₀ подойти не могут. Идём вправо, ans не меняется."
+          },
+          {
+            title: "Шаг 2: узел 60 — 60 ≥ 55! Обновляем ans = 60 и идём влево",
+            badge: "Поворот ВЛЕВО → ans = 60!",
+            badgeColor: "#a78bfa",
+            cur: 60, ans: 60, ansUpdated: true, path: [30, 60], dimmed: [20, 10, 25], skipped: [],
+            lbEligibleFrom: 7,
+            activeLines: [4, 5, 6],
+            formula: "60 ≥ 55 ⇒ запоминаем ans = 60 (правое T₇₀ > 60 уже хуже!) и ищем лучше в T₄₀",
+            inv: "Инвариант: min(60, LB(T₄₀, 55)) = min(60, +∞) = 60 ✓",
+            metrics: [["Запрос x", "55"], ["cur", "60 (≥ 55!)"], ["ans", "nullptr → 60 ✓"], ["Шаг", "cur = 40 (влево)"]],
+            explain: "Узел 60 подходит (60 ≥ 55)! Всё его правое поддерево (70) строго больше 60, значит не может быть лучшим ответом. Запоминаем ans = 60 и уходим влево в T₄₀ в надежде найти ключ в [55, 60)."
+          },
+          {
+            title: "Шаг 3: узел 40 — 40 < 55 (поворот вправо, ans = 60 сохраняется)",
+            badge: "40 < 55 → вправо",
+            badgeColor: "#fb7185",
+            cur: 40, ans: 60, path: [30, 60, 40], dimmed: [20, 10, 25, 70], skipped: [35],
+            lbEligibleFrom: 7,
+            activeLines: [7, 8],
+            formula: "40 < 55 ⇒ 40 и T₃₅ < 55 отбрасываем; ans = 60 не меняется",
+            inv: "Инвариант: min(60, LB(T₅₀, 55)) = min(60, +∞) = 60 ✓",
+            metrics: [["Запрос x", "55"], ["cur", "40 (< 55)"], ["ans", "60 (сохранён)"], ["Шаг", "cur = 50 (вправо)"]],
+            explain: "В узле 40 имеем 40 < 55: отбрасываем 40 и левого сына 35, идём вправо к 50. Кандидат ans = 60 сохранён!"
+          },
+          {
+            title: "Шаг 4: узел 50 — 50 < 55 → уход в nullptr!",
+            badge: "50 < 55 → nullptr",
+            badgeColor: "#fb7185",
+            cur: 50, ans: 60, path: [30, 60, 40, 50], dimmed: [20, 10, 25, 70, 35], skipped: [],
+            nullTarget: { from: 50, x: 502, y: 336 },
+            lbEligibleFrom: 7,
+            activeLines: [7, 8],
+            formula: "50 < 55 ⇒ переходим в 50->right = nullptr; заметьте: последний узел 50 < 55!",
+            inv: "Инвариант: min(60, LB(∅, 55)) = min(60, +∞) = 60 ✓",
+            metrics: [["Запрос x", "55"], ["cur", "50 (< 55)"], ["ans", "60"], ["Шаг", "cur = nullptr"]],
+            explain: "Лист 50 тоже меньше 55! Переходим в 50->right = nullptr. Именно этот пример показывает, почему нельзя брать последний посещённый узел (50) — правильный ответ 60 лежит на 2 уровня выше!"
+          },
+          {
+            title: "Финиш: cur == nullptr → возвращаем ans = 60!",
+            badge: "Ответ: 60 ✓",
+            badgeColor: "#34d399",
+            cur: null, ans: 60, done: true, path: [30, 60, 40, 50], dimmed: [20, 10, 25, 70, 35], skipped: [],
+            nullTarget: { from: 50, x: 502, y: 336 },
+            lbEligibleFrom: 7,
+            activeLines: [3, 11],
+            formula: "cur == nullptr ⇒ возвращаем ans = 60 (минимальный ключ ≥ 55)!",
+            inv: "Итог: min(60, +∞) = 60 = LB(T_root, 55) ✓",
+            metrics: [["Запрос x", "55"], ["Возвращено", "узел 60 ✓"], ["Поворотов влево", "1 (в 60)"], ["Память", "O(1)"]],
+            explain: "Цикл завершился. Переменная ans хранит точный ответ — узел 60 (следующий после 50 в Inorder). Поле sz вообще не использовалось!"
+          }
+        ]
+      },
+      {
+        label: "LowerBound(x = 45) → 50 (два обновления ans: 60 → 50!)",
+        title: "LowerBound(root, x = 45)",
+        xQuery: 45,
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — 30 < 45 (вправо)",
+            badge: "30 < 45 → вправо",
+            badgeColor: "#fb7185",
+            cur: 30, ans: null, path: [30], dimmed: [], skipped: [10, 20, 25],
+            lbEligibleFrom: 6,
+            activeLines: [1, 2, 7, 8],
+            formula: "30 < 45 ⇒ отбрасываем 30 и T₂₀; cur = 60, ans = nullptr",
+            inv: "Инвариант: min(+∞, LB(T₆₀, 45)) = 50",
+            metrics: [["Запрос x", "45 (нет в BST)"], ["cur", "30 (< 45)"], ["ans", "nullptr"], ["Шаг", "cur = 60"]],
+            explain: "В корне 30 < 45 — идём вправо к 60, переменная ans пока пуста."
+          },
+          {
+            title: "Шаг 2: узел 60 — 60 ≥ 45! Первое обновление: ans = 60",
+            badge: "ans ← 60, идём влево",
+            badgeColor: "#a78bfa",
+            cur: 60, ans: 60, ansUpdated: true, path: [30, 60], dimmed: [20, 10, 25], skipped: [],
+            lbEligibleFrom: 6,
+            activeLines: [4, 5, 6],
+            formula: "60 ≥ 45 ⇒ ans = 60, идём влево в T₄₀ (все ключи T₄₀ строго < 60!)",
+            inv: "Инвариант: min(60, LB(T₄₀, 45)) = min(60, 50) = 50 ✓",
+            metrics: [["Запрос x", "45"], ["cur", "60 (≥ 45)"], ["ans", "nullptr → 60"], ["Шаг", "cur = 40 (влево)"]],
+            explain: "Нашли первого кандидата: ans = 60. Но так как мы уходим в левое поддерево T₄₀, любой подходящий ключ там будет гарантированно строго меньше 60!"
+          },
+          {
+            title: "Шаг 3: узел 40 — 40 < 45 (вправо к 50)",
+            badge: "40 < 45 → вправо",
+            badgeColor: "#fb7185",
+            cur: 40, ans: 60, path: [30, 60, 40], dimmed: [20, 10, 25, 70], skipped: [35],
+            lbEligibleFrom: 6,
+            activeLines: [7, 8],
+            formula: "40 < 45 ⇒ отбрасываем 40 и 35, переходим к 50; ans = 60",
+            inv: "Инвариант: min(60, LB(T₅₀, 45)) = min(60, 50) = 50 ✓",
+            metrics: [["Запрос x", "45"], ["cur", "40 (< 45)"], ["ans", "60"], ["Шаг", "cur = 50"]],
+            explain: "40 < 45, поэтому уходим в правое поддерево узла 40 (узел 50)."
+          },
+          {
+            title: "Шаг 4: узел 50 — 50 ≥ 45! Второе обновление: ans = 50 (< 60!)",
+            badge: "ans: 60 → 50! Влево",
+            badgeColor: "#a78bfa",
+            cur: 50, ans: 50, ansUpdated: true, path: [30, 60, 40, 50], dimmed: [20, 10, 25, 70, 35], skipped: [],
+            nullTarget: { from: 50, x: 408, y: 336 },
+            lbEligibleFrom: 6,
+            activeLines: [4, 5, 6],
+            formula: "50 ≥ 45 и 50 ∈ T₆₀.left ⇒ 50 < 60 автоматически! Перезаписываем ans = 50!",
+            inv: "Инвариант: min(50, LB(∅, 45)) = 50 ✓",
+            metrics: [["Запрос x", "45"], ["cur", "50 (≥ 45!)"], ["ans", "60 → 50 ✓"], ["Шаг", "cur = nullptr"]],
+            explain: "В узле 50 снова выполняется 50 ≥ 45! Нам даже не нужно проверять «50 < ans», потому что 50 лежит в левом поддереве прежнего ans = 60, значит строго меньше 60 по свойству BST! Обновляем ans = 50 и шагаем влево в nullptr."
+          },
+          {
+            title: "Финиш: возвращаем ans = 50!",
+            badge: "Ответ: 50 ✓",
+            badgeColor: "#34d399",
+            cur: null, ans: 50, done: true, path: [30, 60, 40, 50], dimmed: [20, 10, 25, 70, 35], skipped: [],
+            nullTarget: { from: 50, x: 408, y: 336 },
+            lbEligibleFrom: 6,
+            activeLines: [3, 11],
+            formula: "cur == nullptr ⇒ возвращаем ans = 50 (строго лучший из кандидатов {60, 50})!",
+            inv: "Итог: min(50, +∞) = 50 = LB(T_root, 45) ✓",
+            metrics: [["Запрос x", "45"], ["Возвращено", "узел 50 ✓"], ["Обновлений ans", "2 (60 → 50)"], ["Время", "O(h)"]],
+            explain: "Два поворота влево последовательно сузили кандидата: +∞ → 60 → 50. Возвращён точный минимальный ключ ≥ 45."
+          }
+        ]
+      },
+      {
+        label: "LowerBound(x = 75) → nullptr (ключ больше максимума!)",
+        title: "LowerBound(root, x = 75)",
+        xQuery: 75,
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — 30 < 75 (вправо)",
+            badge: "30 < 75 → вправо",
+            badgeColor: "#fb7185",
+            cur: 30, ans: null, path: [30], dimmed: [], skipped: [10, 20, 25],
+            lbEligibleFrom: 9,
+            activeLines: [1, 2, 7, 8],
+            formula: "30 < 75 ⇒ идём вправо к 60; ans = nullptr",
+            inv: "Инвариант: min(+∞, LB(T₆₀, 75)) = +∞",
+            metrics: [["Запрос x", "75 (> max=70)"], ["cur", "30 (< 75)"], ["ans", "nullptr"], ["Шаг", "cur = 60"]],
+            explain: "Ищем LowerBound(75), но максимальный ключ дерева равен 70. В корне 30 < 75 — уходим вправо."
+          },
+          {
+            title: "Шаг 2: узел 60 — 60 < 75 (вправо)",
+            badge: "60 < 75 → вправо",
+            badgeColor: "#fb7185",
+            cur: 60, ans: null, path: [30, 60], dimmed: [20, 10, 25], skipped: [40, 35, 50],
+            lbEligibleFrom: 9,
+            activeLines: [7, 8],
+            formula: "60 < 75 ⇒ отбрасываем 60 и всё T₄₀; идём вправо к 70, ans = nullptr",
+            inv: "Инвариант: min(+∞, LB(T₇₀, 75)) = +∞",
+            metrics: [["Запрос x", "75"], ["cur", "60 (< 75)"], ["ans", "nullptr"], ["Шаг", "cur = 70"]],
+            explain: "В узле 60 снова 60 < 75 — отбрасываем всё левое поддерево T₄₀ и идём в максимум дерева 70."
+          },
+          {
+            title: "Шаг 3: узел 70 — 70 < 75 → уход в nullptr",
+            badge: "70 < 75 → nullptr",
+            badgeColor: "#fb7185",
+            cur: 70, ans: null, path: [30, 60, 70], dimmed: [20, 10, 25, 40, 35, 50], skipped: [],
+            nullTarget: { from: 70, x: 626, y: 274 },
+            lbEligibleFrom: 9,
+            activeLines: [7, 8],
+            formula: "70 < 75 ⇒ 70->right == nullptr; ни одного поворота влево не было!",
+            inv: "Инвариант: min(+∞, LB(∅, 75)) = +∞",
+            metrics: [["Запрос x", "75"], ["cur", "70 (< 75)"], ["ans", "nullptr"], ["Шаг", "cur = nullptr"]],
+            explain: "Даже максимум дерева 70 меньше 75! Переходим в 70->right = nullptr."
+          },
+          {
+            title: "Финиш: ans == nullptr (подходящего ключа нет!)",
+            badge: "Ответ: nullptr",
+            badgeColor: "#fb7185",
+            cur: null, ans: null, done: true, path: [30, 60, 70], dimmed: [20, 10, 25, 40, 35, 50], skipped: [],
+            nullTarget: { from: 70, x: 626, y: 274 },
+            lbEligibleFrom: 9,
+            activeLines: [3, 11],
+            formula: "cur == nullptr ⇒ возвращаем ans = nullptr (∀v ∈ T: v.key < 75)",
+            inv: "Итог: val(nullptr) = +∞ = LB(T_root, 75) ✓",
+            metrics: [["Запрос x", "75"], ["Возвращено", "nullptr (нет)"], ["Поворотов влево", "0"], ["Время", "O(h)"]],
+            explain: "Поскольку ни один ключ дерева не ≥ 75, ветка ans = cur ни разу не выполнялась, и алгоритм корректно вернул nullptr."
+          }
+        ]
+      },
+      {
+        label: "LowerBound(x = 40) → 40 (ключ есть в дереве)",
+        title: "LowerBound(root, x = 40)",
+        xQuery: 40,
+        steps: [
+          {
+            title: "Шаг 1: узел 30 — 30 < 40 (вправо)",
+            badge: "30 < 40 → вправо",
+            badgeColor: "#fb7185",
+            cur: 30, ans: null, path: [30], dimmed: [], skipped: [10, 20, 25],
+            lbEligibleFrom: 5,
+            activeLines: [1, 2, 7, 8],
+            formula: "30 < 40 ⇒ cur = 60, ans = nullptr",
+            inv: "Инвариант: min(+∞, LB(T₆₀, 40)) = 40",
+            metrics: [["Запрос x", "40 (есть в BST)"], ["cur", "30"], ["ans", "nullptr"], ["Шаг", "cur = 60"]],
+            explain: "Ищем LowerBound(40), когда 40 реально присутствует в дереве. В корне 30 < 40 → вправо."
+          },
+          {
+            title: "Шаг 2: узел 60 — 60 ≥ 40 → ans = 60, влево",
+            badge: "ans ← 60, влево",
+            badgeColor: "#a78bfa",
+            cur: 60, ans: 60, ansUpdated: true, path: [30, 60], dimmed: [20, 10, 25], skipped: [],
+            lbEligibleFrom: 5,
+            activeLines: [4, 5, 6],
+            formula: "60 ≥ 40 ⇒ ans = 60, идём влево к 40",
+            inv: "Инвариант: min(60, LB(T₄₀, 40)) = 40 ✓",
+            metrics: [["Запрос x", "40"], ["cur", "60 (≥ 40)"], ["ans", "nullptr → 60"], ["Шаг", "cur = 40"]],
+            explain: "60 ≥ 40 — обновляем ans = 60 и идём влево к 40."
+          },
+          {
+            title: "Шаг 3: узел 40 — 40 ≥ 40! ans = 40, шаг влево к 35",
+            badge: "40 == 40 → ans ← 40",
+            badgeColor: "#a78bfa",
+            cur: 40, ans: 40, ansUpdated: true, path: [30, 60, 40], dimmed: [20, 10, 25, 70], skipped: [],
+            lbEligibleFrom: 5,
+            activeLines: [4, 5, 6],
+            formula: "40 ≥ 40 ⇒ ans = 40, шагаем влево к 35 (все ключи в T₃₅ строго < 40!)",
+            inv: "Инвариант: min(40, LB(T₃₅, 40)) = min(40, +∞) = 40 ✓",
+            metrics: [["Запрос x", "40"], ["cur", "40 (== 40!)"], ["ans", "60 → 40 ✓"], ["Шаг", "cur = 35"]],
+            explain: "Нестрогое неравенство cur->key >= x срабатывает на 40: ans становится 40. Алгоритм для единообразия шагает влево к 35 (в строгом BST ключей ≥ 40 там быть не может)."
+          },
+          {
+            title: "Шаг 4: узел 35 — 35 < 40 → nullptr, возврат ans = 40!",
+            badge: "Ответ: 40 ✓",
+            badgeColor: "#34d399",
+            cur: null, ans: 40, done: true, path: [30, 60, 40, 35], dimmed: [20, 10, 25, 70, 50], skipped: [],
+            nullTarget: { from: 35, x: 368, y: 336 },
+            lbEligibleFrom: 5,
+            activeLines: [7, 8, 11],
+            formula: "35 < 40 ⇒ cur = 35->right = nullptr ⇒ возвращаем ans = 40!",
+            inv: "Итог: min(40, +∞) = 40 = LB(T_root, 40) ✓ (а UpperBound(40) вернул бы 50!)",
+            metrics: [["Запрос x", "40"], ["Возвращено", "узел 40 ✓"], ["UpperBound(40)", "был бы 50"], ["Время", "O(h)"]],
+            explain: "В 35 видим 35 < 40, уходим в 35->right = nullptr, цикл завершается и возвращает ans = 40 — ровно совпавший ключ!"
+          }
+        ]
+      }
+    ]
+  }
+];
+
+let curTab = 0;
+let curScen = 0;
+let step = 0;
+
+function currentTab() { return TABS[curTab]; }
+function currentScenario() { return currentTab().scenarios[curScen]; }
+
+function selectTab(idx) {
+  curTab = idx;
+  curScen = 0;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  renderSubtabs();
+  render();
+}
+
+function selectScenario(idx) {
+  curScen = idx;
+  step = 0;
+  renderSubtabs();
+  render();
+}
+
+function go(s) {
+  const maxS = currentScenario().steps.length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function renderSubtabs() {
+  const tab = currentTab();
+  const box = document.getElementById('subtabs');
+  let html = `<span class="subtab-lbl">Пример:</span>`;
+  tab.scenarios.forEach((sc, i) => {
+    html += `<button class="subtab ${i === curScen ? 'active' : ''}" onclick="selectScenario(${i})">${sc.label}</button>`;
+  });
+  box.innerHTML = html;
+}
+
+function renderSvg(tab, scen, st) {
+  const svg = document.getElementById('bstSvg');
+  const map = new Map();
+  NODES.forEach(n => map.set(n.id, n));
+
+  const pathSet = new Set(st.path || []);
+  const dimSet = new Set(st.dimmed || []);
+  const skipSet = new Set(st.skipped || []);
+
+  let html = '';
+
+  // Subtle highlight of left subtree in FindKth
+  if (tab.id === 'kth' && st.leftRoot && map.has(st.leftRoot)) {
+    const lr = map.get(st.leftRoot);
+    html += `<circle cx="${lr.x}" cy="${lr.y}" r="33" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.7"/>`;
+    html += `<text x="${lr.x}" y="${lr.y - 38}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">left_sz = ${lr.sz}</text>`;
+  }
+
+  // Draw edges
+  NODES.forEach(n => {
+    [n.l, n.r].forEach(cid => {
+      if (cid === null) return;
+      const c = map.get(cid);
+      const isPath = pathSet.has(n.id) && pathSet.has(cid);
+      const isDim = dimSet.has(n.id) || dimSet.has(cid);
+      const isSkip = skipSet.has(cid);
+
+      let stroke = '#475569';
+      let sw = 2;
+      if (isPath) { stroke = '#38bdf8'; sw = 3; }
+      else if (isSkip) { stroke = '#fb7185'; sw = 1.8; }
+
+      const op = isDim ? 0.25 : (isSkip ? 0.5 : 1);
+      html += `<line x1="${n.x}" y1="${n.y}" x2="${c.x}" y2="${c.y}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}"/>`;
+    });
+  });
+
+  // Optional nullptr target bubble in LowerBound
+  if (st.nullTarget && map.has(st.nullTarget.from)) {
+    const p = map.get(st.nullTarget.from);
+    const nx = st.nullTarget.x;
+    const ny = st.nullTarget.y;
+    html += `<line x1="${p.x}" y1="${p.y}" x2="${nx}" y2="${ny}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3"/>`;
+    html += `<rect x="${nx - 27}" y="${ny - 12}" width="54" height="24" rx="6" fill="#0f172a" stroke="${st.done ? '#38bdf8' : '#64748b'}" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+    html += `<text x="${nx}" y="${ny + 4}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700" font-family="ui-monospace,monospace">null</text>`;
+  }
+
+  // Draw nodes with key + sz(v)
+  NODES.forEach(n => {
+    const isDim = dimSet.has(n.id);
+    const isSkip = skipSet.has(n.id);
+    const isCur = st.cur === n.id;
+    const isFound = st.found === n.id;
+    const isAns = tab.id === 'lb' && st.ans === n.id;
+    const isDoneAns = isAns && st.done;
+    const isLeftRoot = tab.id === 'kth' && st.leftRoot === n.id;
+
+    let fill = '#1e293b';
+    let stroke = '#64748b';
+    let sw = 2;
+    let op = isDim ? 0.28 : 1;
+
+    if (isFound || isDoneAns) {
+      fill = '#064e3b'; stroke = '#34d399'; sw = 3.2; op = 1;
+    } else if (isCur && isAns) {
+      fill = '#2e1065'; stroke = '#38bdf8'; sw = 3.2; op = 1;
+    } else if (isAns) {
+      fill = '#2e1065'; stroke = '#a78bfa'; sw = 3; op = 1;
+    } else if (isCur) {
+      fill = '#0c4a6e'; stroke = '#38bdf8'; sw = 3.2; op = 1;
+    } else if (isSkip) {
+      fill = '#4c0519'; stroke = '#fb7185'; sw = 2; op = 0.65;
+    } else if (isLeftRoot) {
+      fill = '#451a03'; stroke = '#fbbf24'; sw = 2.4; op = 1;
+    } else if (pathSet.has(n.id)) {
+      fill = '#172554'; stroke = '#38bdf8'; sw = 2.2;
+    }
+
+    html += `<g opacity="${op}">`;
+    html += `<circle cx="${n.x}" cy="${n.y}" r="24" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${n.x}" y="${n.y - 1}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800" font-family="ui-monospace,monospace">${n.key}</text>`;
+    html += `<text x="${n.x}" y="${n.y + 13}" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="700" font-family="ui-monospace,monospace">sz=${n.sz}</text>`;
+
+    // Side badges for cur / ans
+    if (isFound) {
+      html += `<text x="${n.x}" y="${n.y + 37}" text-anchor="middle" fill="#34d399" font-size="11" font-weight="800">НАЙДЕН ✓</text>`;
+    } else if (isDoneAns) {
+      html += `<text x="${n.x}" y="${n.y - 30}" text-anchor="middle" fill="#34d399" font-size="11" font-weight="800">ans = ${n.key} ✓</text>`;
+    } else if (isAns && isCur) {
+      html += `<text x="${n.x}" y="${n.y - 30}" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="800">cur → ans!</text>`;
+    } else if (isAns) {
+      html += `<text x="${n.x}" y="${n.y - 30}" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="800">ans = ${n.key}</text>`;
+    } else if (isCur) {
+      const cy = n.y < 70 ? n.y - 30 : n.y + 37;
+      html += `<text x="${n.x}" y="${cy}" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="800">cur</text>`;
+    }
+    html += `</g>`;
+  });
+
+  // Synchronized Inorder strip at bottom of SVG (y = 374..428)
+  html += `<line x1="20" y1="358" x2="660" y2="358" stroke="#1e293b" stroke-width="1.5"/>`;
+  const stripLabel = tab.id === 'kth'
+    ? 'Inorder (0-индексы 0..8, активное поддерево T_cur):'
+    : `Inorder (отсортированные ключи; запрос x = ${scen.xQuery}):`;
+  html += `<text x="52" y="373" fill="#94a3b8" font-size="11" font-weight="700">${stripLabel}</text>`;
+
+  INORDER.forEach((val, idx) => {
+    const bx = 52 + idx * 64;
+    const by = 382;
+    let fill = '#0f172a';
+    let stroke = '#334155';
+    let txt = '#cbd5e1';
+    let op = 1;
+
+    if (tab.id === 'kth') {
+      const inRange = st.range && idx >= st.range[0] && idx <= st.range[1];
+      const inLeft = st.leftRange && idx >= st.leftRange[0] && idx <= st.leftRange[1];
+      if (st.found === val) {
+        fill = '#064e3b'; stroke = '#34d399'; txt = '#ecfdf5';
+      } else if (!inRange) {
+        fill = '#0b1220'; stroke = '#1e293b'; txt = '#475569'; op = 0.45;
+      } else if (idx === st.pivotIdx) {
+        fill = '#0c4a6e'; stroke = '#38bdf8'; txt = '#f0f9ff';
+      } else if (inLeft) {
+        fill = '#451a03'; stroke = '#fbbf24'; txt = '#fef3c7';
+      } else {
+        fill = '#1e293b'; stroke = '#475569'; txt = '#e2e8f0';
+      }
+    } else {
+      const eligible = idx >= st.lbEligibleFrom;
+      if (st.done && st.ans === val) {
+        fill = '#064e3b'; stroke = '#34d399'; txt = '#ecfdf5';
+      } else if (st.ans === val) {
+        fill = '#2e1065'; stroke = '#a78bfa'; txt = '#f5f3ff';
+      } else if (st.cur === val) {
+        fill = '#0c4a6e'; stroke = '#38bdf8'; txt = '#f0f9ff';
+      } else if (eligible) {
+        fill = '#1e293b'; stroke = '#64748b'; txt = '#e2e8f0';
+      } else {
+        fill = '#0b1220'; stroke = '#334155'; txt = '#64748b'; op = 0.55;
+      }
+    }
+
+    html += `<g opacity="${op}">`;
+    html += `<rect x="${bx}" y="${by}" width="58" height="32" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>`;
+    html += `<text x="${bx + 29}" y="${by + 20}" text-anchor="middle" fill="${txt}" font-size="13" font-weight="800" font-family="ui-monospace,monospace">${val}</text>`;
+    html += `<text x="${bx + 29}" y="${by + 45}" text-anchor="middle" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">[${idx}]</text>`;
+    html += `</g>`;
+  });
+
+  // Vertical query threshold line on Inorder strip for LowerBound
+  if (tab.id === 'lb') {
+    const posIdx = st.lbEligibleFrom;
+    const lx = posIdx < INORDER.length ? (52 + posIdx * 64 - 3) : (52 + INORDER.length * 64 - 3);
+    html += `<line x1="${lx}" y1="377" x2="${lx}" y2="419" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="3 2"/>`;
+    html += `<text x="${Math.min(lx, 632)}" y="432" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="800">x=${scen.xQuery}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const tab = currentTab();
+  const scen = currentScenario();
+  const st = scen.steps[step];
+  const total = scen.steps.length;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === total - 1;
+  document.getElementById('btnLast').disabled = step === total - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  document.getElementById('sideTitle').textContent = scen.title;
+  document.getElementById('explainBox').textContent = st.explain;
+  document.getElementById('formulaBox').textContent = st.formula;
+  document.getElementById('invBox').textContent = st.inv;
+
+  document.getElementById('legendBox').innerHTML = tab.legend.map(([c, t]) =>
+    `<span><span class="dot" style="background:${c}"></span>${t}</span>`
+  ).join('');
+
+  renderSvg(tab, scen, st);
+
+  const activeSet = new Set(st.activeLines || []);
+  document.getElementById('codeBox').innerHTML = tab.code.map((line, i) =>
+    `<div class="code-line ${activeSet.has(i) ? 'active' : ''}">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('');
+
+  document.getElementById('metricsBox').innerHTML = st.metrics.map(([k, v]) =>
+    `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
+  ).join('');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentScenario().steps.length - 1);
+});
+
+renderSubtabs();
+render();
+</script>
+</body>
+</html>

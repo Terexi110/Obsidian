@@ -1,0 +1,12 @@
+git stash                 # спрятать отслеживаемые изменения (modified + staged)
+git stash push -m "msg"   # то же, но с описанием
+git stash list            # список сохранённых stash'ей
+git stash show            # краткий diff последнего stash
+git stash show -p         # полный diff последнего stash
+git stash pop             # применить последний stash и удалить его из списка
+git stash apply           # применить последний stash, но оставить в списке
+git stash drop            # удалить последний stash
+git stash clear           # удалить ВСЕ stash'и
+
+git log --oneline --graph --decorate --all
+git rebase -i HEAD~5   # последние 5

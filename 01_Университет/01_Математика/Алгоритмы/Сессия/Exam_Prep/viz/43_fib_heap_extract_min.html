@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>43. Фибоначчиева куча: ExtractMin, Consolidate и массив A[0..D(n)]</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.36rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: var(--accent); }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+  @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; background: var(--panel2); border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: var(--panel2); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain b { color: #f8fafc; }
+  .array-box { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .slot { background: var(--panel2); border: 1.8px solid var(--border); border-radius: 8px; padding: 8px 6px; text-align: center; transition: 0.2s; }
+  .slot .idx { font-size: 0.75rem; color: var(--muted); font-family: monospace; }
+  .slot .val { font-size: 1rem; font-weight: 700; margin-top: 2px; color: #f8fafc; }
+  .slot.filled { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+  .slot.collision { border-color: var(--rose); background: rgba(251, 113, 133, 0.18); }
+  .slot.newput { border-color: var(--green); background: rgba(52, 211, 153, 0.16); }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .formula-box { background: var(--panel2); border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.84rem; }
+  .formula-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #1e293b; }
+  .formula-row:last-child { border-bottom: none; font-weight: 700; color: var(--green); padding-top: 6px; }
+  .code-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; margin-top: 10px; overflow-x: auto; }
+  .code-line { padding: 1.5px 6px; border-radius: 4px; white-space: pre; color: #cbd5e1; }
+  .code-line.hl { background: rgba(56, 189, 248, 0.22); color: #fff; border-left: 3px solid var(--accent); font-weight: 600; }
+  .code-line.hl-rose { background: rgba(251, 113, 133, 0.22); color: #fff1f2; border-left: 3px solid var(--rose); font-weight: 600; }
+  .code-line.hl-green { background: rgba(52, 211, 153, 0.2); color: #ecfdf5; border-left: 3px solid var(--green); font-weight: 600; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; margin-top: 10px; font-size: 0.79rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>43. Фибоначчиева куча: пошаговый ExtractMin + Consolidate</h1>
+  <p class="sub">Удаление H.min, перенос детей в список корней (parent = null, mark = false), каскадные склейки FibHeapLink через массив A[0..D(n)] и оплата потенциалом Φ(H) = t(H) + 2m(H).</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. ExtractMin + каскадный Consolidate (n = 8)</button>
+    <button class="tab" onclick="selectTab(1)">2. Худший случай t(H) = 8 → сокращение t(H) потенциалом</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 10</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="sceneTitle">Лес деревьев и список корней</h2>
+      <svg id="canvas" viewBox="0 0 700 365"></svg>
+      <div style="margin-top:10px;font-size:0.84rem;color:var(--muted);font-weight:600;">Вспомогательный массив степеней <code style="color:var(--accent)">A[0 .. D(n)]</code>:</div>
+      <div class="array-box" id="arrayBox"></div>
+      <div class="legend">
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span>H.min / победитель склейки</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span>Удаляемый min / конфликт степени</span>
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span>Текущий корень x / в таблице A</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span>mark = true (★)</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Потенциал Φ(H) = t(H) + 2m(H) и амортизация</h2>
+      <div class="metric-grid" id="metricsBox"></div>
+      <div class="formula-box" id="formulaBox"></div>
+      <div id="codePanel"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const SVG_DEFS = `
+<defs>
+  <marker id="arr-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+  </marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+  </marker>
+  <marker id="arr-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+  </marker>
+</defs>`;
+
+function drawCircleNode(x, y, key, opts = {}) {
+  const r = opts.r || 21;
+  const fill = opts.marked ? '#451a03' : (opts.state === 'min' ? '#064e3b' : (opts.state === 'danger' ? '#4c0519' : (opts.state === 'active' ? '#0c4a6e' : '#1e293b')));
+  const stroke = opts.stroke || (opts.state === 'min' ? '#34d399' : (opts.state === 'danger' ? '#fb7185' : (opts.state === 'active' ? '#38bdf8' : (opts.marked ? '#fbbf24' : '#64748b'))));
+  const sw = (opts.state || opts.marked || opts.stroke) ? 2.6 : 1.7;
+  let s = `<g opacity="${opts.opacity !== undefined ? opts.opacity : 1}">`;
+  if (opts.state === 'min') {
+    s += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="#34d399" stroke-width="1.3" stroke-dasharray="4 3"/>`;
+  }
+  s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  s += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${key}</text>`;
+  if (opts.deg !== undefined) {
+    const lbl = `d=${opts.deg}${opts.marked ? ' ★' : ''}`;
+    s += `<rect x="${x - 23}" y="${y + r + 3}" width="46" height="15" rx="4" fill="#0f172a" stroke="${opts.marked ? '#fbbf24' : '#334155'}"/>`;
+    s += `<text x="${x}" y="${y + r + 14}" text-anchor="middle" fill="${opts.marked ? '#fbbf24' : '#94a3b8'}" font-size="9.5" font-weight="600">${lbl}</text>`;
+  }
+  if (opts.badge) {
+    s += `<rect x="${x - 28}" y="${y - r - 23}" width="56" height="17" rx="5" fill="${opts.badgeBg || '#0284c7'}"/>`;
+    s += `<text x="${x}" y="${y - r - 11}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">${opts.badge}</text>`;
+  }
+  s += `</g>`;
+  return s;
+}
+
+function drawEdge(x1, y1, x2, y2, color = '#a78bfa', dashed = false, sw = 1.9) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${sw}" ${dashed ? 'stroke-dasharray="5 3"' : ''}/>`;
+}
+
+function drawRootLinks(xs, y) {
+  if (xs.length < 2) return '';
+  let s = '';
+  for (let i = 0; i < xs.length - 1; i++) {
+    s += `<line x1="${xs[i] + 22}" y1="${y}" x2="${xs[i + 1] - 22}" y2="${y}" stroke="#38bdf8" stroke-width="1.8" opacity="0.7"/>`;
+  }
+  const mx = (xs[0] + xs[xs.length - 1]) / 2;
+  s += `<path d="M ${xs[0]} ${y - 24} Q ${mx} ${y - 68} ${xs[xs.length - 1]} ${y - 24}" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.55"/>`;
+  return s;
+}
+
+const CODE_LINES = [
+  'ExtractMin(H):',
+  '  z = H.min;  перенести deg(z) детей z в корни (parent=null, mark=false)',
+  '  удалить z из списка корней;  H.min = z.right',
+  '  Consolidate(H):  A[0..D(n)] = nullptr;  зафиксировать roots[]',
+  '  for each w in roots:',
+  '    x = w;  d = x.degree',
+  '    while A[d] != nullptr:          // конфликт степени d!',
+  '      y = A[d];  if x.key > y.key: swap(x, y)',
+  '      FibHeapLink(H, y, x)          // y -> ребёнок x, y.mark=false',
+  '      A[d] = nullptr;  d = d + 1    // каскад к d + 1!',
+  '    A[d] = x',
+  '  собрать новый список корней из A[0..D(n)] и обновить H.min; H.n--'
+];
+
+function renderCode(hl = {}) {
+  return `<div class="code-box">${CODE_LINES.map((ln, i) =>
+    `<div class="code-line ${hl[i] || ''}">${ln.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('')}</div>`;
+}
+
+// ======================= TAB 0: 10-STEP EXTRACT-MIN + CONSOLIDATE =======================
+const TAB0 = [
+  {
+    title: 'Шаг 0: Исходная куча до ExtractMin(H)',
+    A: [null, null, null, null], AState: [],
+    t: 4, m: 1, n: 8, links: 0, work: 0, phi0: 6,
+    hl: { 0: 'hl' },
+    explain: 'Куча содержит <b>n = 8</b> узлов и <b>t(H) = 4</b> корня: <code>3</code> (<code>H.min</code>, deg=2: дети <code>18★</code> с <code>mark=true</code> и <code>12→25</code>), <code>7</code> (deg=0), <code>15</code> (deg=1: <code>30</code>) и <code>20</code> (deg=0). Исходный потенциал: <b>Φ(H) = 4 + 2·1 = 6</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootLinks([135, 315, 465, 600], 95);
+      // Tree 3
+      s += drawEdge(125, 116, 80, 195);
+      s += drawEdge(145, 116, 190, 195);
+      s += drawEdge(190, 217, 190, 290);
+      // Tree 15
+      s += drawEdge(465, 116, 465, 195);
+      // Nodes
+      s += drawCircleNode(135, 95, 3, { state: 'min', deg: 2, badge: 'H.min (z)', badgeBg: '#059669' });
+      s += drawCircleNode(80, 210, 18, { deg: 0, marked: true });
+      s += drawCircleNode(190, 210, 12, { deg: 1 });
+      s += drawCircleNode(190, 305, 25, { deg: 0 });
+      s += drawCircleNode(315, 95, 7, { deg: 0 });
+      s += drawCircleNode(465, 95, 15, { deg: 1 });
+      s += drawCircleNode(465, 210, 30, { deg: 0 });
+      s += drawCircleNode(600, 95, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 1: Удаляем z = 3, переносим детей 18★ и 12 в список корней',
+    A: [null, null, null, null], AState: [],
+    t: 5, m: 0, n: 7, links: 0, work: 3, phi0: 6,
+    hl: { 1: 'hl-rose', 2: 'hl-rose' },
+    explain: 'Удаляем корень <code>z = 3</code>. Его дети <code>18</code> и <code>12</code> попадают в список корней с <code>parent = nullptr</code> и <b>сбросом <code>18.mark = false</code></b> (число помеченных <code>m</code> упало с 1 до 0!). Фиксируем снимок корней <code>roots = [18, 12, 7, 15, 20]</code>, <b>t_pre = 5</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      // Ghost deleted z=3
+      s += drawCircleNode(70, 305, 3, { state: 'danger', deg: 0, opacity: 0.45, badge: 'удалён', badgeBg: '#be123c' });
+      // New root ring of 5
+      const xs = [95, 225, 355, 485, 610];
+      s += drawRootLinks(xs, 105);
+      s += drawEdge(225, 126, 225, 205);
+      s += drawEdge(485, 126, 485, 205);
+      s += drawCircleNode(95, 105, 18, { state: 'active', deg: 0, badge: 'mark→false', badgeBg: '#d97706' });
+      s += drawCircleNode(225, 105, 12, { state: 'active', deg: 1, badge: 'из детей z', badgeBg: '#0284c7' });
+      s += drawCircleNode(225, 220, 25, { deg: 0 });
+      s += drawCircleNode(355, 105, 7, { deg: 0 });
+      s += drawCircleNode(485, 105, 15, { deg: 1 });
+      s += drawCircleNode(485, 220, 30, { deg: 0 });
+      s += drawCircleNode(610, 105, 20, { deg: 0 });
+      s += `<text x="395" y="325" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-weight="700">roots = [ 18(d=0),  12(d=1),  7(d=0),  15(d=1),  20(d=0) ]   (t_pre = 5)</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 2: Consolidate — обрабатываем w = 18 (d = 0) → A[0] = 18',
+    A: ['18 (d=0)', null, null, null], AState: ['newput'],
+    t: 5, m: 0, n: 7, links: 0, work: 4, phi0: 6,
+    hl: { 4: 'hl', 5: 'hl', 10: 'hl-green' },
+    explain: 'Берём первый корень из снимка: <code>x = 18</code> со степенью <code>d = 0</code>. Ячейка <code>A[0]</code> пуста (<code>nullptr</code>), цикл <code>while</code> не срабатывает. Записываем <b>A[0] = 18</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [95, 225, 355, 485, 610];
+      s += drawRootLinks(xs, 110);
+      s += drawEdge(225, 131, 225, 210);
+      s += drawEdge(485, 131, 485, 210);
+      s += drawCircleNode(95, 110, 18, { state: 'min', deg: 0, badge: '→ A[0]', badgeBg: '#059669' });
+      s += drawCircleNode(225, 110, 12, { deg: 1 });
+      s += drawCircleNode(225, 225, 25, { deg: 0 });
+      s += drawCircleNode(355, 110, 7, { deg: 0 });
+      s += drawCircleNode(485, 110, 15, { deg: 1 });
+      s += drawCircleNode(485, 225, 30, { deg: 0 });
+      s += drawCircleNode(610, 110, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 3: Consolidate — обрабатываем w = 12 (d = 1) → A[1] = 12',
+    A: ['18 (d=0)', '12 (d=1)', null, null], AState: ['filled', 'newput'],
+    t: 5, m: 0, n: 7, links: 0, work: 5, phi0: 6,
+    hl: { 4: 'hl', 5: 'hl', 10: 'hl-green' },
+    explain: 'Следующий корень <code>x = 12</code> имеет степень <code>d = 1</code> (у него ребёнок <code>25</code>). Ячейка <code>A[1]</code> пуста → записываем <b>A[1] = 12</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [95, 225, 355, 485, 610];
+      s += drawRootLinks(xs, 110);
+      s += drawEdge(225, 131, 225, 210);
+      s += drawEdge(485, 131, 485, 210);
+      s += drawCircleNode(95, 110, 18, { state: 'active', deg: 0, badge: 'в A[0]', badgeBg: '#0284c7' });
+      s += drawCircleNode(225, 110, 12, { state: 'min', deg: 1, badge: '→ A[1]', badgeBg: '#059669' });
+      s += drawCircleNode(225, 225, 25, { deg: 0 });
+      s += drawCircleNode(355, 110, 7, { deg: 0 });
+      s += drawCircleNode(485, 110, 15, { deg: 1 });
+      s += drawCircleNode(485, 225, 30, { deg: 0 });
+      s += drawCircleNode(610, 110, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 4: КОНФЛИКТ! w = 7 (d = 0) сталкивается с A[0] = 18',
+    A: ['18 ⚡ 7', '12 (d=1)', null, null], AState: ['collision', 'filled'],
+    t: 5, m: 0, n: 7, links: 0, work: 6, phi0: 6,
+    hl: { 6: 'hl-rose', 7: 'hl-rose' },
+    explain: 'Берём <code>x = 7</code> (<code>d = 0</code>), но <b>A[0] уже занята корнем y = 18</b>! Сравниваем ключи: <code>7 &lt; 18</code>, значит <code>x = 7</code> остаётся родителем, а <code>y = 18</code> будет подвешен под <code>7</code> процедурой <code>FibHeapLink(18, 7)</code>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [95, 225, 355, 485, 610];
+      s += drawRootLinks(xs, 110);
+      s += drawEdge(225, 131, 225, 210);
+      s += drawEdge(485, 131, 485, 210);
+      // Link arc 18 -> 7
+      s += `<path d="M 110 132 Q 225 265 340 132" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="5 3" marker-end="url(#arr-rose)"/>`;
+      s += `<text x="225" y="295" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="700">Конфликт d=0: 7 &lt; 18 ⇒ подвешиваем 18 под 7!</text>`;
+      s += drawCircleNode(95, 110, 18, { state: 'danger', deg: 0, badge: 'y = A[0]', badgeBg: '#be123c' });
+      s += drawCircleNode(225, 110, 12, { state: 'active', deg: 1, badge: 'в A[1]', badgeBg: '#0284c7' });
+      s += drawCircleNode(225, 225, 25, { deg: 0 });
+      s += drawCircleNode(355, 110, 7, { state: 'min', deg: 0, badge: 'x (7<18)', badgeBg: '#059669' });
+      s += drawCircleNode(485, 110, 15, { deg: 1 });
+      s += drawCircleNode(485, 225, 30, { deg: 0 });
+      s += drawCircleNode(610, 110, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 5: FibHeapLink(18, 7) → КАСКАДНЫЙ КОНФЛИКТ в A[1] = 12!',
+    A: [null, '12 ⚡ 7', null, null], AState: ['', 'collision'],
+    t: 4, m: 0, n: 7, links: 1, work: 7, phi0: 6,
+    hl: { 8: 'hl-green', 9: 'hl-rose', 6: 'hl-rose' },
+    explain: 'Склейка #1 выполнена: <code>18</code> стал ребёнком <code>7</code> (<code>18.mark = false</code>), <code>A[0] = nullptr</code>, степень <code>7</code> выросла до <b>d = 1</b>, а число корней <code>t</code> упало 5 → 4! Проверяем цикл <code>while</code> для <code>d = 1</code>: <b>A[1] занята корнем y = 12</b> — каскадный конфликт! Так как <code>7 &lt; 12</code>, подвешиваем <code>12</code> под <code>7</code>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [175, 345, 490, 610];
+      s += drawRootLinks(xs, 105);
+      s += drawEdge(175, 126, 175, 205);
+      s += drawEdge(345, 126, 345, 205, '#34d399', false, 2.4);
+      s += drawEdge(490, 126, 490, 205);
+      s += `<path d="M 195 120 Q 260 175 328 118" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="5 3" marker-end="url(#arr-rose)"/>`;
+      s += `<text x="260" y="305" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="700">Каскад d=1: 7 &lt; 12 ⇒ подвешиваем дерево 12→25 под 7!</text>`;
+      s += drawCircleNode(175, 105, 12, { state: 'danger', deg: 1, badge: 'y = A[1]', badgeBg: '#be123c' });
+      s += drawCircleNode(175, 220, 25, { deg: 0 });
+      s += drawCircleNode(345, 105, 7, { state: 'min', deg: 1, badge: 'x (d=1)', badgeBg: '#059669' });
+      s += drawCircleNode(345, 220, 18, { deg: 0 });
+      s += drawCircleNode(490, 105, 15, { deg: 1 });
+      s += drawCircleNode(490, 220, 30, { deg: 0 });
+      s += drawCircleNode(610, 105, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 6: FibHeapLink(12, 7) → d = 2, A[2] пуста ⇒ A[2] = 7',
+    A: [null, null, '7 (d=2)', null], AState: ['', '', 'newput'],
+    t: 3, m: 0, n: 7, links: 2, work: 8, phi0: 6,
+    hl: { 8: 'hl-green', 9: 'hl', 10: 'hl-green' },
+    explain: 'Склейка #2 выполнена: дерево <code>12→25</code> подвешено под <code>7</code> (<code>12.mark = false</code>), <code>A[1] = nullptr</code>, степень <code>7</code> стала <b>d = 2</b>, число корней упало <b>4 → 3</b>! Ячейка <code>A[2]</code> пуста → выход из <code>while</code>, записываем <b>A[2] = 7</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [215, 450, 595];
+      s += drawRootLinks(xs, 95);
+      // Tree 7 (deg 2: 18 and 12->25)
+      s += drawEdge(205, 116, 155, 195, '#34d399', false, 2.2);
+      s += drawEdge(225, 116, 275, 195, '#34d399', false, 2.2);
+      s += drawEdge(275, 217, 275, 290);
+      // Tree 15
+      s += drawEdge(450, 116, 450, 195);
+      s += drawCircleNode(215, 95, 7, { state: 'min', deg: 2, badge: '→ A[2]', badgeBg: '#059669' });
+      s += drawCircleNode(155, 210, 18, { deg: 0 });
+      s += drawCircleNode(275, 210, 12, { deg: 1 });
+      s += drawCircleNode(275, 305, 25, { deg: 0 });
+      s += drawCircleNode(450, 95, 15, { deg: 1 });
+      s += drawCircleNode(450, 210, 30, { deg: 0 });
+      s += drawCircleNode(595, 95, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 7: Обрабатываем w = 15 (d = 1) → A[1] пуста ⇒ A[1] = 15',
+    A: [null, '15 (d=1)', '7 (d=2)', null], AState: ['', 'newput', 'filled'],
+    t: 3, m: 0, n: 7, links: 2, work: 9, phi0: 6,
+    hl: { 4: 'hl', 5: 'hl', 10: 'hl-green' },
+    explain: 'Следующий корень из снимка <code>w = 15</code> имеет степень <code>d = 1</code>. Ячейка <code>A[1]</code> освободилась на шаге 6, так что конфликта нет → записываем <b>A[1] = 15</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [215, 450, 595];
+      s += drawRootLinks(xs, 95);
+      s += drawEdge(205, 116, 155, 195);
+      s += drawEdge(225, 116, 275, 195);
+      s += drawEdge(275, 217, 275, 290);
+      s += drawEdge(450, 116, 450, 195);
+      s += drawCircleNode(215, 95, 7, { state: 'active', deg: 2, badge: 'в A[2]', badgeBg: '#0284c7' });
+      s += drawCircleNode(155, 210, 18, { deg: 0 });
+      s += drawCircleNode(275, 210, 12, { deg: 1 });
+      s += drawCircleNode(275, 305, 25, { deg: 0 });
+      s += drawCircleNode(450, 95, 15, { state: 'min', deg: 1, badge: '→ A[1]', badgeBg: '#059669' });
+      s += drawCircleNode(450, 210, 30, { deg: 0 });
+      s += drawCircleNode(595, 95, 20, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 8: Обрабатываем w = 20 (d = 0) → A[0] пуста ⇒ A[0] = 20',
+    A: ['20 (d=0)', '15 (d=1)', '7 (d=2)', null], AState: ['newput', 'filled', 'filled'],
+    t: 3, m: 0, n: 7, links: 2, work: 10, phi0: 6,
+    hl: { 4: 'hl', 5: 'hl', 10: 'hl-green' },
+    explain: 'Последний корень снимка <code>w = 20</code> (<code>d = 0</code>): ячейка <code>A[0]</code> свободна → записываем <b>A[0] = 20</b>. Все 5 исходных корней обработаны!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [215, 450, 595];
+      s += drawRootLinks(xs, 95);
+      s += drawEdge(205, 116, 155, 195);
+      s += drawEdge(225, 116, 275, 195);
+      s += drawEdge(275, 217, 275, 290);
+      s += drawEdge(450, 116, 450, 195);
+      s += drawCircleNode(215, 95, 7, { state: 'active', deg: 2, badge: 'в A[2]', badgeBg: '#0284c7' });
+      s += drawCircleNode(155, 210, 18, { deg: 0 });
+      s += drawCircleNode(275, 210, 12, { deg: 1 });
+      s += drawCircleNode(275, 305, 25, { deg: 0 });
+      s += drawCircleNode(450, 95, 15, { state: 'active', deg: 1, badge: 'в A[1]', badgeBg: '#0284c7' });
+      s += drawCircleNode(450, 210, 30, { deg: 0 });
+      s += drawCircleNode(595, 95, 20, { state: 'min', deg: 0, badge: '→ A[0]', badgeBg: '#059669' });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 9: Итог ExtractMin — чистый список корней, новый H.min = 7',
+    A: ['20 (d=0)', '15 (d=1)', '7 (d=2)', null], AState: ['filled', 'filled', 'newput'],
+    t: 3, m: 0, n: 7, links: 2, work: 10, phi0: 6,
+    hl: { 11: 'hl-green' },
+    explain: 'Проходим по <code>A[0..3]</code> за <code>O(D(n))</code>, собираем новое кольцо корней <code>20 ↔ 15 ↔ 7 ↔ 20</code> и находим новый минимум <b>H.min = 7</b>. Все степени корней <code>{0, 1, 2}</code> попарно различны, <b>t(H\') = 3 ≤ D(7) + 1</b>, потенциал упал <b>6 → 3 (ΔΦ = −3)</b>, амортизированная стоимость <b>O*(D(n)) = O*(log n)</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [130, 315, 520];
+      s += drawRootLinks(xs, 95);
+      // Tree 20 (x=130)
+      // Tree 15 (x=315)
+      s += drawEdge(315, 116, 315, 195);
+      // Tree 7 (x=520)
+      s += drawEdge(510, 116, 460, 195);
+      s += drawEdge(530, 116, 580, 195);
+      s += drawEdge(580, 217, 580, 290);
+      s += drawCircleNode(130, 95, 20, { deg: 0 });
+      s += drawCircleNode(315, 95, 15, { deg: 1 });
+      s += drawCircleNode(315, 210, 30, { deg: 0 });
+      s += drawCircleNode(520, 95, 7, { state: 'min', deg: 2, badge: 'Новый H.min!', badgeBg: '#059669' });
+      s += drawCircleNode(460, 210, 18, { deg: 0 });
+      s += drawCircleNode(580, 210, 12, { deg: 1 });
+      s += drawCircleNode(580, 305, 25, { deg: 0 });
+      s += `<rect x="45" y="290" width="380" height="52" rx="8" fill="#064e3b" stroke="#34d399"/>`;
+      s += `<text x="235" y="313" text-anchor="middle" fill="#6ee7b7" font-size="12.5" font-weight="700">ExtractMin завершён: возвращён 3, новый min = 7</text>`;
+      s += `<text x="235" y="332" text-anchor="middle" fill="#e2e8f0" font-size="11.5">Степени {0, 1, 2} различны; склеек = t_pre − t' = 5 − 3 = 2</text>`;
+      return s;
+    }
+  }
+];
+
+// ======================= TAB 1: WORST CASE t(H)=8 AMORTIZATION =======================
+const TAB1 = [
+  {
+    title: 'После 8 Insert: t(H) = 8 корней степени 0 (худший случай для ExtractMin!)',
+    A: [null, null, null, null], AState: [],
+    t: 8, m: 0, n: 8, links: 0, work: 0, phi0: 8,
+    hl: { 0: 'hl' },
+    explain: 'Мы выполнили 8 операций <code>Insert(2, 9, 5, 14, 4, 11, 8, 6)</code> подряд. Все 8 элементов лежат в списке корней (<code>t(H) = 8</code>, <code>m = 0</code>), накопив <b>потенциал Φ(H) = 8</b> (по 1 монетке на каждом корне). Сейчас <code>ExtractMin</code> проделает линейную работу Θ(t), но потенциал её оплатит!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const keys = [2, 9, 5, 14, 4, 11, 8, 6];
+      const xs = keys.map((_, i) => 62 + i * 82);
+      s += drawRootLinks(xs, 175);
+      keys.forEach((k, i) => {
+        s += drawCircleNode(xs[i], 175, k, { r: 20, deg: 0, state: i === 0 ? 'min' : '', badge: i === 0 ? 'H.min' : '+1 Φ', badgeBg: i === 0 ? '#059669' : '#0284c7' });
+      });
+      s += `<text x="350" y="295" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="700">Накопленный потенциал Φ(H) = 8 оплатит предстоящую консолидацию всех корней!</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Удаляем H.min = 2 → остаётся t_pre = 7 одиночных корней',
+    A: [null, null, null, null], AState: [],
+    t: 7, m: 0, n: 7, links: 0, work: 1, phi0: 8,
+    hl: { 1: 'hl-rose', 2: 'hl-rose', 3: 'hl' },
+    explain: 'У минимума <code>2</code> нет детей (<code>deg = 0</code>). После его удаления остаётся <code>t_pre = 7</code> корней степени 0: <code>[9, 5, 14, 4, 11, 8, 6]</code>. Заметьте: <code>7 = 111₂</code>, значит без <code>DecreaseKey</code> после <code>Consolidate</code> получится ровно <b>3 дерева</b> (B₀, B₁, B₂) за ровно <b>7 − 3 = 4 склейки</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const keys = [9, 5, 14, 4, 11, 8, 6];
+      const xs = keys.map((_, i) => 80 + i * 90);
+      s += drawRootLinks(xs, 165);
+      keys.forEach((k, i) => {
+        s += drawCircleNode(xs[i], 165, k, { r: 20, deg: 0 });
+      });
+      s += drawCircleNode(75, 300, 2, { r: 19, state: 'danger', opacity: 0.45, badge: 'удалён', badgeBg: '#be123c' });
+      s += `<text x="385" y="305" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-weight="700">7 = 2² + 2¹ + 2⁰ = 111₂  ⇒  будет ровно 7 − 3 = 4 вызова FibHeapLink</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Обрабатываем 9 и 5 → склейка #1: 5 становится родителем 9 → A[1] = 5',
+    A: [null, '5 (d=1)', null, null], AState: ['', 'newput'],
+    t: 6, m: 0, n: 7, links: 1, work: 3, phi0: 8,
+    hl: { 6: 'hl-rose', 8: 'hl-green', 10: 'hl-green' },
+    explain: '<code>9</code> встал в <code>A[0]</code>, затем <code>5</code> столкнулся с <code>A[0] = 9</code> → <code>FibHeapLink(9, 5)</code>! Получили биномиальное дерево B₁ (<code>5→9</code>) в <b>A[1]</b>. Число корней упало <b>7 → 6</b> (ΔΦ = −2 от старта).',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [110, 235, 345, 455, 555, 640];
+      s += drawRootLinks(xs, 110);
+      s += drawEdge(110, 131, 110, 205, '#34d399', false, 2.2);
+      s += drawCircleNode(110, 110, 5, { r: 20, state: 'min', deg: 1, badge: 'A[1]', badgeBg: '#059669' });
+      s += drawCircleNode(110, 220, 9, { r: 19, deg: 0 });
+      [14, 4, 11, 8, 6].forEach((k, idx) => {
+        s += drawCircleNode(xs[idx + 1], 110, k, { r: 20, deg: 0 });
+      });
+      return s;
+    }
+  },
+  {
+    title: 'Обрабатываем 14 и 4 → каскад склеек #2 (14→4) и #3 (5→4) ⇒ A[2] = 4!',
+    A: [null, null, '4 (d=2)', null], AState: ['', '', 'newput'],
+    t: 4, m: 0, n: 7, links: 3, work: 6, phi0: 8,
+    hl: { 8: 'hl-green', 9: 'hl-rose', 10: 'hl-green' },
+    explain: '<code>14</code> встал в <code>A[0]</code>; <code>4</code> склеился с <code>14</code> (склейка #2, <code>d=1</code>), а затем <b>каскадно</b> склеился с <code>A[1] = 5</code> (склейка #3, <code>d=2</code>)! Сформировалось дерево B₂ с корнем <code>4</code> в <b>A[2]</b>. Число корней упало <b>6 → 4</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [180, 415, 520, 625];
+      s += drawRootLinks(xs, 95);
+      // B2 rooted at 4: children 14 and 5->9
+      s += drawEdge(170, 116, 125, 195, '#34d399', false, 2.2);
+      s += drawEdge(190, 116, 235, 195, '#34d399', false, 2.2);
+      s += drawEdge(235, 217, 235, 290);
+      s += drawCircleNode(180, 95, 4, { r: 20, state: 'min', deg: 2, badge: 'A[2] (B₂)', badgeBg: '#059669' });
+      s += drawCircleNode(125, 210, 14, { r: 19, deg: 0 });
+      s += drawCircleNode(235, 210, 5, { r: 19, deg: 1 });
+      s += drawCircleNode(235, 305, 9, { r: 19, deg: 0 });
+      [11, 8, 6].forEach((k, idx) => {
+        s += drawCircleNode(xs[idx + 1], 95, k, { r: 20, deg: 0 });
+      });
+      return s;
+    }
+  },
+  {
+    title: 'Обрабатываем 11, 8 (склейка #4 → A[1]=8) и 6 (→ A[0]=6): t(H) сократилось!',
+    A: ['6 (d=0)', '8 (d=1)', '4 (d=2)', null], AState: ['filled', 'filled', 'newput'],
+    t: 3, m: 0, n: 7, links: 4, work: 9, phi0: 8,
+    hl: { 11: 'hl-green' },
+    explain: '<code>11</code> и <code>8</code> слились в <code>8→11</code> (<code>A[1]</code>, склейка #4), а <code>6</code> занял <code>A[0]</code>. Итог: было <b>t = 8</b> корней, стало <b>t\' = 3 ≤ D(7)+1</b>, новый <b>H.min = 4</b>! Падение потенциала <b>ΔΦ = 3 − 8 = −5</b> погасило линейную работу <code>t(H)</code> — в амортизированной оценке осталось лишь <b>O*(D(n)) = O*(log n)</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [130, 310, 515];
+      s += drawRootLinks(xs, 95);
+      // B0: 6
+      // B1: 8->11
+      s += drawEdge(310, 116, 310, 195);
+      // B2: 4 -> 14, 5->9
+      s += drawEdge(505, 116, 460, 195);
+      s += drawEdge(525, 116, 570, 195);
+      s += drawEdge(570, 217, 570, 290);
+      s += drawCircleNode(130, 95, 6, { r: 20, deg: 0, badge: 'B₀ (1)', badgeBg: '#0284c7' });
+      s += drawCircleNode(310, 95, 8, { r: 20, deg: 1, badge: 'B₁ (2)', badgeBg: '#0284c7' });
+      s += drawCircleNode(310, 210, 11, { r: 19, deg: 0 });
+      s += drawCircleNode(515, 95, 4, { r: 20, state: 'min', deg: 2, badge: 'H.min B₂ (4)', badgeBg: '#059669' });
+      s += drawCircleNode(460, 210, 14, { r: 19, deg: 0 });
+      s += drawCircleNode(570, 210, 5, { r: 19, deg: 1 });
+      s += drawCircleNode(570, 305, 9, { r: 19, deg: 0 });
+      s += `<rect x="45" y="285" width="380" height="58" rx="8" fill="#064e3b" stroke="#34d399"/>`;
+      s += `<text x="235" y="308" text-anchor="middle" fill="#6ee7b7" font-size="12.5" font-weight="700">Сокращение t(H): (D(n) + t) + (D(n) + 1 − t) = 2D(n) + 1</text>`;
+      s += `<text x="235" y="329" text-anchor="middle" fill="#e2e8f0" font-size="11.5">Было Φ = 8 → стало Φ' = 3 (ΔΦ = −5 оплатило 4 склейки!)</text>`;
+      return s;
+    }
+  }
+];
+
+const TABS = [TAB0, TAB1];
+let curTab = 0;
+let step = 0;
+
+function maxStep() {
+  return TABS[curTab].length - 1;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function render() {
+  const arr = TABS[curTab];
+  const st = arr[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${arr.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === arr.length - 1;
+  document.getElementById('btnLast').disabled = step === arr.length - 1;
+
+  document.getElementById('sceneTitle').textContent = st.title;
+  document.getElementById('canvas').innerHTML = st.draw();
+  document.getElementById('explainBox').innerHTML = st.explain;
+
+  // Render A[0..3]
+  document.getElementById('arrayBox').innerHTML = st.A.map((val, idx) => {
+    const cls = st.AState[idx] || (val ? 'filled' : '');
+    return `<div class="slot ${cls}"><div class="idx">A[${idx}]</div><div class="val">${val || 'null'}</div></div>`;
+  }).join('');
+
+  const phi = st.t + 2 * st.m;
+  const dPhi = phi - st.phi0;
+  const dPhiStr = dPhi > 0 ? `+${dPhi}` : `${dPhi}`;
+  const Dn = Math.floor(Math.log(Math.max(1, st.n)) / Math.log((1 + Math.sqrt(5)) / 2));
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Деревьев t(H) / Помечено m(H)</div><div class="v" style="color:#38bdf8">t = ${st.t},  m = ${st.m}</div></div>
+    <div class="metric"><div class="k">Потенциал Φ = t + 2m</div><div class="v" style="color:#fbbf24">${phi} (было ${st.phi0})</div></div>
+    <div class="metric"><div class="k">Сдвиг ΔΦ = Φ − Φ₀</div><div class="v" style="color:${dPhi <= 0 ? '#34d399' : '#fb7185'}">${dPhiStr}</div></div>
+    <div class="metric"><div class="k">Склеек FibHeapLink / D(n)</div><div class="v" style="color:#a78bfa">${st.links} / D(${st.n}) ≤ ${Dn}</div></div>
+  `;
+
+  document.getElementById('formulaBox').innerHTML = `
+    <div class="formula-row"><span>Реальная работа (оценка):</span><span>O(D(n) + t(H)) [шагов: ${st.work}]</span></div>
+    <div class="formula-row"><span>Верхняя граница ΔΦ:</span><span>≤ (D(n) + 1) − t(H)  [факт: ${dPhiStr}]</span></div>
+    <div class="formula-row"><span>Амортизированная a = c + ΔΦ:</span><span>≤ 2·D(n) + 1 = O*(log n)</span></div>
+  `;
+
+  document.getElementById('codePanel').innerHTML = renderCode(st.hl);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

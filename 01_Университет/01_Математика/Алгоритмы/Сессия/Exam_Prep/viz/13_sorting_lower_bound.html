@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13. Нижняя граница сортировки и стабильность — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 0.82rem; font-weight: 600; transition: 0.15s; }
+  .pill.active { background: #1d4ed8; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage-tree { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+  .stage-stab { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .stage-tree, .stage-stab { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.03rem; color: var(--accent); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 11px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .explain.ok { border-left-color: var(--green); }
+  .explain.bad { border-left-color: var(--rose); }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .badge.ok { background: #34d39922; color: var(--green); border: 1px solid #34d39955; }
+  .badge.bad { background: #fb718522; color: var(--rose); border: 1px solid #fb718555; }
+  .badge.info { background: #38bdf822; color: var(--accent); border: 1px solid #38bdf855; }
+  .perm-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .perm-chip { background: #0b1220; border: 1px solid var(--border); padding: 4px 8px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+  .perm-chip.alive { border-color: var(--accent); color: #f8fafc; background: #0c2340; }
+  .perm-chip.dead { opacity: 0.3; text-decoration: line-through; }
+  .perm-chip.win { border-color: var(--green); background: #064e3b; color: #a7f3d0; font-weight: 700; }
+  .arr-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 14px 0 10px; }
+  .cell { width: 76px; background: #0b1220; border: 2px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; transition: 0.2s; position: relative; }
+  .cell .idx { font-size: 0.7rem; color: var(--muted); margin-bottom: 2px; }
+  .cell .key { font-size: 1.25rem; font-weight: 800; color: #f8fafc; }
+  .cell .lbl { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 800; }
+  .cell.hl-active { border-color: var(--accent); box-shadow: 0 0 0 2px #38bdf844; transform: translateY(-3px); }
+  .cell.hl-swap { border-color: var(--rose); box-shadow: 0 0 0 2px #fb718544; transform: translateY(-4px); }
+  .cell.hl-sorted { border-color: #34d39988; }
+  .lbl-A { background: #38bdf833; color: #7dd3fc; border: 1px solid #38bdf8; }
+  .lbl-C { background: #fbbf2433; color: #fde68a; border: 1px solid #fbbf24; }
+  .lbl-E { background: #a78bfa33; color: #ddd6fe; border: 1px solid #a78bfa; }
+  .lbl-B { background: #47556955; color: #cbd5e1; border: 1px solid #64748b; }
+  .lbl-D { background: #47556955; color: #cbd5e1; border: 1px solid #64748b; }
+  .order-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.88rem; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>13. Теорема о нижней границе сортировки и стабильность</h1>
+  <p class="sub">Интерактивный разбор: (1) полное дерево решений для n = 3 (3! = 6 листьев, h = ⌈log₂ 6⌉ = 3) и (2) сравнение стабильной и нестабильной сортировок на парах (ключ, метка).</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tabBtn0" onclick="switchTab(0)">1. Дерево решений (n = 3)</button>
+    <button class="tab" id="tabBtn1" onclick="switchTab(1)">2. Стабильная vs Нестабильная сортировка</button>
+  </div>
+
+  <!-- Sub-controls per tab -->
+  <div class="subbar" id="treePresets">
+    <span style="font-size:0.84rem;color:var(--muted);font-weight:600;">Входной массив [a, b, c]:</span>
+    <button class="pill active" onclick="selectTreeInput(0)">[30, 10, 20] (эталон)</button>
+    <button class="pill" onclick="selectTreeInput(1)">[10, 20, 30] (глубина 2)</button>
+    <button class="pill" onclick="selectTreeInput(2)">[30, 20, 10] (обратный)</button>
+    <button class="pill" onclick="selectTreeInput(3)">[20, 30, 10] (глубина 3)</button>
+  </div>
+
+  <div class="subbar hidden" id="stabPresets">
+    <span style="font-size:0.84rem;color:var(--muted);font-weight:600;">Нестабильный соперник справа:</span>
+    <button class="pill active" onclick="selectUnstableAlgo(0)">SelectionSort (C → A → E)</button>
+    <button class="pill" onclick="selectUnstableAlgo(1)">QuickSort Lomuto (E → C → A)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 4</span>
+  </div>
+
+  <!-- TAB 1: DECISION TREE -->
+  <div id="viewTree" class="stage-tree">
+    <div class="card">
+      <h2>Полное бинарное дерево решений (n = 3) <span class="badge info">L = 6 = 3!, h = 3</span></h2>
+      <svg id="treeSvg" viewBox="0 0 680 395"></svg>
+      <div class="explain" id="treeExplain"></div>
+    </div>
+    <div class="card">
+      <h2>Состояние спуска и оценки теоремы</h2>
+      <div id="treeInputBoxes" class="arr-row" style="margin-top:6px;"></div>
+      <div style="font-size:0.84rem;color:var(--muted);margin-top:8px;font-weight:600;">Оставшиеся допустимые перестановки (кандидаты):</div>
+      <div class="perm-list" id="permList"></div>
+      <div class="metric-grid" id="treeMetrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+
+  <!-- TAB 2: STABILITY -->
+  <div id="viewStab" class="stage-stab hidden">
+    <div class="card">
+      <h2>Стабильная: InsertionSort <span class="badge ok">A → C → E</span></h2>
+      <div id="stabLeftArr" class="arr-row"></div>
+      <div class="order-box" id="stabLeftOrder"></div>
+      <div class="explain ok" id="stabLeftExplain"></div>
+    </div>
+    <div class="card">
+      <h2 id="stabRightTitle">Нестабильная: SelectionSort <span class="badge bad">C → A → E</span></h2>
+      <div id="stabRightArr" class="arr-row"></div>
+      <div class="order-box" id="stabRightOrder"></div>
+      <div class="explain" id="stabRightExplain"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== TAB 1: DECISION TREE (n = 3) =====================
+const TREE_NODES = {
+  R:    { id: 'R',    x: 340, y: 38,  leaf: false, cmp: [0, 1], label: 'a ≤ b ?', yes: 'L1',   no: 'R1',   perms: ['(a,b,c)','(a,c,b)','(c,a,b)','(b,a,c)','(b,c,a)','(c,b,a)'] },
+  L1:   { id: 'L1',   x: 185, y: 125, leaf: false, cmp: [1, 2], label: 'b ≤ c ?', yes: 'L1L',  no: 'L1R',  perms: ['(a,b,c)','(a,c,b)','(c,a,b)'] },
+  R1:   { id: 'R1',   x: 495, y: 125, leaf: false, cmp: [0, 2], label: 'a ≤ c ?', yes: 'R1L',  no: 'R1R',  perms: ['(b,a,c)','(b,c,a)','(c,b,a)'] },
+  L1L:  { id: 'L1L',  x: 90,  y: 230, leaf: true,  depth: 2, order: [0,1,2], label: '(a, b, c)', perms: ['(a,b,c)'] },
+  L1R:  { id: 'L1R',  x: 265, y: 230, leaf: false, cmp: [0, 2], label: 'a ≤ c ?', yes: 'L1RL', no: 'L1RR', perms: ['(a,c,b)','(c,a,b)'] },
+  R1L:  { id: 'R1L',  x: 415, y: 230, leaf: true,  depth: 2, order: [1,0,2], label: '(b, a, c)', perms: ['(b,a,c)'] },
+  R1R:  { id: 'R1R',  x: 575, y: 230, leaf: false, cmp: [1, 2], label: 'b ≤ c ?', yes: 'R1RL', no: 'R1RR', perms: ['(b,c,a)','(c,b,a)'] },
+  L1RL: { id: 'L1RL', x: 190, y: 342, leaf: true,  depth: 3, order: [0,2,1], label: '(a, c, b)', perms: ['(a,c,b)'] },
+  L1RR: { id: 'L1RR', x: 335, y: 342, leaf: true,  depth: 3, order: [2,0,1], label: '(c, a, b)', perms: ['(c,a,b)'] },
+  R1RL: { id: 'R1RL', x: 500, y: 342, leaf: true,  depth: 3, order: [1,2,0], label: '(b, c, a)', perms: ['(b,c,a)'] },
+  R1RR: { id: 'R1RR', x: 630, y: 342, leaf: true,  depth: 3, order: [2,1,0], label: '(c, b, a)', perms: ['(c,b,a)'] }
+};
+
+const ALL_PERMS = ['(a,b,c)','(a,c,b)','(c,a,b)','(b,a,c)','(b,c,a)','(c,b,a)'];
+const VAR_NAMES = ['a', 'b', 'c'];
+
+const TREE_INPUTS = [
+  [30, 10, 20],
+  [10, 20, 30],
+  [30, 20, 10],
+  [20, 30, 10]
+];
+
+function traceDecisionTree(arr) {
+  const path = [];
+  let cur = TREE_NODES.R;
+  while (true) {
+    if (cur.leaf) {
+      const sorted = cur.order.map(i => arr[i]);
+      path.push({
+        nodeId: cur.id,
+        leaf: true,
+        cmpCount: cur.depth,
+        alivePerms: cur.perms,
+        sorted,
+        note: `Достигнут лист ${cur.label} на глубине ${cur.depth}! Однозначно найдена перестановка → отсортированный массив [${sorted.join(', ')}]. Всего сравнений: ${cur.depth} (высота дерева h = 3 = ⌈log₂ 6⌉).`
+      });
+      break;
+    }
+    const [i, j] = cur.cmp;
+    const yes = arr[i] <= arr[j];
+    const nextId = yes ? cur.yes : cur.no;
+    const cmpCount = path.length;
+    path.push({
+      nodeId: cur.id,
+      leaf: false,
+      cmp: [i, j],
+      yes,
+      nextId,
+      cmpCount,
+      alivePerms: cur.perms,
+      note: `Узел «${cur.label}»: сравниваем ${VAR_NAMES[i]} = ${arr[i]} и ${VAR_NAMES[j]} = ${arr[j]}. Условие ${arr[i]} ≤ ${arr[j]} — ${yes ? 'ИСТИНА (Да, идём влево)' : 'ЛОЖЬ (Нет, идём вправо)'}. Из ${cur.perms.length} кандидатов останется ${TREE_NODES[nextId].perms.length}.`
+    });
+    cur = TREE_NODES[nextId];
+  }
+  return path;
+}
+
+// ===================== TAB 2: STABILITY COMPARISON =====================
+const INITIAL_PAIRS = [
+  { k: 3, id: 'A' },
+  { k: 1, id: 'B' },
+  { k: 3, id: 'C' },
+  { k: 2, id: 'D' },
+  { k: 3, id: 'E' }
+];
+
+function clonePairs(arr) {
+  return arr.map(x => ({ k: x.k, id: x.id }));
+}
+
+function getKey3Order(arr) {
+  return arr.filter(x => x.k === 3).map(x => x.id);
+}
+
+function isStableKey3(arr) {
+  const ord = getKey3Order(arr);
+  return ord.join(',') === 'A,C,E';
+}
+
+function buildInsertionSteps() {
+  const a = clonePairs(INITIAL_PAIRS);
+  const steps = [{
+    arr: clonePairs(a),
+    hlActive: [],
+    hlSwap: [],
+    sortedPrefix: 1,
+    note: 'Старт: исходный порядок элементов с ключом 3 — A, C, E. Префикс [0..0] уже тривиально отсортирован.'
+  }];
+  for (let i = 1; i < a.length; i++) {
+    const cur = a[i];
+    let j = i;
+    let moved = 0;
+    while (j > 0 && a[j - 1].k > cur.k) {
+      a[j] = a[j - 1];
+      j--;
+      moved++;
+    }
+    a[j] = cur;
+    let note;
+    if (moved === 0) {
+      note = `Итерация i=${i}: вставляем (${cur.k}, ${cur.id}). Слева стоит (${a[j - 1].k}, ${a[j - 1].id}); строгое условие ${a[j - 1].k} > ${cur.k} ЛОЖНО — сдвига нет! Элемент (${cur.k}, ${cur.id}) остаётся правее равных ему троек.`;
+    } else {
+      note = `Итерация i=${i}: вставляем (${cur.k}, ${cur.id}) на позицию ${j}, сдвинув ${moved} строго больших элемента вправо на 1 шаг (их взаимный порядок сохраняется!).`;
+    }
+    steps.push({
+      arr: clonePairs(a),
+      hlActive: [j],
+      hlSwap: [],
+      sortedPrefix: i + 1,
+      note
+    });
+  }
+  return steps;
+}
+
+function buildSelectionSteps() {
+  const a = clonePairs(INITIAL_PAIRS);
+  const steps = [{
+    arr: clonePairs(a),
+    hlActive: [],
+    hlSwap: [],
+    sortedPrefix: 0,
+    note: 'Старт: исходный порядок троек — A, C, E. На каждом шаге i ищем минимум на [i..4] и делаем swap(A[i], A[min]).'
+  }];
+  for (let i = 0; i < a.length - 1; i++) {
+    let minIdx = i;
+    for (let j = i + 1; j < a.length; j++) {
+      if (a[j].k < a[minIdx].k) minIdx = j;
+    }
+    const leftEl = a[i];
+    const minEl = a[minIdx];
+    const tmp = a[i]; a[i] = a[minIdx]; a[minIdx] = tmp;
+    const brokeNow = !isStableKey3(a) && (i === 1);
+    let note;
+    if (minIdx === i) {
+      note = `Итерация i=${i}: минимум на [${i}..4] уже на месте — (${minEl.k}, ${minEl.id}) в ячейке ${i}. swap(${i}, ${i}) ничего не меняет.`;
+    } else if (brokeNow) {
+      note = `Итерация i=${i}: минимум на [1..4] — (${minEl.k}, ${minEl.id}) в ячейке ${minIdx}. Дальний swap(1, 3) перебрасывает (${leftEl.k}, ${leftEl.id}) ЧЕРЕЗ (3, C)! Стабильность СЛОМАНА: порядок троек стал C → A → E!`;
+    } else {
+      note = `Итерация i=${i}: минимум на [${i}..4] — (${minEl.k}, ${minEl.id}) в ячейке ${minIdx}. Выполняем swap(${i}, ${minIdx}): (${leftEl.k}, ${leftEl.id}) уходит в ячейку ${minIdx}.`;
+    }
+    steps.push({
+      arr: clonePairs(a),
+      hlActive: minIdx === i ? [i] : [],
+      hlSwap: minIdx !== i ? [i, minIdx] : [],
+      sortedPrefix: i + 1,
+      note
+    });
+  }
+  return steps;
+}
+
+function buildQuickLomutoSteps() {
+  const a = clonePairs(INITIAL_PAIRS);
+  const steps = [{
+    arr: clonePairs(a),
+    hlActive: [],
+    hlSwap: [],
+    sortedPrefix: 0,
+    note: 'Старт: QuickSort со схемой Ломуто (pivot = последний элемент, условие A[j] < pivot). Исходный порядок троек: A, C, E.'
+  }];
+
+  // Run Lomuto partition on [0..4] recording the key swaps so we have 5 aligned steps (0..4)
+  // Partition [0..4], pivot = (3, E) at idx 4:
+  // 1) j=1: (1,B) < 3 => swap(0, 1)
+  [a[0], a[1]] = [a[1], a[0]];
+  steps.push({
+    arr: clonePairs(a),
+    hlActive: [4],
+    hlSwap: [0, 1],
+    sortedPrefix: 0,
+    note: 'Partition([0..4], pivot=(3,E)): j=1, (1,B) < 3 → swap(0, 1). (3,A) уезжает на индекс 1.'
+  });
+  // 2) j=3: (2,D) < 3 => swap(1, 3)
+  [a[1], a[3]] = [a[3], a[1]];
+  steps.push({
+    arr: clonePairs(a),
+    hlActive: [4],
+    hlSwap: [1, 3],
+    sortedPrefix: 0,
+    note: 'Partition([0..4], pivot=(3,E)): j=3, (2,D) < 3 → swap(1, 3)! (3,A) переброшен ЗА (3,C) — стабильность уже нарушена (C → A → E)!'
+  });
+  // 3) final pivot swap(2, 4)
+  [a[2], a[4]] = [a[4], a[2]];
+  steps.push({
+    arr: clonePairs(a),
+    hlActive: [2],
+    hlSwap: [2, 4],
+    sortedPrefix: 3,
+    note: 'Финал Partition([0..4]): ставим pivot=(3,E) на границу i=2 через swap(2, 4)! (3,E) обогнал и A, и C → порядок стал E → A → C!'
+  });
+  // 4) Recursive Partition([3..4], pivot=(3,C)): j=3, (3,A)<3 false => swap(3, 4)
+  [a[3], a[4]] = [a[4], a[3]];
+  steps.push({
+    arr: clonePairs(a),
+    hlActive: [],
+    hlSwap: [3, 4],
+    sortedPrefix: 5,
+    note: 'Рекурсия Partition([3..4], pivot=(3,C)): (3,A) < 3 ложно, финальный swap(3, 4) меняет (3,A) и (3,C). Итоговый порядок троек: E → C → A (полностью развёрнут!).'
+  });
+  return steps;
+}
+
+const INS_STEPS = buildInsertionSteps();
+const SEL_STEPS = buildSelectionSteps();
+const QS_STEPS  = buildQuickLomutoSteps();
+
+// ===================== UI STATE & RENDERING =====================
+let activeTab = 0; // 0 = decision tree, 1 = stability
+let treeInputIdx = 0;
+let unstableAlgoIdx = 0; // 0 = SelectionSort, 1 = QuickSort
+let step = 0;
+
+function currentTreeTrace() {
+  return traceDecisionTree(TREE_INPUTS[treeInputIdx]);
+}
+
+function maxStep() {
+  if (activeTab === 0) return currentTreeTrace().length - 1;
+  return INS_STEPS.length - 1;
+}
+
+function switchTab(t) {
+  activeTab = t;
+  step = 0;
+  document.getElementById('tabBtn0').classList.toggle('active', t === 0);
+  document.getElementById('tabBtn1').classList.toggle('active', t === 1);
+  document.getElementById('treePresets').classList.toggle('hidden', t !== 0);
+  document.getElementById('stabPresets').classList.toggle('hidden', t !== 1);
+  document.getElementById('viewTree').classList.toggle('hidden', t !== 0);
+  document.getElementById('viewStab').classList.toggle('hidden', t !== 1);
+  render();
+}
+
+function selectTreeInput(idx) {
+  treeInputIdx = idx;
+  step = 0;
+  document.querySelectorAll('#treePresets .pill').forEach((p, i) => p.classList.toggle('active', i === idx));
+  render();
+}
+
+function selectUnstableAlgo(idx) {
+  unstableAlgoIdx = idx;
+  step = 0;
+  document.querySelectorAll('#stabPresets .pill').forEach((p, i) => p.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function renderTreeSvg(trace, curStep) {
+  const svg = document.getElementById('treeSvg');
+  const visitedNodes = new Set();
+  const traversedEdges = new Set();
+  for (let s = 0; s <= curStep; s++) {
+    visitedNodes.add(trace[s].nodeId);
+    if (s < curStep && !trace[s].leaf) {
+      traversedEdges.add(`${trace[s].nodeId}->${trace[s].nextId}`);
+    }
+  }
+  const curNodeId = trace[curStep].nodeId;
+  const activePerms = new Set(trace[curStep].alivePerms);
+
+  let html = '';
+  // Draw edges first
+  Object.values(TREE_NODES).forEach(n => {
+    if (n.leaf) return;
+    [['yes', 'Да', -10], ['no', 'Нет', 10]].forEach(([dir, txt, dx]) => {
+      const child = TREE_NODES[n[dir]];
+      const edgeKey = `${n.id}->${child.id}`;
+      const onPath = traversedEdges.has(edgeKey);
+      const isPendingFromCur = (n.id === curNodeId && ((dir === 'yes') === trace[curStep].yes));
+      const stroke = onPath ? '#34d399' : (isPendingFromCur ? '#fbbf24' : '#334155');
+      const sw = onPath ? 3.2 : (isPendingFromCur ? 2.4 : 1.4);
+      const dash = isPendingFromCur ? '5 3' : '';
+      html += `<line x1="${n.x}" y1="${n.y + 18}" x2="${child.x}" y2="${child.y - 18}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}"/>`;
+      const mx = (n.x + child.x) / 2 + dx;
+      const my = (n.y + child.y) / 2 - 2;
+      html += `<text x="${mx}" y="${my}" text-anchor="middle" fill="${onPath ? '#34d399' : (isPendingFromCur ? '#fbbf24' : '#64748b')}" font-size="11" font-weight="700">${txt}</text>`;
+    });
+  });
+
+  // Draw nodes
+  Object.values(TREE_NODES).forEach(n => {
+    const isCur = n.id === curNodeId;
+    const isVisited = visitedNodes.has(n.id);
+    const stillReachable = n.perms.some(p => activePerms.has(p));
+    const opacity = (isVisited || stillReachable) ? 1 : 0.28;
+
+    if (n.leaf) {
+      const fill = isCur ? '#064e3b' : '#0b1220';
+      const stroke = isCur ? '#34d399' : (stillReachable ? '#38bdf8' : '#475569');
+      html += `<g opacity="${opacity}">`;
+      html += `<rect x="${n.x - 42}" y="${n.y - 18}" width="84" height="36" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${isCur ? 3 : 1.5}"/>`;
+      html += `<text x="${n.x}" y="${n.y - 1}" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="700">${n.label}</text>`;
+      html += `<text x="${n.x}" y="${n.y + 13}" text-anchor="middle" fill="${isCur ? '#6ee7b7' : '#94a3b8'}" font-size="9.5">глубина d=${n.depth}</text>`;
+      html += `</g>`;
+    } else {
+      const fill = isCur ? '#0c4a6e' : (isVisited ? '#1e293b' : '#0f172a');
+      const stroke = isCur ? '#38bdf8' : (isVisited ? '#34d399' : '#475569');
+      html += `<g opacity="${opacity}">`;
+      html += `<ellipse cx="${n.x}" cy="${n.y}" rx="42" ry="19" fill="${fill}" stroke="${stroke}" stroke-width="${isCur ? 3 : 1.6}"/>`;
+      html += `<text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="700">${n.label}</text>`;
+      html += `</g>`;
+    }
+  });
+
+  svg.innerHTML = html;
+}
+
+function renderTreeTab() {
+  const arr = TREE_INPUTS[treeInputIdx];
+  const trace = currentTreeTrace();
+  const st = trace[step];
+
+  renderTreeSvg(trace, step);
+  const exp = document.getElementById('treeExplain');
+  exp.textContent = st.note;
+  exp.className = 'explain' + (st.leaf ? ' ok' : '');
+
+  // Render input array boxes
+  const cmpSet = new Set(st.cmp || []);
+  document.getElementById('treeInputBoxes').innerHTML = arr.map((v, i) => `
+    <div class="cell ${cmpSet.has(i) ? 'hl-active' : (st.leaf ? 'hl-sorted' : '')}">
+      <div class="idx">A[${i}] = ${VAR_NAMES[i]}</div>
+      <div class="key">${v}</div>
+    </div>
+  `).join('');
+
+  // Render candidate permutations
+  const aliveSet = new Set(st.alivePerms);
+  document.getElementById('permList').innerHTML = ALL_PERMS.map(p => {
+    let cls = 'perm-chip ';
+    if (st.leaf && aliveSet.has(p)) cls += 'win';
+    else if (aliveSet.has(p)) cls += 'alive';
+    else cls += 'dead';
+    return `<span class="${cls}">${p}</span>`;
+  }).join('');
+
+  document.getElementById('treeMetrics').innerHTML = `
+    <div class="metric"><div class="k">Сделано сравнений</div><div class="v">${st.cmpCount} / h = 3</div></div>
+    <div class="metric"><div class="k">Осталось перестановок</div><div class="v">${st.alivePerms.length} из 3! = 6</div></div>
+    <div class="metric"><div class="k">Нижняя граница (худш.)</div><div class="v">⌈log₂ 6⌉ = 3</div></div>
+    <div class="metric"><div class="k">Средняя глубина листьев</div><div class="v">16/6 ≈ 2.67 ≥ 2.58</div></div>
+  `;
+}
+
+function renderPairsHtml(st) {
+  const act = new Set(st.hlActive || []);
+  const swp = new Set(st.hlSwap || []);
+  return st.arr.map((item, idx) => {
+    let cls = 'cell';
+    if (swp.has(idx)) cls += ' hl-swap';
+    else if (act.has(idx)) cls += ' hl-active';
+    else if (idx < st.sortedPrefix) cls += ' hl-sorted';
+    return `
+      <div class="${cls}">
+        <div class="idx">i = ${idx}</div>
+        <div class="key">${item.k}</div>
+        <div class="lbl lbl-${item.id}">${item.id}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderOrderBox(arr) {
+  const ord = getKey3Order(arr);
+  const ok = isStableKey3(arr);
+  return `
+    <span>Порядок элементов с ключом <strong>3</strong>: <strong>${ord.join(' → ')}</strong></span>
+    <span class="badge ${ok ? 'ok' : 'bad'}">${ok ? 'Стабильность сохранена ✓' : 'НАРУШЕНО (было A → C → E) ✗'}</span>
+  `;
+}
+
+function renderStabTab() {
+  const leftSt = INS_STEPS[step];
+  const rightList = unstableAlgoIdx === 0 ? SEL_STEPS : QS_STEPS;
+  const rightSt = rightList[step];
+  const rightName = unstableAlgoIdx === 0 ? 'SelectionSort' : 'QuickSort (Lomuto)';
+  const rightFinal = unstableAlgoIdx === 0 ? 'C → A → E' : 'E → C → A';
+
+  document.getElementById('stabLeftArr').innerHTML = renderPairsHtml(leftSt);
+  document.getElementById('stabLeftOrder').innerHTML = renderOrderBox(leftSt.arr);
+  document.getElementById('stabLeftExplain').textContent = leftSt.note;
+
+  document.getElementById('stabRightTitle').innerHTML = `Нестабильная: ${rightName} <span class="badge bad">${rightFinal}</span>`;
+  document.getElementById('stabRightArr').innerHTML = renderPairsHtml(rightSt);
+  document.getElementById('stabRightOrder').innerHTML = renderOrderBox(rightSt.arr);
+  const rightExp = document.getElementById('stabRightExplain');
+  rightExp.textContent = rightSt.note;
+  rightExp.className = 'explain ' + (isStableKey3(rightSt.arr) ? '' : 'bad');
+}
+
+function render() {
+  const m = maxStep();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${m + 1}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === m;
+  document.getElementById('btnLast').disabled = step === m;
+
+  if (activeTab === 0) renderTreeTab();
+  else renderStabTab();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

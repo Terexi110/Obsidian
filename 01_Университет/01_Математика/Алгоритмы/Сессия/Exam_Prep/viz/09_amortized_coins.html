@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09. Метод монеток: push_back в динамическом массиве</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; }
+  .flow-strip { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.87rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; }
+  .pill-amber { background: #fbbf2422; color: var(--amber); border: 1px solid #fbbf2455; }
+  .pill-rose { background: #fb718522; color: var(--rose); border: 1px solid #fb718555; }
+  .pill-green { background: #34d39922; color: var(--green); border: 1px solid #34d39955; }
+  .pill-sky { background: #38bdf822; color: var(--accent); border: 1px solid #38bdf855; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .explain.realloc { border-left-color: var(--rose); }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.05rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; margin-bottom: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>09. Амортизированный анализ: метод монеток для <code>push_back</code></h1>
+  <p class="sub">Пошаговая симуляция 9 вставок с реаллокациями 1 → 2 → 4 → 8 → 16, монетками на ячейках и инвариантом неотрицательного банка B<sub>k</sub> = Σa<sub>j</sub> − Σt<sub>j</sub> ≥ 0.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectMode(0)">Вариант А: «1 + 1» (на себя и партнёра i − c/2, из тетради)</button>
+    <button class="tab" onclick="selectMode(1)">Вариант Б: «2 + 0» (обе запасные монеты на себя, CLRS)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(9)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 0 / 9</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="bufTitle">Буфер динамического массива и монетки на ячейках</h2>
+      <svg id="arraySvg" viewBox="0 0 650 320"></svg>
+      <div class="flow-strip" id="flowStrip"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2>Фактическая стоимость t<sub>k</sub> vs учётная плата a<sub>k</sub></h2>
+      <svg id="chartSvg" viewBox="0 0 420 215"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:#38bdf8"></i>Обычная вставка (t<sub>k</sub>=1)</span>
+        <span><i class="dot" style="background:#fb7185"></i>Реаллокация (t<sub>k</sub>=c+1)</span>
+        <span><i class="dot" style="background:#fbbf24"></i>Учётная плата a<sub>k</sub></span>
+      </div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS = [
+  {
+    k: 0, s: 0, c: 0, prevC: 0, realloc: false, copied: 0, t: 0, a: 0, bank: 0, sumT: 0, sumA: 0,
+    coinsA: [], coinsB: [], prevCoinsA: [], prevCoinsB: [], newA: [], newB: [], partner: -1,
+    tag: "Старт",
+    noteA: "Исходное состояние S₀ = (0, 0): массив пуст, буфер не выделен, в банке 0 монет. На следующих 9 шагах проверим, что банк B_k = Σa_j − Σt_j ни разу не уйдёт в минус.",
+    noteB: "Исходное состояние S₀ = (0, 0): массив пуст, в банке 0 монет. В варианте Б (CLRS) каждая вставка кладёт обе запасные монеты на саму новую ячейку — посмотрим, что суммарный банк совпадает с вариантом А!"
+  },
+  {
+    k: 1, s: 1, c: 1, prevC: 0, realloc: false, copied: 0, t: 1, a: 2, bank: 1, sumT: 1, sumA: 2,
+    coinsA: [1], coinsB: [1], prevCoinsA: [], prevCoinsB: [], newA: [0], newB: [0], partner: -1,
+    tag: "База 0 → 1",
+    noteA: "push_back(1): выделяем буфер ёмкости c = 1, записываем элемент 1 (t₁ = 1). Выдаём C₁ = 2 монеты: 1 тратится на запись, 1 кладётся на ячейку #1. Банк B₁ = 1.",
+    noteB: "push_back(1): выделяем буфер c = 1, записываем элемент 1 (t₁ = 1). Из C₁ = 2 монет 1 идёт на запись и 1 кладётся на ячейку #1 (на оплату её переноса при переходе 1 → 2). Банк B₁ = 1."
+  },
+  {
+    k: 2, s: 2, c: 2, prevC: 1, realloc: true, copied: 1, t: 2, a: 3, bank: 2, sumT: 3, sumA: 5,
+    coinsA: [1, 1], coinsB: [0, 2], prevCoinsA: [1], prevCoinsB: [1], newA: [0, 1], newB: [1], partner: 0,
+    tag: "РЕАЛЛОКАЦИЯ 1 → 2",
+    noteA: "push_back(2): массив полон (s = c = 1)! Реаллокация 1 → 2: копирование элемента #1 оплачивается его 1 монетой (баланс на #1 обнулился). Из C₂ = 3 новых монет: 1 на запись #2, 1 на ячейку #2 и 1 на партнёра (2 − 2/2 = #1). Итог: на обеих ячейках по 1 монете!",
+    noteB: "push_back(2): реаллокация 1 → 2! Монета с ячейки #1 оплачивает копирование элемента #1 (теперь на #1 лежит 0 монет). Из C₂ = 3 новых монет: 1 на запись #2, а 2 монеты кладутся на саму ячейку #2. Банк B₂ = 2."
+  },
+  {
+    k: 3, s: 3, c: 4, prevC: 2, realloc: true, copied: 2, t: 3, a: 3, bank: 2, sumT: 6, sumA: 8,
+    coinsA: [1, 0, 1, 0], coinsB: [0, 0, 2, 0], prevCoinsA: [1, 1], prevCoinsB: [0, 2], newA: [0, 2], newB: [2], partner: 0,
+    tag: "РЕАЛЛОКАЦИЯ 2 → 4",
+    noteA: "push_back(3): массив полон (s = c = 2)! Реаллокация 2 → 4: 2 копирования оплачиваются 2 монетами с ячеек #1 и #2 (обнуляются). Из C₃ = 3 новых монет: 1 на запись #3, 1 на #3, 1 на партнёра (3 − 4/2 = #1). Банк B₃ = 2.",
+    noteB: "push_back(3): реаллокация 2 → 4! Ячейка #2 тратит свои 2 монеты: 1 за своё копирование и 1 за «бедного» соседа #1 (теперь на левой половине [1..2] нули). Из C₃ = 3 монет: 1 на запись #3, 2 монеты на ячейку #3. Банк B₃ = 2."
+  },
+  {
+    k: 4, s: 4, c: 4, prevC: 4, realloc: false, copied: 0, t: 1, a: 3, bank: 4, sumT: 7, sumA: 11,
+    coinsA: [1, 1, 1, 1], coinsB: [0, 0, 2, 2], prevCoinsA: [], prevCoinsB: [], newA: [1, 3], newB: [3], partner: 1,
+    tag: "Обычная вставка",
+    noteA: "push_back(4): место есть (s = 3 < 4), t₄ = 1. Из C₄ = 3 монет: 1 на запись #4, 1 на #4 и 1 на партнёра (4 − 4/2 = #2). Ключевой момент инварианта: массив полон (s = c = 4), и на ВСЕХ 4 ячейках лежит ровно по 1 монете!",
+    noteB: "push_back(4): обычная вставка (t₄ = 1). Из C₄ = 3 монет: 1 на запись #4 и 2 на саму ячейку #4. В правой половине [3..4] теперь 2 элемента × 2 монеты = 4 монеты — ровно столько, сколько нужно для переноса всех 4 элементов!"
+  },
+  {
+    k: 5, s: 5, c: 8, prevC: 4, realloc: true, copied: 4, t: 5, a: 3, bank: 2, sumT: 12, sumA: 14,
+    coinsA: [1, 0, 0, 0, 1, 0, 0, 0], coinsB: [0, 0, 0, 0, 2, 0, 0, 0],
+    prevCoinsA: [1, 1, 1, 1], prevCoinsB: [0, 0, 2, 2], newA: [0, 4], newB: [4], partner: 0,
+    tag: "РЕАЛЛОКАЦИЯ 4 → 8",
+    noteA: "push_back(5): реаллокация 4 → 8 (t₅ = 4 + 1 = 5)! Все 4 монеты с ячеек #1..#4 сгорают на копирование 4 элементов — ровно до нуля, без долга! Из C₅ = 3 новых монет: 1 на запись #5, 1 на #5, 1 на партнёра (5 − 8/2 = #1). Банк B₅ = 2.",
+    noteB: "push_back(5): реаллокация 4 → 8 (t₅ = 5)! Две ячейки правой половины (#3 и #4) отдают 2 + 2 = 4 монеты на перенос всех 4 элементов в буфер размера 8. Из C₅ = 3 монет: 1 на запись #5, 2 на ячейку #5. Банк B₅ = 2."
+  },
+  {
+    k: 6, s: 6, c: 8, prevC: 8, realloc: false, copied: 0, t: 1, a: 3, bank: 4, sumT: 13, sumA: 17,
+    coinsA: [1, 1, 0, 0, 1, 1, 0, 0], coinsB: [0, 0, 0, 0, 2, 2, 0, 0],
+    prevCoinsA: [], prevCoinsB: [], newA: [1, 5], newB: [5], partner: 1,
+    tag: "Обычная вставка",
+    noteA: "push_back(6): обычная вставка (t₆ = 1). Из C₆ = 3 монет: 1 на запись #6, 1 на #6 и 1 на партнёра (6 − 8/2 = #2). Обратите внимание, как синхронно «заряжаются» левая (#1..#2) и правая (#5..#6) половины. Банк B₆ = 4.",
+    noteB: "push_back(6): обычная вставка (t₆ = 1). Из C₆ = 3 монет: 1 на запись #6 и 2 на ячейку #6. Банк B₆ = 4 = 2·6 − 8."
+  },
+  {
+    k: 7, s: 7, c: 8, prevC: 8, realloc: false, copied: 0, t: 1, a: 3, bank: 6, sumT: 14, sumA: 20,
+    coinsA: [1, 1, 1, 0, 1, 1, 1, 0], coinsB: [0, 0, 0, 0, 2, 2, 2, 0],
+    prevCoinsA: [], prevCoinsB: [], newA: [2, 6], newB: [6], partner: 2,
+    tag: "Обычная вставка",
+    noteA: "push_back(7): обычная вставка (t₇ = 1). Из C₇ = 3 монет: 1 на запись #7, 1 на #7 и 1 на партнёра (7 − 4 = #3). Осталась всего 1 «пустая» монета на #4. Банк B₇ = 6.",
+    noteB: "push_back(7): обычная вставка (t₇ = 1). Из C₇ = 3 монет: 1 на запись #7 и 2 на ячейку #7. В банке уже 6 монет."
+  },
+  {
+    k: 8, s: 8, c: 8, prevC: 8, realloc: false, copied: 0, t: 1, a: 3, bank: 8, sumT: 15, sumA: 23,
+    coinsA: [1, 1, 1, 1, 1, 1, 1, 1], coinsB: [0, 0, 0, 0, 2, 2, 2, 2],
+    prevCoinsA: [], prevCoinsB: [], newA: [3, 7], newB: [7], partner: 3,
+    tag: "Обычная вставка (буфер полон!)",
+    noteA: "push_back(8): обычная вставка (t₈ = 1). Партнёр = 8 − 4 = #4 получает последнюю недостающую монету! Массив полностью заполнен (s = c = 8), и на КАЖДОЙ из 8 ячеек лежит ровно 1 монета (банк B₈ = 8) — готов к реаллокации 8 → 16!",
+    noteB: "push_back(8): обычная вставка (t₈ = 1). На 4 элементах правой половины (#5..#8) лежит 4 × 2 = 8 монет (банк B₈ = 8) — ровно столько, сколько потребуется на копирование всех 8 элементов!"
+  },
+  {
+    k: 9, s: 9, c: 16, prevC: 8, realloc: true, copied: 8, t: 9, a: 3, bank: 2, sumT: 24, sumA: 26,
+    coinsA: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+    coinsB: [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0],
+    prevCoinsA: [1, 1, 1, 1, 1, 1, 1, 1], prevCoinsB: [0, 0, 0, 0, 2, 2, 2, 2],
+    newA: [0, 8], newB: [8], partner: 0,
+    tag: "РЕАЛЛОКАЦИЯ 8 → 16",
+    noteA: "push_back(9): крупная реаллокация 8 → 16 (t₉ = 8 + 1 = 9)! Все 8 накопленных монет с ячеек #1..#8 полностью оплачивают перенос 8 элементов. Из C₉ = 3 новых монет: 1 на запись #9, 1 на #9 и 1 на партнёра (9 − 16/2 = #1). Итог за 9 шагов: Σt = 24 ≤ ΣC = 26, среднее 24/9 = 2.67 < 3!",
+    noteB: "push_back(9): реаллокация 8 → 16 (t₉ = 9)! Четыре ячейки правой половины (#5..#8) отдают 8 монет на перенос всех 8 элементов. Из C₉ = 3 новых монет: 1 на запись #9, 2 кладутся на ячейку #9. Баланс B₉ = 2 ≥ 0, Σt = 24 ≤ ΣC = 26!"
+  }
+];
+
+let mode = 0;
+let step = 0;
+
+function selectMode(m) {
+  mode = m;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === m));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(STEPS.length - 1, s));
+  render();
+}
+
+function drawCoin(x, y, isNew, isSpent) {
+  const fill = isSpent ? '#475569' : (isNew ? '#fde047' : '#f59e0b');
+  const stroke = isSpent ? '#fb7185' : (isNew ? '#fef08a' : '#b45309');
+  const txtColor = isSpent ? '#fb7185' : '#451a03';
+  let s = `<circle cx="${x}" cy="${y}" r="8.5" fill="${fill}" stroke="${stroke}" stroke-width="1.8" ${isSpent ? 'stroke-dasharray="2 2" opacity="0.85"' : ''}/>`;
+  s += `<text x="${x}" y="${y + 3.2}" text-anchor="middle" fill="${txtColor}" font-size="9.5" font-weight="800">${isSpent ? '×' : '1'}</text>`;
+  return s;
+}
+
+function renderArray(st) {
+  const svg = document.getElementById('arraySvg');
+  const coins = mode === 0 ? st.coinsA : st.coinsB;
+  const prevCoins = mode === 0 ? st.prevCoinsA : st.prevCoinsB;
+  const newCells = mode === 0 ? st.newA : st.newB;
+  let html = '';
+
+  if (st.k === 0) {
+    html += `<rect x="175" y="120" width="300" height="72" rx="12" fill="#0b1220" stroke="#475569" stroke-dasharray="6 4" stroke-width="2"/>`;
+    html += `<text x="325" y="152" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="700">buf = null  (size = 0, capacity = 0)</text>`;
+    html += `<text x="325" y="174" text-anchor="middle" fill="#64748b" font-size="12">Нажмите «Шаг вперёд →», чтобы выполнить push_back(1)</text>`;
+    svg.innerHTML = html;
+    return;
+  }
+
+  // If reallocation happened, draw old buffer on top with spent coins
+  if (st.realloc) {
+    const oldC = st.prevC;
+    const oldCellW = Math.min(54, Math.floor(540 / oldC));
+    const oldTotalW = oldC * oldCellW;
+    const oldStartX = (650 - oldTotalW) / 2;
+    const oldY = 58;
+
+    html += `<text x="325" y="20" text-anchor="middle" fill="#fb7185" font-size="12.5" font-weight="700">Старый буфер (cap = ${oldC}) — сожжено ${oldC} монет на копирование ${oldC} эл.:</text>`;
+    for (let i = 0; i < oldC; i++) {
+      const cx = oldStartX + i * oldCellW;
+      html += `<rect x="${cx}" y="${oldY}" width="${oldCellW - 3}" height="32" rx="5" fill="#1e1b2e" stroke="#fb7185" stroke-opacity="0.65" stroke-width="1.3"/>`;
+      html += `<text x="${cx + (oldCellW - 3)/2}" y="${oldY + 20}" text-anchor="middle" fill="#fda4af" font-size="12" font-weight="700">${i + 1}</text>`;
+      const cnt = prevCoins[i] || 0;
+      for (let m = 0; m < cnt; m++) {
+        const coinX = cx + (oldCellW - 3)/2 + (cnt === 2 ? (m === 0 ? -9 : 9) : 0);
+        html += drawCoin(coinX, oldY - 12, false, true);
+      }
+    }
+    // Downward transfer arrow
+    html += `<line x1="325" y1="${oldY + 36}" x2="325" y2="128" stroke="#fb7185" stroke-width="2" stroke-dasharray="4 3"/>`;
+    html += `<polygon points="325,134 319,124 331,124" fill="#fb7185"/>`;
+    html += `<text x="336" y="116" fill="#fda4af" font-size="11.5" font-weight="700">копирование ${st.copied} эл. → новый буфер cap = ${st.c}</text>`;
+  }
+
+  // Current buffer
+  const c = st.c;
+  const s = st.s;
+  const cellW = c <= 8 ? Math.min(62, Math.floor(580 / c)) : 37;
+  const totalW = c * cellW;
+  const startX = (650 - totalW) / 2;
+  const y = st.realloc ? 204 : 155;
+  const cellH = 44;
+
+  // Section header
+  html += `<text x="325" y="${y - 54}" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">Текущий буфер (size = ${s}, capacity = ${c}) — монет на ячейках: ${st.bank}</text>`;
+
+  // Halfway divider for c >= 2
+  if (c >= 2) {
+    const midX = startX + (c / 2) * cellW - 1.5;
+    html += `<line x1="${midX}" y1="${y - 34}" x2="${midX}" y2="${y + cellH + 22}" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    html += `<text x="${startX + (c / 4) * cellW}" y="${y + cellH + 34}" text-anchor="middle" fill="#94a3b8" font-size="11">Левая половина (1..${c/2})</text>`;
+    html += `<text x="${startX + (3 * c / 4) * cellW}" y="${y + cellH + 34}" text-anchor="middle" fill="#38bdf8" font-size="11">Правая половина (${c/2 + 1}..${c})</text>`;
+  }
+
+  // Draw cells and coins
+  for (let i = 0; i < c; i++) {
+    const cx = startX + i * cellW;
+    const filled = i < s;
+    const isInserted = i === s - 1;
+    const isPartner = (mode === 0 && i === st.partner);
+    const fill = isInserted ? '#0c4a6e' : (filled ? '#0f172a' : '#0b1220');
+    const stroke = isInserted ? '#38bdf8' : (isPartner ? '#34d399' : (filled ? '#64748b' : '#334155'));
+    const sw = (isInserted || isPartner) ? 2.4 : 1.3;
+
+    html += `<rect x="${cx}" y="${y}" width="${cellW - 3}" height="${cellH}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${!filled ? 'stroke-dasharray="3 3"' : ''}/>`;
+    html += `<text x="${cx + (cellW - 3)/2}" y="${y + 26}" text-anchor="middle" fill="${filled ? '#f8fafc' : '#475569'}" font-size="${c === 16 ? 12 : 14}" font-weight="700">${filled ? (i + 1) : '—'}</text>`;
+    html += `<text x="${cx + (cellW - 3)/2}" y="${y + cellH + 14}" text-anchor="middle" fill="${isInserted ? '#38bdf8' : (isPartner ? '#34d399' : '#64748b')}" font-size="10" font-weight="600">#${i + 1}</text>`;
+
+    // Draw coins sitting above cell
+    const cnt = coins[i] || 0;
+    const isNewCell = newCells.includes(i);
+    for (let m = 0; m < cnt; m++) {
+      const coinY = y - 14 - m * 19;
+      html += drawCoin(cx + (cellW - 3)/2, coinY, isNewCell, false);
+    }
+  }
+
+  // Arc from inserted cell to partner cell in Mode 0
+  if (mode === 0 && st.partner >= 0) {
+    const fromX = startX + (s - 1) * cellW + (cellW - 3)/2;
+    const toX = startX + st.partner * cellW + (cellW - 3)/2;
+    const topY = y - 34;
+    const ctrlY = Math.max(st.realloc ? 152 : 68, topY - (c === 16 ? 32 : 38));
+    html += `<path d="M ${fromX} ${topY} Q ${(fromX + toX)/2} ${ctrlY} ${toX} ${topY}" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 2"/>`;
+    html += `<polygon points="${toX},${topY + 4} ${toX - 4},${topY - 5} ${toX + 5},${topY - 4}" fill="#34d399"/>`;
+    html += `<text x="${(fromX + toX)/2}" y="${ctrlY + 12}" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">+1 монета партнёру #${st.partner + 1}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderChart(curStep) {
+  const svg = document.getElementById('chartSvg');
+  const W = 420, H = 215;
+  const padL = 34, padR = 16, padT = 22, padB = 30;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const maxVal = 10;
+
+  let html = '';
+  // Horizontal grid lines
+  [0, 3, 6, 9].forEach(v => {
+    const y = padT + plotH - (v / maxVal) * plotH;
+    html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${v === 3 ? '#fbbf2466' : '#334155'}" stroke-width="${v === 3 ? 1.5 : 1}" ${v === 3 ? 'stroke-dasharray="5 4"' : ''}/>`;
+    html += `<text x="${padL - 7}" y="${y + 4}" text-anchor="end" fill="${v === 3 ? '#fbbf24' : '#94a3b8'}" font-size="10.5" font-weight="${v === 3 ? 700 : 500}">${v}</text>`;
+  });
+
+  // Label for a_k = 3 line
+  const y3 = padT + plotH - (3 / maxVal) * plotH;
+  html += `<text x="${W - padR - 2}" y="${y3 - 5}" text-anchor="end" fill="#fbbf24" font-size="10" font-weight="700">a_k = 3</text>`;
+
+  const barSlot = plotW / 9;
+  const barW = barSlot * 0.56;
+
+  for (let i = 1; i <= 9; i++) {
+    const st = STEPS[i];
+    const shown = i <= curStep;
+    const isCur = i === curStep;
+    const cx = padL + (i - 0.5) * barSlot;
+    const barH = (st.t / maxVal) * plotH;
+    const barY = padT + plotH - barH;
+    const color = st.realloc ? '#fb7185' : '#38bdf8';
+
+    html += `<rect x="${cx - barW/2}" y="${barY}" width="${barW}" height="${barH}" rx="4" fill="${color}" opacity="${isCur ? 1 : (shown ? 0.65 : 0.16)}" stroke="${isCur ? '#f8fafc' : 'none'}" stroke-width="2"/>`;
+    if (shown) {
+      html += `<text x="${cx}" y="${barY - 5}" text-anchor="middle" fill="${isCur ? '#f8fafc' : color}" font-size="10.5" font-weight="700">${st.t}</text>`;
+    }
+    // Amortized dot
+    const aY = padT + plotH - (st.a / maxVal) * plotH;
+    html += `<circle cx="${cx}" cy="${aY}" r="${isCur ? 4.5 : 3}" fill="#fbbf24" opacity="${shown ? 1 : 0.25}"/>`;
+    html += `<text x="${cx}" y="${H - 10}" text-anchor="middle" fill="${isCur ? '#f8fafc' : '#94a3b8'}" font-size="10.5" font-weight="${isCur ? 700 : 500}">k=${i}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderFlow(st) {
+  const el = document.getElementById('flowStrip');
+  if (st.k === 0) {
+    el.innerHTML = `<span class="pill pill-sky">Старт</span> <span>Ожидаем первый вызов <code>push_back</code></span>`;
+    return;
+  }
+  const pills = [];
+  if (st.realloc) {
+    pills.push(`<span class="pill pill-rose">−${st.copied} монет из банка (копирование ${st.copied} эл.)</span>`);
+  }
+  pills.push(`<span class="pill pill-amber">+${st.a} монет плата C<sub>${st.k}</sub></span>`);
+  pills.push(`<span class="pill pill-sky">1 → запись #${st.s}</span>`);
+  if (st.k === 1) {
+    pills.push(`<span class="pill pill-green">1 → в банк на #1</span>`);
+  } else if (mode === 0) {
+    pills.push(`<span class="pill pill-green">1 → на себя (#${st.s})</span>`);
+    pills.push(`<span class="pill pill-green">1 → партнёру (#${st.partner + 1})</span>`);
+  } else {
+    pills.push(`<span class="pill pill-green">2 → на себя (#${st.s})</span>`);
+  }
+  el.innerHTML = pills.join('');
+}
+
+function render() {
+  const st = STEPS[step];
+  document.getElementById('stepLabel').textContent = step === 0 ? 'Старт (шаг 0 / 9)' : `push_back(${step}) — шаг ${step} / 9`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === STEPS.length - 1;
+  document.getElementById('btnLast').disabled = step === STEPS.length - 1;
+
+  const tagColor = st.realloc ? '#fb7185' : (st.k === 0 ? '#94a3b8' : '#38bdf8');
+  document.getElementById('bufTitle').innerHTML = `Массив и монетки <span class="badge" style="background:${tagColor}22;color:${tagColor}">${st.tag}</span>`;
+
+  renderArray(st);
+  renderFlow(st);
+  renderChart(step);
+
+  const exp = document.getElementById('explainBox');
+  exp.className = 'explain' + (st.realloc ? ' realloc' : '');
+  exp.textContent = mode === 0 ? st.noteA : st.noteB;
+
+  const avg = st.k === 0 ? '—' : (st.sumT / st.k).toFixed(2);
+  const deltaBank = st.a - st.t;
+  const deltaStr = st.k === 0 ? '0' : (deltaBank >= 0 ? `+${deltaBank}` : `${deltaBank}`);
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Размер / Вместимость</div><div class="v">s = ${st.s}, c = ${st.c}</div></div>
+    <div class="metric"><div class="k">Суммарный банк B<sub>${st.k}</sub></div><div class="v" style="color:var(--amber)">${st.bank} монет <span style="font-size:0.8rem;color:var(--muted)">(${deltaStr})</span></div></div>
+    <div class="metric"><div class="k">Факт. время t<sub>${st.k}</sub></div><div class="v" style="color:${st.realloc ? 'var(--rose)' : 'var(--accent)'}">${st.k === 0 ? '—' : st.t}</div></div>
+    <div class="metric"><div class="k">Учётная плата a<sub>${st.k}</sub></div><div class="v" style="color:var(--amber)">${st.k === 0 ? '—' : st.a}</div></div>
+    <div class="metric"><div class="k">Накоплено Σt ≤ Σa</div><div class="v" style="color:var(--green)">${st.sumT} ≤ ${st.sumA}</div></div>
+    <div class="metric"><div class="k">Среднее Σt / k</div><div class="v">${avg} <span style="font-size:0.78rem;color:var(--muted)">(≤ 3.00)</span></div></div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(STEPS.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>26. AVL-дерево: все 4 поворота и операции Insert / Erase</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.9rem; }
+  .main-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .main-tab { background: var(--panel); border: 1.5px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 9px; cursor: pointer; font-size: 0.92rem; font-weight: 700; transition: 0.15s; }
+  .main-tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .sub-tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+  .sub-tab { background: #0b1220; border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.84rem; font-weight: 600; }
+  .sub-tab.active { background: #1e3a5f; border-color: var(--accent); color: var(--accent); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 11px 13px; border-radius: 6px; margin-top: 10px; font-size: 0.89rem; }
+  .inorder-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 7px; padding: 7px 11px; margin-top: 9px; font-size: 0.83rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+  .tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.81rem; }
+  .tbl th, .tbl td { border-bottom: 1px solid var(--border); padding: 5px 6px; text-align: center; }
+  .tbl th { color: var(--muted); font-weight: 600; }
+  .step-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+  .step-item { background: #0b1220; border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; cursor: pointer; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; transition: 0.12s; }
+  .step-item:hover { border-color: #64748b; }
+  .step-item.active { background: #0284c72a; border-color: var(--accent); color: #f8fafc; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>26. AVL-дерево: все 4 поворота и пошаговый сценарий Insert + Erase</h1>
+  <p class="sub">Эталон курса (<code>Семинар__AVL_Дерево_-8.pdf</code>): <b>h(&empty;) = &minus;1</b>, <b>h(лист) = 0</b>, <b>&Delta;(v) = h(v<sub>l</sub>) &minus; h(v<sub>r</sub>)</b>. Поддеревья <b>A, B, C, D</b> соответствуют P, Q, R, S семинара.</p>
+
+  <div class="main-tabs">
+    <button class="main-tab active" id="tabRot" onclick="switchMode(0)">1. Все 4 поворота (RR / LL / RL / LR)</button>
+    <button class="main-tab" id="tabOps" onclick="switchMode(1)">2. Сценарий Insert + Erase (каскад на T<sub>4</sub>)</button>
+  </div>
+
+  <div class="sub-tabs" id="rotSubTabs">
+    <button class="sub-tab active" onclick="selectRot(0)">Малый левый (RR)</button>
+    <button class="sub-tab" onclick="selectRot(1)">Малый правый (LL)</button>
+    <button class="sub-tab" onclick="selectRot(2)">Большой левый (RL)</button>
+    <button class="sub-tab" onclick="selectRot(3)">Большой правый (LR)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel"></span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle"></h2>
+      <svg id="mainSvg" viewBox="0 0 680 390"></svg>
+      <div class="inorder-bar" id="inorderBar"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="sideTitle"></h2>
+      <div id="sideBody"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки, вкладки или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// MODE 0: SCHEMATIC 4 ROTATIONS WITH SUBTREES A, B, C, D
+// ============================================================
+const SUB_COLORS = { A: '#34d399', B: '#fbbf24', C: '#a78bfa', D: '#38bdf8' };
+
+const ROTATIONS = [
+  {
+    name: 'Малый левый поворот (RR-случай)',
+    cond: 'Δ(a) = −2,  Δ(b) ∈ {−1, 0}',
+    inorder: 'Inorder (BST инвариант):  A  <  a  <  B  <  b  <  C',
+    steps: [
+      {
+        title: 'Подслучай 1а (Insert / Erase): Δ(a) = −2, Δ(b) = −1 — ДО поворота',
+        tag: 'Дисбаланс', tagColor: '#fb7185',
+        heightChange: 'H (до поворота)',
+        stopRule: 'Выполняем RotateLeft(a)',
+        nodes: [
+          { id: 'a', label: 'a', x: 250, y: 78, h: 'H', d: '−2', bad: true },
+          { id: 'b', label: 'b', x: 410, y: 170, h: 'H−1', d: '−1' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 145, y: 195, h: 'H−3' },
+          { id: 'B', label: 'B', x: 325, y: 295, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 505, y: 295, h: 'H−2' }
+        ],
+        edges: [['a','A'],['a','b'],['b','B'],['b','C']],
+        table: [
+          ['a', 'H', '−2', 'перевес вправо'],
+          ['b', 'H−1', '−1', 'поддерево C глубже B'],
+          ['A / B / C', 'H−3 / H−3 / H−2', '—', 'поддеревья валидны']
+        ],
+        note: 'Узел a разбалансирован: h(A) = H−3, h(b) = H−1 ⇒ Δ(a) = −2. У правого сына b: h(B) = H−3, h(C) = H−2 ⇒ Δ(b) = −1. Поддерево B (жёлтое) перецепится от b к a.'
+      },
+      {
+        title: 'Подслучай 1а: ПОСЛЕ RotateLeft(a) — высота упала H → H−1!',
+        tag: 'Сбалансировано', tagColor: '#34d399',
+        heightChange: 'H → H−1 (упала на 1)',
+        stopRule: 'Insert: СТОП (вернули H₀) | Erase: ИДЁМ ВВЕРХ',
+        nodes: [
+          { id: 'b', label: 'b', x: 340, y: 78, h: 'H−1', d: '0', ok: true },
+          { id: 'a', label: 'a', x: 215, y: 175, h: 'H−2', d: '0', ok: true }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 130, y: 295, h: 'H−3' },
+          { id: 'B', label: 'B', x: 295, y: 295, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 470, y: 195, h: 'H−2' }
+        ],
+        edges: [['b','a'],['b','C'],['a','A'],['a','B']],
+        table: [
+          ['b (корень)', 'H−1', '0', 'высота уменьшилась на 1!'],
+          ['a', 'H−2', '0', 'получил B как правого сына'],
+          ['A / B / C', 'H−3 / H−3 / H−2', '—', 'Inorder A < a < B < b < C']
+        ],
+        note: 'b поднялся в корень, B перецепилось в a.right. Новые высоты: h(a) = 1 + max(H−3, H−3) = H−2 (Δ=0), h(b) = 1 + max(H−2, H−2) = H−1 (Δ=0). При Insert это возвращает исходную высоту H₀ = H−1 (стоп!), а при Erase сжимает поддерево и может вызвать каскад выше.'
+      },
+      {
+        title: 'Подслучай 1б (ТОЛЬКО Erase!): Δ(a) = −2, Δ(b) = 0 — ДО поворота',
+        tag: 'Тонкий случай Erase', tagColor: '#fbbf24',
+        heightChange: 'H (до поворота)',
+        stopRule: 'Обязательно МАЛЫЙ левый (не большой!)',
+        nodes: [
+          { id: 'a', label: 'a', x: 250, y: 78, h: 'H', d: '−2', bad: true },
+          { id: 'b', label: 'b', x: 410, y: 170, h: 'H−1', d: '0' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 145, y: 195, h: 'H−3' },
+          { id: 'B', label: 'B', x: 325, y: 295, h: 'H−2', moved: true },
+          { id: 'C', label: 'C', x: 505, y: 295, h: 'H−2' }
+        ],
+        edges: [['a','A'],['a','b'],['b','B'],['b','C']],
+        table: [
+          ['a', 'H', '−2', 'поддерево A сжалось при Erase'],
+          ['b', 'H−1', '0', 'h(B) = h(C) = H−2 (не бывает при Insert!)'],
+          ['A / B / C', 'H−3 / H−2 / H−2', '—', 'B имеет высоту H−2']
+        ],
+        note: 'При Erase удалили узел из A (высота A упала с H−2 до H−3), а правое поддерево b не трогали, поэтому Δ(b) = 0 (h(B) = h(C) = H−2). Делаем именно МАЛЫЙ левый поворот!'
+      },
+      {
+        title: 'Подслучай 1б: ПОСЛЕ RotateLeft(a) — высота ОСТАЛАСЬ H (СТОП!)',
+        tag: 'Сбалансировано · СТОП', tagColor: '#34d399',
+        heightChange: 'H → H (НЕ изменилась!)',
+        stopRule: 'Erase: СТОП! (Δ(b) = +1 ≠ 0)',
+        nodes: [
+          { id: 'b', label: 'b', x: 340, y: 78, h: 'H', d: '+1', ok: true },
+          { id: 'a', label: 'a', x: 215, y: 175, h: 'H−1', d: '−1', ok: true }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 130, y: 295, h: 'H−3' },
+          { id: 'B', label: 'B', x: 295, y: 295, h: 'H−2', moved: true },
+          { id: 'C', label: 'C', x: 470, y: 195, h: 'H−2' }
+        ],
+        edges: [['b','a'],['b','C'],['a','A'],['a','B']],
+        table: [
+          ['b (корень)', 'H', '+1', 'высота осталась H — подъём СТОП!'],
+          ['a', 'H−1', '−1', 'h(A)=H−3, h(B)=H−2 ⇒ Δ(a)=−1'],
+          ['A / B / C', 'H−3 / H−2 / H−2', '—', 'оба узла имеют |Δ| ≤ 1']
+        ],
+        note: 'h(a) = 1 + max(H−3, H−2) = H−1 (Δ(a) = −1), h(b) = 1 + max(H−1, H−2) = H (Δ(b) = +1). Высота поддерева не изменилась по сравнению с состоянием ДО Erase — предки выше сбалансированы, подъём останавливается!'
+      }
+    ]
+  },
+  {
+    name: 'Малый правый поворот (LL-случай)',
+    cond: 'Δ(a) = +2,  Δ(b) ∈ {+1, 0}',
+    inorder: 'Inorder (BST инвариант):  A  <  b  <  B  <  a  <  C',
+    steps: [
+      {
+        title: 'Подслучай 2а (Insert / Erase): Δ(a) = +2, Δ(b) = +1 — ДО поворота',
+        tag: 'Дисбаланс', tagColor: '#fb7185',
+        heightChange: 'H (до поворота)',
+        stopRule: 'Выполняем RotateRight(a)',
+        nodes: [
+          { id: 'a', label: 'a', x: 430, y: 78, h: 'H', d: '+2', bad: true },
+          { id: 'b', label: 'b', x: 270, y: 170, h: 'H−1', d: '+1' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 175, y: 295, h: 'H−2' },
+          { id: 'B', label: 'B', x: 355, y: 295, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 535, y: 195, h: 'H−3' }
+        ],
+        edges: [['a','b'],['a','C'],['b','A'],['b','B']],
+        table: [
+          ['a', 'H', '+2', 'перевес влево'],
+          ['b', 'H−1', '+1', 'поддерево A глубже B'],
+          ['A / B / C', 'H−2 / H−3 / H−3', '—', 'поддеревья валидны']
+        ],
+        note: 'Зеркальный случай LL: h(b) = H−1, h(C) = H−3 ⇒ Δ(a) = +2; у левого сына b: h(A) = H−2, h(B) = H−3 ⇒ Δ(b) = +1. Поддерево B (жёлтое) перецепится от b к a.left.'
+      },
+      {
+        title: 'Подслучай 2а: ПОСЛЕ RotateRight(a) — высота упала H → H−1!',
+        tag: 'Сбалансировано', tagColor: '#34d399',
+        heightChange: 'H → H−1 (упала на 1)',
+        stopRule: 'Insert: СТОП | Erase: ИДЁМ ВВЕРХ',
+        nodes: [
+          { id: 'b', label: 'b', x: 340, y: 78, h: 'H−1', d: '0', ok: true },
+          { id: 'a', label: 'a', x: 465, y: 175, h: 'H−2', d: '0', ok: true }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 210, y: 195, h: 'H−2' },
+          { id: 'B', label: 'B', x: 385, y: 295, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 550, y: 295, h: 'H−3' }
+        ],
+        edges: [['b','A'],['b','a'],['a','B'],['a','C']],
+        table: [
+          ['b (корень)', 'H−1', '0', 'высота уменьшилась на 1'],
+          ['a', 'H−2', '0', 'получил B как левого сына'],
+          ['A / B / C', 'H−2 / H−3 / H−3', '—', 'Inorder A < b < B < a < C']
+        ],
+        note: 'h(a) = 1 + max(H−3, H−3) = H−2 (Δ(a) = 0), h(b) = 1 + max(H−2, H−2) = H−1 (Δ(b) = 0). Инварианты BST и AVL полностью восстановлены.'
+      },
+      {
+        title: 'Подслучай 2б (ТОЛЬКО Erase!): Δ(a) = +2, Δ(b) = 0 — ДО поворота',
+        tag: 'Тонкий случай Erase', tagColor: '#fbbf24',
+        heightChange: 'H (до поворота)',
+        stopRule: 'Обязательно МАЛЫЙ правый',
+        nodes: [
+          { id: 'a', label: 'a', x: 430, y: 78, h: 'H', d: '+2', bad: true },
+          { id: 'b', label: 'b', x: 270, y: 170, h: 'H−1', d: '0' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 175, y: 295, h: 'H−2' },
+          { id: 'B', label: 'B', x: 355, y: 295, h: 'H−2', moved: true },
+          { id: 'C', label: 'C', x: 535, y: 195, h: 'H−3' }
+        ],
+        edges: [['a','b'],['a','C'],['b','A'],['b','B']],
+        table: [
+          ['a', 'H', '+2', 'правое поддерево C сжалось при Erase'],
+          ['b', 'H−1', '0', 'h(A) = h(B) = H−2'],
+          ['A / B / C', 'H−2 / H−2 / H−3', '—', 'поддерево B высоты H−2']
+        ],
+        note: 'Правое поддерево C сжалось с H−2 до H−3, а у левого сына b оба поддерева имеют высоту H−2 (Δ(b) = 0). Выполняем малый правый поворот (именно этот случай показан на шаге 15 Вкладки 2!).'
+      },
+      {
+        title: 'Подслучай 2б: ПОСЛЕ RotateRight(a) — высота ОСТАЛАСЬ H (СТОП!)',
+        tag: 'Сбалансировано · СТОП', tagColor: '#34d399',
+        heightChange: 'H → H (НЕ изменилась!)',
+        stopRule: 'Erase: СТОП! (Δ(b) = −1 ≠ 0)',
+        nodes: [
+          { id: 'b', label: 'b', x: 340, y: 78, h: 'H', d: '−1', ok: true },
+          { id: 'a', label: 'a', x: 465, y: 175, h: 'H−1', d: '+1', ok: true }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 210, y: 195, h: 'H−2' },
+          { id: 'B', label: 'B', x: 385, y: 295, h: 'H−2', moved: true },
+          { id: 'C', label: 'C', x: 550, y: 295, h: 'H−3' }
+        ],
+        edges: [['b','A'],['b','a'],['a','B'],['a','C']],
+        table: [
+          ['b (корень)', 'H', '−1', 'высота осталась H — СТОП!'],
+          ['a', 'H−1', '+1', 'h(B)=H−2, h(C)=H−3 ⇒ Δ(a)=+1'],
+          ['A / B / C', 'H−2 / H−2 / H−3', '—', 'полный баланс']
+        ],
+        note: 'h(a) = H−1 (Δ(a) = +1), h(b) = H (Δ(b) = −1). Высота всего поддерева сохранилась равной H — подъём Erase немедленно прекращается!'
+      }
+    ]
+  },
+  {
+    name: 'Большой левый поворот (RL-случай)',
+    cond: 'Δ(a) = −2,  Δ(b) = +1 (зигзаг)',
+    inorder: 'Inorder (BST инвариант):  A  <  a  <  B  <  c  <  C  <  b  <  D',
+    steps: [
+      {
+        title: 'Шаг 0 (Исходный зигзаг): Δ(a) = −2, Δ(b) = +1 (пример Δ(c) = +1)',
+        tag: 'RL-зигзаг', tagColor: '#fb7185',
+        heightChange: 'H (до поворота)',
+        stopRule: 'Этап 1: RotateRight(b), затем RotateLeft(a)',
+        nodes: [
+          { id: 'a', label: 'a', x: 210, y: 58, h: 'H', d: '−2', bad: true },
+          { id: 'b', label: 'b', x: 430, y: 135, h: 'H−1', d: '+1' },
+          { id: 'c', label: 'c', x: 330, y: 215, h: 'H−2', d: '+1' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 110, y: 175, h: 'H−3' },
+          { id: 'B', label: 'B', x: 255, y: 318, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 405, y: 318, h: 'H−4', moved: true },
+          { id: 'D', label: 'D', x: 545, y: 245, h: 'H−3' }
+        ],
+        edges: [['a','A'],['a','b'],['b','c'],['b','D'],['c','B'],['c','C']],
+        table: [
+          ['a', 'H', '−2', 'перевес вправо'],
+          ['b', 'H−1', '+1', 'перевес влево (зигзаг!)'],
+          ['c', 'H−2', '+1 / −1 / 0', 'B, C ∈ {H−3, H−4}, max = H−3'],
+          ['D (S в сем.)', 'H−3', '—', 'НЕ H−2 (опечатка в Алгоритм AVL.md!)']
+        ],
+        note: 'Перевес идёт вправо (a→b), затем влево (b→c). Один малый левый поворот вокруг a перекинул бы c (высоты H−2) к a и оставил бы Δ(b) = +2! Поэтому делаем большой поворот в 2 этапа.'
+      },
+      {
+        title: 'Этап 1: RotateRight(b) — зигзаг a→b→c выпрямлен в a→c→b!',
+        tag: 'Промежуточный', tagColor: '#fbbf24',
+        heightChange: 'H (промежуточно)',
+        stopRule: 'Этап 2: RotateLeft(a)',
+        nodes: [
+          { id: 'a', label: 'a', x: 195, y: 58, h: 'H', d: '−2', bad: true },
+          { id: 'c', label: 'c', x: 350, y: 135, h: 'H−1', d: '−1' },
+          { id: 'b', label: 'b', x: 475, y: 215, h: 'H−2', d: '−1' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 100, y: 175, h: 'H−3' },
+          { id: 'B', label: 'B', x: 255, y: 245, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 400, y: 318, h: 'H−4', moved: true },
+          { id: 'D', label: 'D', x: 555, y: 318, h: 'H−3' }
+        ],
+        edges: [['a','A'],['a','c'],['c','B'],['c','b'],['b','C'],['b','D']],
+        table: [
+          ['c', 'H−1', '−1', 'поднялся на место b'],
+          ['b', 'H−2', '−1', 'получил C (H−4) и D (H−3)'],
+          ['a', 'H', '−2', 'теперь чистая конфигурация RR!']
+        ],
+        note: 'Малый правый поворот вокруг b поднял c на место b и перецепил C к b.left. Теперь поддерево имеет прямую правую ветвь a→c→b — готов малый левый поворот вокруг a.'
+      },
+      {
+        title: 'Этап 2: RotateLeft(a) — c в корне, высота упала H → H−1, Δ(c) = 0!',
+        tag: 'Сбалансировано', tagColor: '#34d399',
+        heightChange: 'H → H−1 (всегда!)',
+        stopRule: 'Insert: СТОП | Erase: ИДЁМ ВВЕРХ',
+        nodes: [
+          { id: 'c', label: 'c', x: 340, y: 68, h: 'H−1', d: '0', ok: true },
+          { id: 'a', label: 'a', x: 195, y: 165, h: 'H−2', d: '0', ok: true },
+          { id: 'b', label: 'b', x: 485, y: 165, h: 'H−2', d: '−1', ok: true }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 115, y: 295, h: 'H−3' },
+          { id: 'B', label: 'B', x: 265, y: 295, h: 'H−3', moved: true },
+          { id: 'C', label: 'C', x: 415, y: 295, h: 'H−4', moved: true },
+          { id: 'D', label: 'D', x: 565, y: 295, h: 'H−3' }
+        ],
+        edges: [['c','a'],['c','b'],['a','A'],['a','B'],['b','C'],['b','D']],
+        table: [
+          ['c (корень)', 'H−1', '0', 'всегда H−1 и Δ(c)=0 (для всех Δ_old(c))'],
+          ['a', 'H−2', '0 (или +1)', 'дети A (H−3) и B (H−3 или H−4)'],
+          ['b', 'H−2', '−1 (или 0)', 'дети C (H−4 или H−3) и D (H−3)']
+        ],
+        note: 'c стал корнем, a получил B, b получил C. Во всех трёх подслучаях Δ_old(c) ∈ {+1, −1, 0} имеем h(a)=h(b)=H−2, |Δ(a)|≤1, |Δ(b)|≤1, h(c)=H−1, Δ(c)=0!'
+      }
+    ]
+  },
+  {
+    name: 'Большой правый поворот (LR-случай)',
+    cond: 'Δ(a) = +2,  Δ(b) = −1 (зигзаг)',
+    inorder: 'Inorder (BST инвариант):  A  <  b  <  B  <  c  <  C  <  a  <  D',
+    steps: [
+      {
+        title: 'Шаг 0 (Исходный зигзаг): Δ(a) = +2, Δ(b) = −1 (пример Δ(c) = −1)',
+        tag: 'LR-зигзаг', tagColor: '#fb7185',
+        heightChange: 'H (до поворота)',
+        stopRule: 'Этап 1: RotateLeft(b), затем RotateRight(a)',
+        nodes: [
+          { id: 'a', label: 'a', x: 470, y: 58, h: 'H', d: '+2', bad: true },
+          { id: 'b', label: 'b', x: 250, y: 135, h: 'H−1', d: '−1' },
+          { id: 'c', label: 'c', x: 350, y: 215, h: 'H−2', d: '−1' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 135, y: 245, h: 'H−3' },
+          { id: 'B', label: 'B', x: 275, y: 318, h: 'H−4', moved: true },
+          { id: 'C', label: 'C', x: 425, y: 318, h: 'H−3', moved: true },
+          { id: 'D', label: 'D', x: 570, y: 175, h: 'H−3' }
+        ],
+        edges: [['a','b'],['a','D'],['b','A'],['b','c'],['c','B'],['c','C']],
+        table: [
+          ['a', 'H', '+2', 'перевес влево'],
+          ['b', 'H−1', '−1', 'перевес вправо (зигзаг!)'],
+          ['c', 'H−2', '+1 / −1 / 0', 'B, C ∈ {H−3, H−4}, max = H−3'],
+          ['A / D', 'H−3 / H−3', '—', 'поддеревья высоты H−3']
+        ],
+        note: 'Зеркальный зигзаг LR: a→b (влево), затем b→c (вправо). Сначала выпрямим зигзаг малым левым поворотом вокруг b.'
+      },
+      {
+        title: 'Этап 1: RotateLeft(b) — зигзаг a→b→c выпрямлен в a→c→b!',
+        tag: 'Промежуточный', tagColor: '#fbbf24',
+        heightChange: 'H (промежуточно)',
+        stopRule: 'Этап 2: RotateRight(a)',
+        nodes: [
+          { id: 'a', label: 'a', x: 485, y: 58, h: 'H', d: '+2', bad: true },
+          { id: 'c', label: 'c', x: 330, y: 135, h: 'H−1', d: '+1' },
+          { id: 'b', label: 'b', x: 205, y: 215, h: 'H−2', d: '+1' }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 125, y: 318, h: 'H−3' },
+          { id: 'B', label: 'B', x: 280, y: 318, h: 'H−4', moved: true },
+          { id: 'C', label: 'C', x: 425, y: 245, h: 'H−3', moved: true },
+          { id: 'D', label: 'D', x: 580, y: 175, h: 'H−3' }
+        ],
+        edges: [['a','c'],['a','D'],['c','b'],['c','C'],['b','A'],['b','B']],
+        table: [
+          ['c', 'H−1', '+1', 'поднялся на место b'],
+          ['b', 'H−2', '+1', 'получил A (H−3) и B (H−4)'],
+          ['a', 'H', '+2', 'теперь чистая конфигурация LL!']
+        ],
+        note: 'Малый левый поворот вокруг b поднял c на место b и перецепил B к b.right. Остался малый правый поворот вокруг a.'
+      },
+      {
+        title: 'Этап 2: RotateRight(a) — c в корне, высота упала H → H−1, Δ(c) = 0!',
+        tag: 'Сбалансировано', tagColor: '#34d399',
+        heightChange: 'H → H−1 (всегда!)',
+        stopRule: 'Insert: СТОП | Erase: ИДЁМ ВВЕРХ',
+        nodes: [
+          { id: 'c', label: 'c', x: 340, y: 68, h: 'H−1', d: '0', ok: true },
+          { id: 'b', label: 'b', x: 195, y: 165, h: 'H−2', d: '+1', ok: true },
+          { id: 'a', label: 'a', x: 485, y: 165, h: 'H−2', d: '0', ok: true }
+        ],
+        subs: [
+          { id: 'A', label: 'A', x: 115, y: 295, h: 'H−3' },
+          { id: 'B', label: 'B', x: 265, y: 295, h: 'H−4', moved: true },
+          { id: 'C', label: 'C', x: 415, y: 295, h: 'H−3', moved: true },
+          { id: 'D', label: 'D', x: 565, y: 295, h: 'H−3' }
+        ],
+        edges: [['c','b'],['c','a'],['b','A'],['b','B'],['a','C'],['a','D']],
+        table: [
+          ['c (корень)', 'H−1', '0', 'высота H−1, Δ(c) = 0'],
+          ['b', 'H−2', '+1 (или 0)', 'дети A (H−3) и B (H−4 или H−3)'],
+          ['a', 'H−2', '0 (или −1)', 'дети C (H−3 или H−4) и D (H−3)']
+        ],
+        note: 'c стал корнем, b получил B, a получил C. Баланс восстановлен во всех трёх подслучаях Δ_old(c) ∈ {+1, −1, 0}, а высота упала H → H−1.'
+      }
+    ]
+  }
+];
+
+// ============================================================
+// MODE 1: REAL AVL ENGINE + STEP-BY-STEP INSERT & ERASE SCENARIO
+// ============================================================
+function mk(k, l = null, r = null) {
+  const n = { k, l, r, h: 0 };
+  fix(n);
+  return n;
+}
+function H(v) { return v ? v.h : -1; }
+function D(v) { return v ? H(v.l) - H(v.r) : 0; }
+function fix(v) { if (!v) return null; v.h = 1 + Math.max(H(v.l), H(v.r)); return v; }
+function cloneTree(v) {
+  if (!v) return null;
+  return { k: v.k, h: v.h, l: cloneTree(v.l), r: cloneTree(v.r) };
+}
+function recomputeAll(v) {
+  if (!v) return -1;
+  const hl = recomputeAll(v.l);
+  const hr = recomputeAll(v.r);
+  v.h = 1 + Math.max(hl, hr);
+  return v.h;
+}
+function rotL(a) { const b = a.r; a.r = b.l; b.l = a; fix(a); fix(b); return b; }
+function rotR(a) { const b = a.l; a.l = b.r; b.r = a; fix(a); fix(b); return b; }
+function bstInsertRaw(v, k) {
+  if (!v) return mk(k);
+  if (k < v.k) v.l = bstInsertRaw(v.l, k);
+  else if (k > v.k) v.r = bstInsertRaw(v.r, k);
+  return fix(v);
+}
+function bstEraseRaw(v, k) {
+  if (!v) return null;
+  if (k < v.k) v.l = bstEraseRaw(v.l, k);
+  else if (k > v.k) v.r = bstEraseRaw(v.r, k);
+  else {
+    if (!v.l) return v.r;
+    if (!v.r) return v.l;
+    // extract min of right subtree (raw, no balance)
+    let p = null, s = v.r;
+    while (s.l) { p = s; s = s.l; }
+    if (p) { p.l = s.r; } else { v.r = s.r; }
+    s.l = v.l; s.r = v.r;
+    recomputeAll(s);
+    return s;
+  }
+  return fix(v);
+}
+function applyAtKey(v, targetKey, fn) {
+  if (!v) return null;
+  if (v.k === targetKey) return fn(v);
+  if (targetKey < v.k) v.l = applyAtKey(v.l, targetKey, fn);
+  else v.r = applyAtKey(v.r, targetKey, fn);
+  return fix(v);
+}
+function verifyState(v, lo = -Infinity, hi = Infinity) {
+  if (!v) return { bstOk: true, avlOk: true, badKeys: [], n: 0, h: -1, inorder: [] };
+  const bstHere = (v.k > lo && v.k < hi);
+  const L = verifyState(v.l, lo, v.k);
+  const R = verifyState(v.r, v.k, hi);
+  const eh = 1 + Math.max(L.h, R.h);
+  const d = L.h - R.h;
+  const badKeys = [...L.badKeys, ...R.badKeys];
+  if (Math.abs(d) > 1) badKeys.push(v.k);
+  return {
+    bstOk: bstHere && L.bstOk && R.bstOk && (v.h === eh),
+    avlOk: L.avlOk && R.avlOk && Math.abs(d) <= 1,
+    badKeys,
+    n: 1 + L.n + R.n,
+    h: eh,
+    inorder: [...L.inorder, v.k, ...R.inorder]
+  };
+}
+
+function buildScenario() {
+  const snaps = [];
+  let root = null;
+  function snap(shortTitle, opLabel, tag, tagColor, expectAVL, rotCount, highlight, note) {
+    recomputeAll(root);
+    const copy = cloneTree(root);
+    const check = verifyState(copy);
+    snaps.push({ shortTitle, opLabel, tag, tagColor, expectAVL, rotCount, highlight, note, tree: copy, check });
+  }
+
+  // 1. Insert 2, 10
+  root = bstInsertRaw(root, 2);
+  root = bstInsertRaw(root, 10);
+  snap('Insert(2), Insert(10)', 'Insert 2, 10', 'Старт', '#38bdf8', true, 0, [2, 10],
+    'Начальное дерево из двух ключей: корень 2 (h = 1, Δ = −1), правый лист 10 (h = 0).');
+
+  // 2. Insert 5 (unbalanced RL)
+  root = bstInsertRaw(root, 5);
+  snap('Insert(5) — дисбаланс RL!', 'Insert 5 (до пов.)', 'RL дисбаланс', '#fb7185', false, 0, [2, 10, 5],
+    'Вставили 5 в 10.left. В корне 2 возник дисбаланс Δ(2) = (−1) − 1 = −2, а у правого сына 10: Δ(10) = 0 − (−1) = +1. Это RL-зигзаг — требуется большой левый поворот!');
+
+  // 3. BigLeft(2) step 1: RotateRight(10)
+  root = applyAtKey(root, 10, rotR);
+  snap('BigLeft(2) шаг 1: RotR(10)', 'RotateRight(10)', 'RL шаг 1/2', '#fbbf24', false, 1, [2, 5, 10],
+    'Первый малый поворот (правый вокруг 10): зигзаг 2→10→5 выпрямился в прямую цепочку 2→5→10.');
+
+  // 4. BigLeft(2) step 2: RotateLeft(2)
+  root = applyAtKey(root, 2, rotL);
+  snap('BigLeft(2) шаг 2: RotL(2)', 'RotateLeft(2)', 'RL готов · СТОП', '#34d399', true, 1, [5],
+    'Второй малый поворот (левый вокруг 2): 5 стал корнем (L:2, R:10), Δ(5) = 0, высота вернулась к h = 1! При Insert достаточно не более 1 поворота.');
+
+  // 5. Insert 1, 3, 7, 11, 4, 8
+  [1, 3, 7, 11, 4, 8].forEach(k => { root = bstInsertRaw(root, k); });
+  snap('Insert(1, 3, 7, 11, 4, 8)', '6 вставок без пов.', 'h = 3 · валидно', '#38bdf8', true, 0, [4, 8],
+    'Добавили 1, 3, 7, 11, 4, 8 — ни в одном узле |Δ| не превысило 1 (например, после вставки 3 баланс узла 2 стал 0 — ранняя остановка!). Сейчас n = 9, h = 3.');
+
+  // 6. Insert 9 (unbalanced RR at 7)
+  root = bstInsertRaw(root, 9);
+  snap('Insert(9) — дисбаланс RR у 7!', 'Insert 9 (до пов.)', 'RR дисбаланс', '#fb7185', false, 0, [7, 8, 9],
+    'Вставили 9 в 8.right. В узле 7 возник дисбаланс Δ(7) = (−1) − 1 = −2 при Δ(8) = −1 (RR-случай). Требуется малый левый поворот вокруг 7.');
+
+  // 7. SmallLeft(7)
+  root = applyAtKey(root, 7, rotL);
+  snap('SmallLeft(7) — баланс восстановлен', 'RotateLeft(7)', 'RR · СТОП', '#34d399', true, 1, [8, 7, 9],
+    'Малый левый поворот вокруг 7 поднял 8 (L:7, R:9): высота поддерева вернулась с 2 обратно к 1 (Δ(8) = 0), поэтому предки 10 и 5 не затронуты!');
+
+  // 8. Insert 12, 6 -> exact 12-node Fibonacci AVL tree T_4!
+  root = bstInsertRaw(root, 12);
+  root = bstInsertRaw(root, 6);
+  snap('Insert(12, 6) → Фибоначчиево T₄!', 'Построено T₄ (h=4)', 'T₄ · n=12, h=4', '#a78bfa', true, 0, [5, 12, 6],
+    'После вставки 12 и 6 получилось минимальное Фибоначчиево AVL-дерево T₄ высоты h = 4 (n = 12 = F₇ − 1): у корня 5 слева T₂ (h = 2), справа T₃ (h = 3). Готовим каскадное удаление!');
+
+  // 9. Erase 1 (raw) -> imbalance #1 at 2
+  root = bstEraseRaw(root, 1);
+  snap('Erase(1) — дисбаланс #1 у 2 (RR)!', 'Erase 1 (до пов. #1)', 'КАСКАД 1/2', '#fb7185', false, 0, [2, 3, 4],
+    'Удалили лист 1. У родителя 2 стало h(2_l) = −1, h(3) = 1 ⇒ Δ(2) = −2 при Δ(3) = −1 (RR). Нужен поворот #1: малый левый вокруг 2.');
+
+  // 10. Rotation #1: SmallLeft(2) -> height drops 2->1 -> CASCADE to root 5 (imbalance #2 RL)!
+  root = applyAtKey(root, 2, rotL);
+  snap('Поворот #1 RotL(2) → КАСКАД к корню 5!', 'RotateLeft(2) → Δ(5)=−2', 'КАСКАД 2/2 (RL)', '#fb7185', false, 1, [3, 5, 10, 8],
+    'Малый левый вокруг 2 поднял 3 (L:2, R:4), но высота поддерева УПАЛА 2 → 1 (Δ(3) = 0)! Поднимаемся к корню 5: Δ(5) = 1 − 3 = −2, а у правого сына 10 имеем Δ(10) = 2 − 1 = +1 (RL-зигзаг!).');
+
+  // 11. Rotation #2a: RotateRight(10)
+  root = applyAtKey(root, 10, rotR);
+  snap('Поворот #2а: RotR(10) (RL шаг 1)', 'RotateRight(10)', 'RL шаг 1/2', '#fbbf24', false, 2, [5, 8, 10, 9],
+    'Первый шаг большого левого вокруг корня 5: малый правый поворот вокруг 10 поднял 8, а лист 9 перецепился в 10.left. Зигзаг выпрямлен!');
+
+  // 12. Rotation #2b: RotateLeft(5) -> root 8, h: 4->3!
+  root = applyAtKey(root, 5, rotL);
+  snap('Поворот #2б: RotL(5) → корень 8, h=3!', 'RotateLeft(5)', '2 поворота за 1 Erase!', '#34d399', true, 2, [8, 5, 10],
+    'Второй шаг: малый левый вокруг 5! Новый корень 8 (Δ(8) = 0), поддерево 7→6 перецепилось в 5.right, а высота всего дерева упала 4 → 3. Одно Erase вызвало 2 поворота (SmallLeft + BigLeft) до самого корня!');
+
+  // 13. Erase 10 (2 children, successor 11 has right child 12!)
+  root = bstEraseRaw(root, 10);
+  snap('Erase(10) — 2 сына, преемник 11 ≠ лист!', 'Erase 10 (2 сына)', 'Преемник с сыном', '#38bdf8', true, 0, [11, 9, 12],
+    'У узла 10 два сына (9 и 11→12). Преемник — узел 11 — НЕ лист, у него есть правый лист 12! ExtractMin корректно поднимает 11 на место 10 и сохраняет 12 справа. У корня 8: Δ(8) = 0 → +1, высота h = 3 не изменилась (стоп!).');
+
+  // 14. Erase 9, then Erase 12 -> imbalance at 8 with Δ(5) == 0!
+  root = bstEraseRaw(root, 9);
+  root = bstEraseRaw(root, 12);
+  snap('Erase(9), Erase(12) → Δ(8)=+2, Δ(5)=0!', 'Erase 9, 12 (до пов.)', 'Тонкий случай Δ(b)=0', '#fbbf24', false, 0, [8, 5, 11],
+    'Удалили 9 и 12: высота 11 упала 1 → 0! В корне 8 возник дисбаланс Δ(8) = 2 − 0 = +2, причём у левого сына 5 баланс Δ(5) = 1 − 1 = 0 (случай, НЕВОЗМОЖНЫЙ при Insert!). Нужен МАЛЫЙ правый поворот вокруг 8.');
+
+  // 15. SmallRight(8) with Δ(5) == 0 -> height stays 3!
+  root = applyAtKey(root, 8, rotR);
+  snap('SmallRight(8) при Δ(5)=0 → h осталась 3!', 'RotateRight(8)', 'LL (Δ=0) · СТОП', '#34d399', true, 1, [5, 8, 7],
+    'Малый правый поворот вокруг 8 поднял 5 в корень, поддерево 7→6 перецепилось в 8.left. Итог: Δ(5) = −1, Δ(8) = +1, а высота всего дерева ОСТАЛАСЬ h = 3 — подъём останавливается!');
+
+  return snaps;
+}
+
+const SCENARIO = buildScenario();
+
+// ============================================================
+// UI STATE & RENDERERS
+// ============================================================
+let mode = 0; // 0 = 4 rotations, 1 = Insert+Erase scenario
+let rotIdx = 0;
+let step = 0;
+
+function maxStep() {
+  return mode === 0 ? ROTATIONS[rotIdx].steps.length - 1 : SCENARIO.length - 1;
+}
+
+function switchMode(m) {
+  mode = m;
+  step = 0;
+  document.getElementById('tabRot').classList.toggle('active', m === 0);
+  document.getElementById('tabOps').classList.toggle('active', m === 1);
+  document.getElementById('rotSubTabs').classList.toggle('hidden', m !== 0);
+  render();
+}
+
+function selectRot(idx) {
+  rotIdx = idx;
+  step = 0;
+  document.querySelectorAll('.sub-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function renderRotationSvg(st) {
+  const svg = document.getElementById('mainSvg');
+  const pos = {};
+  st.nodes.forEach(n => pos[n.id] = n);
+  st.subs.forEach(s => pos[s.id] = { x: s.x, y: s.y - 26 });
+
+  let html = '';
+  // Edges
+  st.edges.forEach(([u, v]) => {
+    const p1 = pos[u], p2 = pos[v];
+    const isMoved = st.subs.some(s => s.id === v && s.moved);
+    html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${isMoved ? '#fbbf24' : '#64748b'}" stroke-width="${isMoved ? 2.6 : 2}" stroke-dasharray="${isMoved ? '6 3' : ''}"/>`;
+  });
+
+  // Subtree triangles A, B, C, D
+  st.subs.forEach(s => {
+    const col = SUB_COLORS[s.id] || '#38bdf8';
+    const w = 38, h = 54;
+    const pts = `${s.x},${s.y - 26} ${s.x - w},${s.y + h - 26} ${s.x + w},${s.y + h - 26}`;
+    html += `<polygon points="${pts}" fill="${col}1f" stroke="${col}" stroke-width="${s.moved ? 2.8 : 1.8}"/>`;
+    html += `<text x="${s.x}" y="${s.y + 8}" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">${s.label}</text>`;
+    html += `<text x="${s.x}" y="${s.y + 23}" text-anchor="middle" fill="${col}" font-size="11" font-weight="700">[${s.h}]</text>`;
+    if (s.moved) {
+      html += `<text x="${s.x}" y="${s.y + 42}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700">перецепляется</text>`;
+    }
+  });
+
+  // Internal nodes a, b, c
+  st.nodes.forEach(n => {
+    const stroke = n.bad ? '#fb7185' : (n.ok ? '#34d399' : '#38bdf8');
+    const fill = n.bad ? '#3b1020' : '#0f172a';
+    html += `<circle cx="${n.x}" cy="${n.y}" r="24" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    html += `<text x="${n.x}" y="${n.y + 6}" text-anchor="middle" fill="#f8fafc" font-size="18" font-weight="800">${n.label}</text>`;
+    // Height pill on left, Δ pill on right
+    html += `<rect x="${n.x - 66}" y="${n.y - 11}" width="38" height="20" rx="5" fill="#0b1220" stroke="#475569"/>`;
+    html += `<text x="${n.x - 47}" y="${n.y + 3}" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">${n.h}</text>`;
+    const dCol = n.bad ? '#fb7185' : (n.ok ? '#34d399' : '#38bdf8');
+    html += `<rect x="${n.x + 28}" y="${n.y - 11}" width="44" height="20" rx="5" fill="${dCol}22" stroke="${dCol}"/>`;
+    html += `<text x="${n.x + 50}" y="${n.y + 3}" text-anchor="middle" fill="${dCol}" font-size="10.5" font-weight="800">Δ=${n.d}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function renderRealTreeSvg(snap) {
+  const svg = document.getElementById('mainSvg');
+  const nodes = [];
+  let rank = 0;
+  function dfs(v, depth, parent) {
+    if (!v) return;
+    dfs(v.l, depth + 1, v);
+    nodes.push({ v, depth, rank: rank++, parent });
+    dfs(v.r, depth + 1, v);
+  }
+  dfs(snap.tree, 0, null);
+  const total = nodes.length;
+  const maxD = Math.max(1, ...nodes.map(x => x.depth));
+  const padX = total <= 3 ? 190 : (total <= 6 ? 110 : 52);
+  const usableW = 680 - 2 * padX;
+  const dy = Math.min(84, (336 - 46) / maxD);
+  const byNode = new Map();
+  nodes.forEach(it => {
+    it.x = total === 1 ? 340 : padX + (usableW * it.rank) / (total - 1);
+    it.y = 46 + it.depth * dy;
+    byNode.set(it.v, it);
+  });
+
+  const hiSet = new Set(snap.highlight);
+  const badSet = new Set(snap.check.badKeys);
+  const r = total >= 11 ? 18 : 21;
+  let html = '';
+
+  nodes.forEach(it => {
+    if (it.parent) {
+      const p = byNode.get(it.parent);
+      const isHi = hiSet.has(it.v.k) && hiSet.has(it.parent.k);
+      html += `<line x1="${p.x}" y1="${p.y}" x2="${it.x}" y2="${it.y}" stroke="${isHi ? '#fbbf24' : '#64748b'}" stroke-width="${isHi ? 2.6 : 1.9}"/>`;
+    }
+  });
+
+  nodes.forEach(it => {
+    const k = it.v.k;
+    const d = D(it.v);
+    const isBad = badSet.has(k);
+    const isHi = hiSet.has(k);
+    const stroke = isBad ? '#fb7185' : (isHi ? '#fbbf24' : '#38bdf8');
+    const fill = isBad ? '#3b1020' : (isHi ? '#261e0c' : '#0f172a');
+    const dStr = d > 0 ? `+${d}` : `${d}`;
+    html += `<circle cx="${it.x}" cy="${it.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${isBad || isHi ? 2.8 : 2}"/>`;
+    html += `<text x="${it.x}" y="${it.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="${total >= 11 ? 13 : 14}" font-weight="800">${k}</text>`;
+    const metaCol = isBad ? '#fb7185' : (d === 0 ? '#34d399' : '#cbd5e1');
+    html += `<text x="${it.x}" y="${it.y + r + 13}" text-anchor="middle" fill="${metaCol}" font-size="10" font-weight="700">h${it.v.h} Δ${dStr}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const maxS = maxStep();
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === maxS;
+  document.getElementById('btnLast').disabled = step === maxS;
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${maxS + 1}`;
+
+  if (mode === 0) {
+    const rot = ROTATIONS[rotIdx];
+    const st = rot.steps[step];
+    document.getElementById('mainTitle').innerHTML =
+      `<span>${st.title}</span><span class="badge" style="background:${st.tagColor}22;color:${st.tagColor}">${st.tag}</span>`;
+    renderRotationSvg(st);
+    document.getElementById('inorderBar').textContent = rot.inorder;
+    document.getElementById('explainBox').textContent = st.note;
+
+    document.getElementById('sideTitle').textContent = `Пересчёт высот и Δ (${rot.name})`;
+    let tbl = '<table class="tbl"><tr><th>Узел / поддерево</th><th>Высота</th><th>Δ</th><th>Пояснение</th></tr>';
+    st.table.forEach(row => {
+      tbl += `<tr><td><b>${row[0]}</b></td><td>${row[1]}</td><td><b>${row[2]}</b></td><td style="text-align:left;color:#cbd5e1">${row[3]}</td></tr>`;
+    });
+    tbl += '</table>';
+    document.getElementById('sideBody').innerHTML = tbl;
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="k">Условие запуска</div><div class="v" style="font-size:0.86rem;color:#38bdf8">${rot.cond}</div></div>
+      <div class="metric"><div class="k">Изменение высоты</div><div class="v" style="font-size:0.86rem;color:#fbbf24">${st.heightChange}</div></div>
+      <div class="metric" style="grid-column:span 2"><div class="k">Действие / правило остановки</div><div class="v" style="font-size:0.86rem;color:#34d399">${st.stopRule}</div></div>
+    `;
+  } else {
+    const sn = SCENARIO[step];
+    const ch = sn.check;
+    document.getElementById('mainTitle').innerHTML =
+      `<span>${sn.shortTitle}</span><span class="badge" style="background:${sn.tagColor}22;color:${sn.tagColor}">${sn.tag}</span>`;
+    renderRealTreeSvg(sn);
+    document.getElementById('inorderBar').textContent =
+      `Inorder: [ ${ch.inorder.join(' < ')} ]   |   BST: ${ch.bstOk ? 'OK ✓' : 'FAIL'}   |   AVL (|Δ|≤1): ${ch.avlOk ? 'OK ✓' : 'нарушен в ' + ch.badKeys.join(', ')}`;
+    document.getElementById('explainBox').textContent = sn.note;
+
+    document.getElementById('sideTitle').textContent = 'Журнал шагов сценария (кликните для перехода)';
+    let listHtml = '<div class="step-list">';
+    SCENARIO.forEach((item, idx) => {
+      listHtml += `<div class="step-item ${idx === step ? 'active' : ''}" onclick="go(${idx})">
+        <span>${idx + 1}. ${item.shortTitle}</span>
+        <span class="badge" style="background:${item.tagColor}22;color:${item.tagColor}">${item.tag}</span>
+      </div>`;
+    });
+    listHtml += '</div>';
+    document.getElementById('sideBody').innerHTML = listHtml;
+
+    const avlBadge = ch.avlOk ? '<span style="color:#34d399">|Δ| ≤ 1 ✓</span>' : `<span style="color:#fb7185">дисбаланс в ${ch.badKeys.join(', ')}</span>`;
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="k">Операция</div><div class="v" style="font-size:0.86rem">${sn.opLabel}</div></div>
+      <div class="metric"><div class="k">Узлов n / высота h</div><div class="v">n = ${ch.n}, h = ${ch.h}</div></div>
+      <div class="metric"><div class="k">Поворотов в операции</div><div class="v" style="color:#fbbf24">${sn.rotCount}</div></div>
+      <div class="metric"><div class="k">Инварианты</div><div class="v" style="font-size:0.84rem">${ch.bstOk ? '<span style="color:#34d399">BST ✓</span>' : '<span style="color:#fb7185">BST ✗</span>'} · ${avlBadge}</div></div>
+    `;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

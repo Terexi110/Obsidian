@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>20. Алгоритм медианы медиан (BFPRT) — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .comp-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.82rem; }
+  .comp-table th, .comp-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; }
+  .comp-table th { background: #0b1220; color: var(--muted); font-weight: 600; }
+  .comp-table tr.hi { background: #0284c722; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  .step-pills { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 4px 9px; border-radius: 999px; font-size: 0.76rem; cursor: pointer; font-weight: 600; }
+  .pill.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>20. Алгоритм медианы медиан (BFPRT) — 2D-решётка доминирования 5×5</h1>
+  <p class="sub">Пошаговый выбор детерминированного опорного элемента M на массиве из n = 25 элементов и доказательство гарантии ≥ 30% с каждой стороны.</p>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(STEPS.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 8</span>
+  </div>
+
+  <div class="step-pills" id="stepPills"></div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="visTitle">Визуализация</h2>
+      <svg id="mainSvg" viewBox="0 0 640 420"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Количественные оценки и рекуррента</h2>
+      <div class="metric-grid" id="metrics"></div>
+
+      <h2 style="margin-top:16px;">Почему именно пятёрки? (α(s) = (3s + 3) / 4s)</h2>
+      <table class="comp-table">
+        <thead>
+          <tr><th>Размер группы s</th><th>Рекурсия</th><th>Сумма долей α(s)</th><th>Время T(n)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>s = 3</td><td>T(n/3) + T(2n/3)</td><td style="color:#fb7185;font-weight:700">1.000</td><td style="color:#fb7185">Θ(n log n)</td></tr>
+          <tr><td>s = 4</td><td>T(n/4) + T(3n/4)</td><td style="color:#fb7185;font-weight:700">1.000</td><td style="color:#fb7185">Θ(n log n)</td></tr>
+          <tr class="hi"><td style="color:#38bdf8;font-weight:700">s = 5 ★</td><td>T(n/5) + T(7n/10)</td><td style="color:#34d399;font-weight:700">0.900 &lt; 1</td><td style="color:#34d399;font-weight:700">Θ(n)</td></tr>
+          <tr><td>s = 7</td><td>T(n/7) + T(5n/7)</td><td style="color:#34d399;font-weight:700">0.857 &lt; 1</td><td style="color:#34d399">Θ(n)</td></tr>
+        </tbody>
+      </table>
+
+      <div class="explain" style="margin-top:12px;border-left-color:#a78bfa;">
+        <b>Строгая рекуррента (с учётом округлений и +6):</b><br>
+        T(n) ≤ T(⌈n/5⌉) + T(⌊7n/10 + 6⌋) + c·n<br>
+        <span style="color:#94a3b8;font-size:0.84rem;">При n ≥ 140 и K ≥ 20c: K(9n/10 + 7) + cn ≤ K·n ⇒ T(n) = Θ(n).</span>
+      </div>
+
+      <p class="hint">Управление: кнопки выше, пилюли шагов или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const RAW = [42, 17, 89, 23, 61, 74, 12, 55, 38, 91, 6, 48, 79, 29, 64, 83, 19, 51, 33, 95, 14, 67, 45, 27, 72];
+const GROUPS_RAW = [
+  [42, 17, 89, 23, 61],
+  [74, 12, 55, 38, 91],
+  [6,  48, 79, 29, 64],
+  [83, 19, 51, 33, 95],
+  [14, 67, 45, 27, 72]
+];
+const GROUPS_SORTED = GROUPS_RAW.map(g => [...g].sort((a, b) => a - b));
+// Medians: 42, 55, 48, 51, 45 -> sorted columns by median:
+// Col0: G1 (m=42), Col1: G5 (m=45), Col2: G3 (m=48), Col3: G4 (m=51), Col4: G2 (m=55)
+const ORDER_BY_MED = [0, 4, 2, 3, 1];
+const GRID_ORDERED = ORDER_BY_MED.map(idx => ({
+  origGroup: idx + 1,
+  vals: GROUPS_SORTED[idx],
+  med: GROUPS_SORTED[idx][2]
+}));
+const PIVOT = 48;
+
+const STEPS = [
+  {
+    short: "1. Вход (n=25)",
+    title: "Шаг 1: Исходный неотсортированный массив (n = 25)",
+    badge: "Линейный вход",
+    badgeColor: "#38bdf8",
+    mode: "flat",
+    explain: "Дан неотсортированный массив из n = 25 различных чисел. Цель — детерминированно за Θ(n) найти опорный элемент M, который гарантированно не хуже, чем 30% : 70%.",
+    metrics: [
+      ["Размер входа n", "25"],
+      ["Число групп ⌈n/5⌉", "5"],
+      ["Текущая фаза", "Исходный массив"],
+      ["Оценка работы шага", "O(1)"]
+    ]
+  },
+  {
+    short: "2. Пятёрки",
+    title: "Шаг 2: Разбиение на g = ⌈25/5⌉ = 5 групп по 5 элементов",
+    badge: "5 столбцов",
+    badgeColor: "#38bdf8",
+    mode: "groups_raw",
+    explain: "Мысленно (или по индексам [5j .. 5j+4]) разбиваем массив на 5 столбцов-пятёрок G₁..G₅. Если n не кратно 5, последняя группа содержит n mod 5 элементов.",
+    metrics: [
+      ["Групп g = ⌈n/5⌉", "5 полных групп"],
+      ["Элементов в группе", "5"],
+      ["Неполная группа", "нет (25 mod 5 = 0)"],
+      ["Затраты шага", "Θ(n)"]
+    ]
+  },
+  {
+    short: "3. Сортировка 5-к",
+    title: "Шаг 3: Сортировка каждой пятёрки по возрастанию (сверху вниз)",
+    badge: "≤ 10 сравнений/группа",
+    badgeColor: "#a78bfa",
+    mode: "groups_sorted",
+    explain: "Сортируем каждый столбец вставками (или за 7 сравнений). Вертикальная стрелка a → b означает a ≤ b. Поскольку размер каждой группы ≤ 5, сортировка всех ⌈n/5⌉ групп занимает Θ(n).",
+    metrics: [
+      ["Сортировка 1 группы", "O(1) (≤ 10 сравн.)"],
+      ["Всего на все группы", "5 · O(1) = Θ(n)"],
+      ["Инвариант столбца", "a₀ ≤ a₁ ≤ a₂ ≤ a₃ ≤ a₄"],
+      ["Вертикальные стрелки", "20 направленных связей"]
+    ]
+  },
+  {
+    short: "4. Медианы m₁..m₅",
+    title: "Шаг 4: Выделение медиан m₁, ..., m₅ (средняя строка)",
+    badge: "Массив медиан |M_arr| = 5",
+    badgeColor: "#fbbf24",
+    mode: "medians_pick",
+    explain: "Из каждого отсортированного столбца берём средний элемент (индекс 2): получаем массив медиан M_arr = [42, 55, 48, 51, 45] длины ⌈n/5⌉ = 5. В in-place реализации эти 5 чисел переставляются в префикс A[0..4].",
+    metrics: [
+      ["Массив медиан", "[42, 55, 48, 51, 45]"],
+      ["Размер M_arr", "g = ⌈n/5⌉ = 5"],
+      ["Доля от входа", "20% (n/5)"],
+      ["Следующий шаг", "BFPRT_Select(M_arr, 2)"]
+    ]
+  },
+  {
+    short: "5. Пивот M = 48",
+    title: "Шаг 5: Рекурсивный поиск медианы медиан M = 48",
+    badge: "Рекурсивный вызов T(⌈n/5⌉)",
+    badgeColor: "#fbbf24",
+    mode: "grid_ordered",
+    explain: "Рекурсивно вызываем BFPRT_Select на M_arr и находим его точную медиану M = 48 (группа G₃). Для доказательства мысленно переставим столбцы в порядке возрастания их медиан: 42 ≤ 45 ≤ 48 ≤ 51 ≤ 55 (алгоритм столбцы НЕ переставляет!).",
+    metrics: [
+      ["Медиана медиан M", "48 (из G₃)"],
+      ["Порядок столбцов", "G₁, G₅, G₃, G₄, G₂"],
+      ["Групп с m_j ≤ M", "3 из 5 (⌈g/2⌉ = 3)"],
+      ["Групп с m_j ≥ M", "3 из 5 (⌈g/2⌉ = 3)"]
+    ]
+  },
+  {
+    short: "6. Квадрант ≤ M",
+    title: "Шаг 6: 2D-решётка — зелёный квадрант гарантированно ≤ M",
+    badge: "≥ 30% массива ≤ M",
+    badgeColor: "#34d399",
+    mode: "quad_le",
+    explain: "По транзитивности стрелок каждый элемент в левом верхнем блоке 3×3 имеет путь до M = 48: например, 17 → 23 → 42 → 45 → 48! Итого 9 элементов (36% от 25) гарантированно ≤ 48 (и 8 строго < 48). В общем случае ≥ 3(⌈⌈n/5⌉/2⌉ − 2) ≥ 3n/10 − 6.",
+    metrics: [
+      ["Зелёный квадрант (≤ M)", "9 эл. (36% от 25)"],
+      ["Строго < M по стрелкам", "8 эл. (32% от 25)"],
+      ["Общая нижняя оценка", "≥ 3n/10 − 6"],
+      ["Значит правая часть |G|", "≤ 7n/10 + 6"]
+    ]
+  },
+  {
+    short: "7. Оба квадранта",
+    title: "Шаг 7: 2D-решётка — зелёный (≤ M) и красный (≥ M) квадранты",
+    badge: "30% : 70% с обеих сторон!",
+    badgeColor: "#fb7185",
+    mode: "quad_both",
+    explain: "Симметрично: от M = 48 пути по стрелкам ведут ко всем 9 элементам правого нижнего блока 3×3 (например, 48 → 51 → 55 → 74 → 91) — все они гарантированно ≥ 48! Остальные 8 элементов (серые, угловые блоки 2×2) стрелками с M не связаны и могут оказаться по любую сторону.",
+    metrics: [
+      ["Гарантированно ≤ M", "9 эл. (36% ≥ 30%)"],
+      ["Гарантированно ≥ M", "9 эл. (36% ≥ 30%)"],
+      ["Неопределённых (?)", "8 эл. (4 + 4 в углах)"],
+      ["Макс. размер ветви", "≤ 25 − 8 = 17 (≤ 70%)"]
+    ]
+  },
+  {
+    short: "8. 3-way Partition",
+    title: "Шаг 8: 3-way Partition вокруг M = 48 и фактическое сжатие",
+    badge: "|L|=12, |E|=1, |G|=12",
+    badgeColor: "#38bdf8",
+    mode: "partition",
+    explain: "После линейного 3-стороннего разбиения Partition3(A, 0, 24, 48) серые элементы распределились по своим сторонам: |L| = 12 (< 48), |E| = 1 (= 48), |G| = 12 (> 48). Обе части ≤ 17 (гарантия Леммы 1). Второй рекурсивный вызов идёт лишь в одну часть!",
+    metrics: [
+      ["|L| (строго < 48)", "12 из 25 (48%)"],
+      ["|E| (равны 48)", "1 (исключён!)"],
+      ["|G| (строго > 48)", "12 из 25 (48%)"],
+      ["Итог BFPRT_Select", "T(n) = Θ(n) в худшем"]
+    ]
+  }
+];
+
+let step = 0;
+
+function go(s) {
+  step = Math.max(0, Math.min(STEPS.length - 1, s));
+  render();
+}
+
+function svgDefs() {
+  return `<defs>
+    <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+  </defs>`;
+}
+
+function drawFlat() {
+  let html = svgDefs();
+  html += `<text x="320" y="34" text-anchor="middle" fill="#94a3b8" font-size="13" font-weight="600">Массив A[0..24] (по 5 элементов в строке для наглядности)</text>`;
+  for (let i = 0; i < 25; i++) {
+    const r = Math.floor(i / 5);
+    const c = i % 5;
+    const x = 92 + c * 102;
+    const y = 70 + r * 66;
+    html += `<rect x="${x - 36}" y="${y - 20}" width="72" height="40" rx="8" fill="#0b1220" stroke="#475569" stroke-width="1.5"/>`;
+    html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="700">${RAW[i]}</text>`;
+    html += `<text x="${x - 28}" y="${y - 24}" fill="#64748b" font-size="10">[${i}]</text>`;
+  }
+  return html;
+}
+
+function drawColumns(cols, opts) {
+  let html = svgDefs();
+  const colXs = [95, 207, 320, 433, 545];
+  const rowYs = [74, 146, 218, 290, 362];
+  const R = 21;
+
+  // Quadrant highlight rectangles (behind nodes)
+  if (opts.showQuadLe) {
+    html += `<rect x="44" y="42" width="322" height="210" rx="14" fill="#34d39916" stroke="#34d399" stroke-width="2" stroke-dasharray="6 4"/>`;
+    html += `<text x="54" y="58" fill="#34d399" font-size="11" font-weight="700">ГАРАНТИРОВАННО ≤ M (9 из 25 = 36%)</text>`;
+  }
+  if (opts.showQuadGe) {
+    html += `<rect x="274" y="186" width="322" height="210" rx="14" fill="#fb718516" stroke="#fb7185" stroke-width="2" stroke-dasharray="6 4"/>`;
+    html += `<text x="586" y="388" text-anchor="end" fill="#fb7185" font-size="11" font-weight="700">ГАРАНТИРОВАННО ≥ M (9 из 25 = 36%)</text>`;
+  }
+
+  // Group boxes for step 2
+  if (opts.groupBoxes) {
+    for (let c = 0; c < 5; c++) {
+      html += `<rect x="${colXs[c] - 36}" y="44" width="72" height="348" rx="10" fill="#38bdf80b" stroke="#334155" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+    }
+  }
+
+  // Column headers
+  for (let c = 0; c < 5; c++) {
+    const label = cols[c].label;
+    const isPivotCol = opts.ordered && c === 2;
+    html += `<text x="${colXs[c]}" y="26" text-anchor="middle" fill="${isPivotCol ? '#fbbf24' : '#94a3b8'}" font-size="12" font-weight="700">${label}</text>`;
+  }
+
+  // Vertical arrows (within sorted columns)
+  if (opts.vertArrows) {
+    for (let c = 0; c < 5; c++) {
+      for (let r = 0; r < 4; r++) {
+        let stroke = '#64748b';
+        let marker = 'url(#arrGray)';
+        if (opts.showQuadLe && c <= 2 && r < 2) {
+          stroke = '#34d399'; marker = 'url(#arrGreen)';
+        } else if (opts.showQuadGe && c >= 2 && r >= 2) {
+          stroke = '#fb7185'; marker = 'url(#arrRose)';
+        }
+        html += `<line x1="${colXs[c]}" y1="${rowYs[r] + R + 1}" x2="${colXs[c]}" y2="${rowYs[r + 1] - R - 4}" stroke="${stroke}" stroke-width="2" marker-end="${marker}"/>`;
+      }
+    }
+  }
+
+  // Horizontal arrows along median row (row 2)
+  if (opts.horizArrows) {
+    for (let c = 0; c < 4; c++) {
+      let stroke = '#fbbf24';
+      let marker = 'url(#arrAmber)';
+      if (opts.showQuadLe && c < 2) {
+        stroke = '#34d399'; marker = 'url(#arrGreen)';
+      } else if (opts.showQuadGe && c >= 2) {
+        stroke = '#fb7185'; marker = 'url(#arrRose)';
+      }
+      html += `<line x1="${colXs[c] + R + 2}" y1="${rowYs[2]}" x2="${colXs[c + 1] - R - 5}" y2="${rowYs[2]}" stroke="${stroke}" stroke-width="2.4" marker-end="${marker}"/>`;
+    }
+  }
+
+  // Nodes
+  for (let c = 0; c < 5; c++) {
+    for (let r = 0; r < 5; r++) {
+      const val = cols[c].vals[r];
+      const cx = colXs[c];
+      const cy = rowYs[r];
+      const isMedRow = (r === 2);
+      const isPivot = opts.ordered && c === 2 && r === 2;
+      const inLe = opts.showQuadLe && c <= 2 && r <= 2;
+      const inGe = opts.showQuadGe && c >= 2 && r >= 2;
+      const isUnknown = (opts.showQuadLe || opts.showQuadGe) && !inLe && !inGe;
+
+      let fill = '#0b1220';
+      let stroke = '#475569';
+      let sw = 1.6;
+      let textColor = '#f8fafc';
+
+      if (opts.highlightMedians && isMedRow) {
+        fill = '#fbbf2424'; stroke = '#fbbf24'; sw = 2.4; textColor = '#fde68a';
+      }
+      if (inLe) {
+        fill = '#34d39926'; stroke = '#34d399'; sw = 2.3; textColor = '#a7f3d0';
+      }
+      if (inGe) {
+        fill = '#fb718526'; stroke = '#fb7185'; sw = 2.3; textColor = '#fecdd3';
+      }
+      if (isPivot) {
+        fill = '#fbbf2438'; stroke = '#fbbf24'; sw = 3.2; textColor = '#fef08a';
+      }
+      if (isUnknown) {
+        fill = '#0b1220'; stroke = '#334155'; sw = 1.3; textColor = '#64748b';
+      }
+
+      html += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      html += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="${textColor}" font-size="14" font-weight="700">${val}</text>`;
+
+      if (isPivot) {
+        html += `<text x="${cx}" y="${cy - R - 5}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="800">M</text>`;
+      } else if (isUnknown && opts.showQuadGe) {
+        const tag = val < PIVOT ? '(<M)' : '(>M)';
+        html += `<text x="${cx + R + 4}" y="${cy + 4}" fill="#64748b" font-size="9.5">? ${tag}</text>`;
+      }
+    }
+  }
+
+  // Row hint on left edge
+  if (opts.highlightMedians || opts.ordered) {
+    html += `<text x="10" y="${rowYs[2] + 4}" fill="#fbbf24" font-size="11" font-weight="700">med</text>`;
+  }
+
+  return html;
+}
+
+function drawPartition() {
+  const L = RAW.filter(x => x < PIVOT).sort((a, b) => a - b);
+  const E = [PIVOT];
+  const G = RAW.filter(x => x > PIVOT).sort((a, b) => a - b);
+  const guarLe = new Set([17, 23, 42, 14, 27, 45, 6, 29]);
+  const guarGe = new Set([64, 79, 51, 83, 95, 55, 74, 91]);
+
+  let html = svgDefs();
+  html += `<text x="320" y="28" text-anchor="middle" fill="#e2e8f0" font-size="13.5" font-weight="700">Результат 3-way Partition вокруг M = 48</text>`;
+
+  // L section
+  html += `<rect x="20" y="48" width="600" height="110" rx="10" fill="#34d39910" stroke="#34d399" stroke-width="1.6"/>`;
+  html += `<text x="34" y="70" fill="#34d399" font-size="12" font-weight="700">L = {x &lt; 48}: |L| = 12 (8 из зелёного квадранта + 4 из верхне-правого «?»)</text>`;
+  L.forEach((v, i) => {
+    const x = 48 + i * 48;
+    const y = 114;
+    const isG = guarLe.has(v);
+    html += `<rect x="${x - 20}" y="${y - 18}" width="40" height="36" rx="7" fill="${isG ? '#34d39930' : '#38bdf822'}" stroke="${isG ? '#34d399' : '#38bdf8'}" stroke-width="1.7"/>`;
+    html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">${v}</text>`;
+  });
+
+  // E section
+  html += `<rect x="220" y="176" width="200" height="68" rx="10" fill="#fbbf2418" stroke="#fbbf24" stroke-width="2"/>`;
+  html += `<text x="320" y="198" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">E = {x = 48}: |E| = 1</text>`;
+  html += `<rect x="296" y="206" width="48" height="30" rx="7" fill="#fbbf2438" stroke="#fbbf24" stroke-width="2"/>`;
+  html += `<text x="320" y="226" text-anchor="middle" fill="#fef08a" font-size="14" font-weight="800">48</text>`;
+
+  // G section
+  html += `<rect x="20" y="262" width="600" height="110" rx="10" fill="#fb718510" stroke="#fb7185" stroke-width="1.6"/>`;
+  html += `<text x="34" y="284" fill="#fb7185" font-size="12" font-weight="700">G = {x &gt; 48}: |G| = 12 (8 из красного квадранта + 4 из нижне-левого «?»)</text>`;
+  G.forEach((v, i) => {
+    const x = 48 + i * 48;
+    const y = 328;
+    const isG = guarGe.has(v);
+    html += `<rect x="${x - 20}" y="${y - 18}" width="40" height="36" rx="7" fill="${isG ? '#fb718530' : '#a78bfa22'}" stroke="${isG ? '#fb7185' : '#a78bfa'}" stroke-width="1.7"/>`;
+    html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">${v}</text>`;
+  });
+
+  html += `<text x="320" y="402" text-anchor="middle" fill="#94a3b8" font-size="12">Обе стороны: max(|L|, |G|) = 12 ≤ 17 = 25 − 8 (гарантированное сжатие ≤ 70%!)</text>`;
+  return html;
+}
+
+function render() {
+  const st = STEPS[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${STEPS.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === STEPS.length - 1;
+  document.getElementById('btnLast').disabled = step === STEPS.length - 1;
+
+  document.getElementById('visTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+
+  const pillsHtml = STEPS.map((x, i) => `<button class="pill ${i === step ? 'active' : ''}" onclick="go(${i})">${x.short}</button>`).join('');
+  document.getElementById('stepPills').innerHTML = pillsHtml;
+
+  const svg = document.getElementById('mainSvg');
+  if (st.mode === 'flat') {
+    svg.innerHTML = drawFlat();
+  } else if (st.mode === 'groups_raw') {
+    const cols = GROUPS_RAW.map((vals, i) => ({ label: `G${i + 1}`, vals }));
+    svg.innerHTML = drawColumns(cols, { groupBoxes: true });
+  } else if (st.mode === 'groups_sorted') {
+    const cols = GROUPS_SORTED.map((vals, i) => ({ label: `G${i + 1} (отсорт.)`, vals }));
+    svg.innerHTML = drawColumns(cols, { vertArrows: true });
+  } else if (st.mode === 'medians_pick') {
+    const cols = GROUPS_SORTED.map((vals, i) => ({ label: `G${i + 1} (m=${vals[2]})`, vals }));
+    svg.innerHTML = drawColumns(cols, { vertArrows: true, highlightMedians: true });
+  } else if (st.mode === 'grid_ordered') {
+    const cols = GRID_ORDERED.map(g => ({ label: `G${g.origGroup} (m=${g.med})`, vals: g.vals }));
+    svg.innerHTML = drawColumns(cols, { vertArrows: true, horizArrows: true, highlightMedians: true, ordered: true });
+  } else if (st.mode === 'quad_le') {
+    const cols = GRID_ORDERED.map(g => ({ label: `G${g.origGroup} (m=${g.med})`, vals: g.vals }));
+    svg.innerHTML = drawColumns(cols, { vertArrows: true, horizArrows: true, ordered: true, showQuadLe: true });
+  } else if (st.mode === 'quad_both') {
+    const cols = GRID_ORDERED.map(g => ({ label: `G${g.origGroup} (m=${g.med})`, vals: g.vals }));
+    svg.innerHTML = drawColumns(cols, { vertArrows: true, horizArrows: true, ordered: true, showQuadLe: true, showQuadGe: true });
+  } else if (st.mode === 'partition') {
+    svg.innerHTML = drawPartition();
+  }
+
+  document.getElementById('legendBox').innerHTML = `
+    <span class="leg-item"><span class="dot" style="background:#fbbf24"></span> Медиана / пивот M = 48</span>
+    <span class="leg-item"><span class="dot" style="background:#34d399"></span> Гарантированно ≤ M</span>
+    <span class="leg-item"><span class="dot" style="background:#fb7185"></span> Гарантированно ≥ M</span>
+    <span class="leg-item"><span class="dot" style="background:#475569"></span> Неопределённо (?) / нейтральный</span>
+  `;
+
+  document.getElementById('metrics').innerHTML = st.metrics.map(([k, v]) =>
+    `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
+  ).join('');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(STEPS.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

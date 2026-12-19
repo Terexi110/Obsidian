@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>22. Стабильная сортировка подсчётом и LSD Radix Sort — визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .subtab { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.84rem; font-weight: 600; }
+  .subtab.active-good { background: #064e3b; border-color: var(--green); color: #a7f3d0; }
+  .subtab.active-bad { background: #4c0519; border-color: var(--rose); color: #fecdd3; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  .status-box { border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.87rem; }
+  .status-good { background: #34d39916; border: 1px solid #34d399; color: #a7f3d0; }
+  .status-bad { background: #fb718518; border: 1px solid #fb7185; color: #fecdd3; }
+  .status-info { background: #38bdf814; border: 1px solid #38bdf8; color: #bae6fd; }
+  .digit-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.8rem; }
+  .digit-table th, .digit-table td { border: 1px solid var(--border); padding: 4px 5px; text-align: center; }
+  .digit-table th { background: #0b1220; color: var(--muted); }
+  .digit-table td.nz { color: #38bdf8; font-weight: 700; background: #0284c718; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>22. Стабильная сортировка подсчётом и алгоритм LSD Radix Sort</h1>
+  <p class="sub">Пошаговое построение count[] → префиксных сумм pos[] → раскладка (сравнение прохода справа налево и слева направо) + LSD на 3-значных числах.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. Стабильная сортировка подсчётом (сохранение меток A, C, E)</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. LSD Radix Sort (единицы → десятки → сотни)</button>
+  </div>
+
+  <div class="subtabs" id="subtabs">
+    <button class="subtab active-good" id="dir0" onclick="selectDir(0)">✓ Проход СПРАВА НАЛЕВО (стабильный: A, C, E)</button>
+    <button class="subtab" id="dir1" onclick="selectDir(1)">✗ Проход СЛЕВА НАПРАВО (ломает стабильность → E, C, A!)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Визуализация</h2>
+      <svg id="mainSvg" viewBox="0 0 640 390"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Инвариант и состояние</h2>
+      <div id="sideExtra"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// === TAB 0: Counting Sort on [(2,A), (0,B), (2,C), (1,D), (2,E)] ===
+const CS_INPUT = [
+  { key: 2, tag: 'A' },
+  { key: 0, tag: 'B' },
+  { key: 2, tag: 'C' },
+  { key: 1, tag: 'D' },
+  { key: 2, tag: 'E' }
+];
+
+function buildCountingSteps(leftToRight) {
+  const steps = [];
+  steps.push({
+    phase: 'init',
+    title: "Шаг 1: Входной массив пар (ключ, метка), k = 3 ({0, 1, 2})",
+    badge: "Вход n = 5", badgeColor: "#38bdf8",
+    cLabel: "count[] (частоты)",
+    C: [0, 0, 0], out: [null, null, null, null, null],
+    curIdx: -1, placedIdx: -1, activeKey: -1,
+    explain: "В массиве три элемента с одинаковым ключом 2: (2, A), (2, C), (2, E) — в исходном порядке A → C → E. Стабильная сортировка обязана сохранить именно порядок A, C, E!"
+  });
+  steps.push({
+    phase: 'count',
+    title: "Шаг 2: Подсчёт частот count[v] за один проход Θ(n)",
+    badge: "count = [1, 1, 3]", badgeColor: "#38bdf8",
+    cLabel: "count[] (частоты)",
+    C: [1, 1, 3], out: [null, null, null, null, null],
+    curIdx: -1, placedIdx: -1, activeKey: -1,
+    explain: "Считаем число вхождений каждого ключа: ключ 0 встречается 1 раз (B), ключ 1 — 1 раз (D), ключ 2 — 3 раза (A, C, E). Время: Θ(n + k)."
+  });
+  steps.push({
+    phase: 'prefix',
+    title: "Шаг 3: Включающие префиксные суммы pos[v] = Σ_{u ≤ v} count[u]",
+    badge: "pos = [1, 2, 5]", badgeColor: "#a78bfa",
+    cLabel: "pos[] (включающие префиксные суммы)",
+    C: [1, 2, 5], out: [null, null, null, null, null],
+    curIdx: -1, placedIdx: -1, activeKey: -1,
+    explain: "pos[v] показывает границу КОНЦА блока ключа v в массиве out[]: ключ 0 займёт [0..0] (конец 1), ключ 1 — [1..1] (конец 2), ключ 2 — [2..4] (конец 5). При записи мы сначала делаем --pos[v]!"
+  });
+
+  const C = [1, 2, 5];
+  const out = [null, null, null, null, null];
+  const order = leftToRight ? [0, 1, 2, 3, 4] : [4, 3, 2, 1, 0];
+
+  order.forEach((idx, stepNo) => {
+    const item = CS_INPUT[idx];
+    const oldPos = C[item.key];
+    C[item.key] -= 1;
+    const target = C[item.key];
+    out[target] = item;
+    const dirTxt = leftToRight ? "СЛЕВА НАПРАВО (✗ ошибка)" : "СПРАВА НАЛЕВО (✓ верно)";
+    steps.push({
+      phase: 'place',
+      title: `Шаг ${4 + stepNo}: Обработка A[${idx}] = (${item.key}, ${item.tag}) [${dirTxt}]`,
+      badge: `out[${target}] ← (${item.key},${item.tag})`,
+      badgeColor: leftToRight && item.key === 2 ? "#fb7185" : "#34d399",
+      cLabel: "pos[] (убывает при --pos[v])",
+      C: [...C], out: [...out],
+      curIdx: idx, placedIdx: target, activeKey: item.key,
+      explain: `Берём A[${idx}] = (${item.key}, ${item.tag}). Декрементируем pos[${item.key}]: ${oldPos} → ${target}, и записываем элемент в out[${target}]. ` +
+        (item.key === 2
+          ? (leftToRight
+            ? `ВНИМАНИЕ: идя слева направо, мы кладём более РАННИЙ элемент (${item.key},${item.tag}) в более ПРАВУЮ свободную ячейку out[${target}]!`
+            : `Так как мы идём справа налево, более поздние элементы ключа 2 заполняют блок [2..4] с правого края к левому, сохраняя порядок A, C, E!`)
+          : `Элемент с уникальным ключом ${item.key} встал на единственную позицию out[${target}].`)
+    });
+  });
+
+  const key2Order = out.filter(x => x.key === 2).map(x => x.tag).join(', ');
+  steps.push({
+    phase: 'done',
+    title: leftToRight
+      ? `Итог прохода слева направо: порядок ключа 2 сломан (${key2Order})!`
+      : `Итог прохода справа налево: стабильность сохранена (${key2Order})!`,
+    badge: leftToRight ? "✗ НЕСТАБИЛЬНО: E, C, A" : "✓ СТАБИЛЬНО: A, C, E",
+    badgeColor: leftToRight ? "#fb7185" : "#34d399",
+    cLabel: "pos[] (финальные границы начала блоков)",
+    C: [...C], out: [...out],
+    curIdx: -1, placedIdx: -1, activeKey: 2,
+    explain: leftToRight
+      ? "КЛЮЧИ отсортированы (0, 1, 2, 2, 2), НО метки дубликатов перевернулись: было A, C, E → стало E, C, A! Если такую сортировку подставить внутрь LSD Radix Sort, алгоритм начнёт выдавать НЕВЕРНЫЙ ответ!"
+      : "Массив out[] полностью отсортирован И стабилен: порядок элементов с ключом 2 остался строго A, C, E! (Заметьте: после цикла в pos[] остались начальные индексы блоков [0, 1, 2].)"
+  });
+
+  return steps;
+}
+
+const CS_STEPS_RTL = buildCountingSteps(false);
+const CS_STEPS_LTR = buildCountingSteps(true);
+
+// === TAB 1: LSD Radix Sort on [329, 457, 657, 839, 436, 720, 355] ===
+const LSD_INIT = [329, 457, 657, 839, 436, 720, 355];
+
+function runPass(arr, div) {
+  const count = Array(10).fill(0);
+  arr.forEach(x => { count[Math.floor(x / div) % 10]++; });
+  const pos = [...count];
+  for (let i = 1; i < 10; i++) pos[i] += pos[i - 1];
+  const posCopy = [...pos];
+  const out = Array(arr.length);
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const d = Math.floor(arr[i] / div) % 10;
+    out[--posCopy[d]] = arr[i];
+  }
+  return { count, pos, out };
+}
+
+const P1 = runPass(LSD_INIT, 1);
+const P2 = runPass(P1.out, 10);
+const P3 = runPass(P2.out, 100);
+
+const LSD_STEPS = [
+  {
+    title: "Шаг 1: Исходный массив 3-значных чисел (B = 10, d = 3)",
+    badge: "Старт LSD", badgeColor: "#38bdf8",
+    before: LSD_INIT, after: null, digitPos: -1, count: null, pos: null,
+    ties: [],
+    explain: "Даны n = 7 трёхзначных чисел в десятичной системе (B = 10, d = 3). LSD (Least Significant Digit) последовательно сортирует массив стабильной сортировкой подсчётом по единицам (10⁰), затем по десяткам (10¹), затем по сотням (10²).",
+    invariant: "База t = 0: пустой суффикс (0 разрядов), исходный порядок."
+  },
+  {
+    title: "Шаг 2: Проход 1 — разряд ЕДИНИЦ (10⁰): подсчёт count[] и pos[]",
+    badge: "t = 0 (единицы)", badgeColor: "#fbbf24",
+    before: LSD_INIT, after: null, digitPos: 2, count: P1.count, pos: P1.pos,
+    ties: ["цифра 7: 457 и 657", "цифра 9: 329 и 839"],
+    explain: "Извлекаем младшую цифру (x mod 10): 9, 7, 7, 9, 6, 0, 5. Строим count[0..9] и префиксные суммы pos[0..9]. Обратите внимание на совпадения: 457 и 657 (окончание 7), 329 и 839 (окончание 9).",
+    invariant: "Готовим стабильную раскладку по 1-му (младшему) разряду."
+  },
+  {
+    title: "Шаг 3: Проход 1 завершён — массив отсортирован по ЕДИНИЦАМ",
+    badge: "Отсортировано по 1 разряду ✓", badgeColor: "#34d399",
+    before: LSD_INIT, after: P1.out, digitPos: 2, count: P1.count, pos: P1.pos,
+    ties: ["457 остался перед 657", "329 остался перед 839"],
+    explain: "После стабильной сортировки подсчётом: [720, 355, 436, 457, 657, 329, 839]. Последние цифры идут по неубыванию: 0, 5, 6, 7, 7, 9, 9. Индукционное утверждение P(1) доказано!",
+    invariant: "Инвариант P(1): отсортировано по x mod 10 (0 ≤ 5 ≤ 6 ≤ 7 ≤ 7 ≤ 9 ≤ 9)."
+  },
+  {
+    title: "Шаг 4: Проход 2 — разряд ДЕСЯТКОВ (10¹): подсчёт count[] и pos[]",
+    badge: "t = 1 (десятки)", badgeColor: "#fbbf24",
+    before: P1.out, after: null, digitPos: 1, count: P2.count, pos: P2.pos,
+    ties: ["десятки 2: 720, 329 (20 < 29)", "десятки 3: 436, 839 (36 < 39)", "десятки 5: 355, 457, 657 (55 < 57 = 57)"],
+    explain: "Извлекаем цифру десятков ((x / 10) mod 10): 2, 5, 3, 5, 5, 2, 3. Взгляните на числа с одинаковой цифрой десятков: 720 уже стоит левее 329 (т. к. 0 < 9), 436 левее 839 (6 < 9), а 355 левее 457 и 657 (5 < 7)!",
+    invariant: "КРИТИЧНЫЙ ШАГ: стабильность сохранит уже правильный порядок единиц внутри равных десятков!"
+  },
+  {
+    title: "Шаг 5: Проход 2 завершён — массив отсортирован по 2 младшим разрядам",
+    badge: "Отсортировано по 2 разрядам ✓", badgeColor: "#34d399",
+    before: P1.out, after: P2.out, digitPos: 1, count: P2.count, pos: P2.pos,
+    ties: ["20 < 29 (720, 329)", "36 < 39 (436, 839)", "55 < 57 = 57 (355, 457, 657)"],
+    explain: "Результат: [720, 329, 436, 839, 355, 457, 657]. Проверьте 2-значные суффиксы (x mod 100): 20, 29, 36, 39, 55, 57, 57 — строго по неубыванию! Это сработало ИСКЛЮЧИТЕЛЬНО благодаря стабильности!",
+    invariant: "Инвариант P(2): отсортировано по x mod 100 (20 ≤ 29 ≤ 36 ≤ 39 ≤ 55 ≤ 57 ≤ 57)."
+  },
+  {
+    title: "Шаг 6: Проход 3 — разряд СОТЕН (10²): подсчёт count[] и pos[]",
+    badge: "t = 2 (сотни)", badgeColor: "#fbbf24",
+    before: P2.out, after: null, digitPos: 0, count: P3.count, pos: P3.pos,
+    ties: ["сотни 3: 329 перед 355 (29 < 55)", "сотни 4: 436 перед 457 (36 < 57)"],
+    explain: "Извлекаем старшую цифру сотен (x / 100): 7, 3, 4, 8, 3, 4, 6. Среди чисел с сотней 3 число 329 стоит левее 355 (29 < 55); среди сотен 4 число 436 стоит левее 457 (36 < 57). Стабильная раскладка завершит сортировку!",
+    invariant: "Переход P(2) → P(3): равные сотни сохранят отсортированный порядок 2-значных суффиксов."
+  },
+  {
+    title: "Шаг 7: Проход 3 завершён — массив полностью отсортирован!",
+    badge: "ГОТОВО: Θ(d·(n + B)) ✓", badgeColor: "#34d399",
+    before: P2.out, after: P3.out, digitPos: 0, count: P3.count, pos: P3.pos,
+    ties: ["329 < 355 < 436 < 457 < 657 < 720 < 839"],
+    explain: "Итог: [329, 355, 436, 457, 657, 720, 839]. Все 3 разряда обработаны за Θ(3·(7 + 10)) операций без единого сравнения чисел между собой! Для n чисел из [0, n²−1] при B = n хватит d = 2 проходов → Θ(n)!",
+    invariant: "Инвариант P(3): массив полностью и стабильно отсортирован!"
+  }
+];
+
+let curTab = 0;
+let curDir = 0; // 0 = RTL (stable), 1 = LTR (broken)
+let step = 0;
+
+function curSteps() {
+  if (curTab === 0) return curDir === 0 ? CS_STEPS_RTL : CS_STEPS_LTR;
+  return LSD_STEPS;
+}
+
+function selectTab(t) {
+  curTab = t;
+  step = 0;
+  document.getElementById('tab0').classList.toggle('active', t === 0);
+  document.getElementById('tab1').classList.toggle('active', t === 1);
+  document.getElementById('subtabs').style.display = t === 0 ? 'flex' : 'none';
+  render();
+}
+
+function selectDir(d) {
+  curDir = d;
+  step = 0;
+  document.getElementById('dir0').className = 'subtab' + (d === 0 ? ' active-good' : '');
+  document.getElementById('dir1').className = 'subtab' + (d === 1 ? ' active-bad' : '');
+  render();
+}
+
+function go(s) {
+  const maxS = curSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function svgDefs() {
+  return `<defs>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+  </defs>`;
+}
+
+function drawCounting(st) {
+  let html = svgDefs();
+  const isBad = (curDir === 1);
+  const startX = 76, W = 94, gap = 12;
+
+  // Row 1: Input A[]
+  html += `<text x="76" y="24" fill="#94a3b8" font-size="12" font-weight="700">Исходный массив A[0..4] (порядок ключа 2: A → C → E)</text>`;
+  CS_INPUT.forEach((it, i) => {
+    const x = startX + i * (W + gap);
+    const isCur = (i === st.curIdx);
+    const isKey2 = (it.key === 2);
+    let fill = isKey2 ? '#fbbf241a' : '#0b1220';
+    let stroke = isKey2 ? '#fbbf24' : '#475569';
+    let sw = 1.6;
+    if (isCur) {
+      fill = isBad ? '#fb718530' : '#38bdf830';
+      stroke = isBad ? '#fb7185' : '#38bdf8';
+      sw = 2.8;
+    }
+    html += `<rect x="${x}" y="36" width="${W}" height="52" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${x + W / 2}" y="60" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">(${it.key}, ${it.tag})</text>`;
+    html += `<text x="${x + W / 2}" y="79" text-anchor="middle" fill="#94a3b8" font-size="10.5">A[${i}]</text>`;
+    if (isCur) {
+      html += `<text x="${x + W / 2}" y="104" text-anchor="middle" fill="${isBad ? '#fb7185' : '#38bdf8'}" font-size="11" font-weight="800">▲ i = ${i}</text>`;
+    }
+  });
+
+  // Direction indicator arrow
+  if (st.phase === 'place' || st.phase === 'prefix') {
+    const col = isBad ? '#fb7185' : '#34d399';
+    const x1 = isBad ? 120 : 520;
+    const x2 = isBad ? 520 : 120;
+    html += `<line x1="${x1}" y1="122" x2="${x2}" y2="122" stroke="${col}" stroke-width="2.2" stroke-dasharray="5 3" marker-end="${isBad ? 'url(#arrRose)' : 'url(#arrGreen)'}"/>`;
+    html += `<text x="320" y="117" text-anchor="middle" fill="${col}" font-size="11.5" font-weight="700">${isBad ? 'Направление прохода: i = 0 → 4 (СЛЕВА НАПРАВО ✗)' : 'Направление прохода: i = 4 → 0 (СПРАВА НАЛЕВО ✓)'}</text>`;
+  }
+
+  // Row 2: C[] / pos[]
+  html += `<text x="150" y="156" fill="#a78bfa" font-size="12" font-weight="700">${st.cLabel}</text>`;
+  const cStartX = 150, cW = 104, cGap = 20;
+  [0, 1, 2].forEach(k => {
+    const x = cStartX + k * (cW + cGap);
+    const active = (k === st.activeKey);
+    html += `<rect x="${x}" y="168" width="${cW}" height="52" rx="9" fill="${active ? '#a78bfa30' : '#0b1220'}" stroke="${active ? '#a78bfa' : '#475569'}" stroke-width="${active ? 2.6 : 1.5}"/>`;
+    html += `<text x="${x + cW / 2}" y="194" text-anchor="middle" fill="#f8fafc" font-size="17" font-weight="800">${st.C[k]}</text>`;
+    html += `<text x="${x + cW / 2}" y="212" text-anchor="middle" fill="#94a3b8" font-size="10.5">ключ v = ${k}</text>`;
+  });
+
+  // Row 3: Output out[]
+  html += `<text x="76" y="256" fill="#94a3b8" font-size="12" font-weight="700">Выходной массив out[0..4] (блоки: [0] — ключ 0, [1] — ключ 1, [2..4] — ключ 2)</text>`;
+  // Block bracket for key 2
+  const b2x = startX + 2 * (W + gap) - 5;
+  const b2w = 3 * W + 2 * gap + 10;
+  const b2col = st.phase === 'done' ? (isBad ? '#fb7185' : '#34d399') : '#fbbf24';
+  html += `<rect x="${b2x}" y="264" width="${b2w}" height="82" rx="11" fill="${b2col}10" stroke="${b2col}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+
+  st.out.forEach((it, i) => {
+    const x = startX + i * (W + gap);
+    const isPlaced = (i === st.placedIdx);
+    let fill = '#0b1220', stroke = '#334155', sw = 1.4, txt = '—', tc = '#475569';
+    if (it) {
+      txt = `(${it.key}, ${it.tag})`;
+      tc = '#f8fafc';
+      if (it.key === 2) {
+        fill = (st.phase === 'done' && isBad) ? '#fb71852e' : (st.phase === 'done' ? '#34d3992e' : '#fbbf2424');
+        stroke = (st.phase === 'done' && isBad) ? '#fb7185' : (st.phase === 'done' ? '#34d399' : '#fbbf24');
+        sw = 2;
+      } else {
+        fill = '#38bdf81c'; stroke = '#38bdf8'; sw = 1.8;
+      }
+    }
+    if (isPlaced) {
+      stroke = isBad && it && it.key === 2 ? '#fb7185' : '#34d399';
+      sw = 3;
+    }
+    html += `<rect x="${x}" y="274" width="${W}" height="52" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${x + W / 2}" y="298" text-anchor="middle" fill="${tc}" font-size="16" font-weight="800">${txt}</text>`;
+    html += `<text x="${x + W / 2}" y="317" text-anchor="middle" fill="#94a3b8" font-size="10.5">out[${i}]</text>`;
+    if (isPlaced) {
+      html += `<text x="${x + W / 2}" y="362" text-anchor="middle" fill="${isBad && it.key === 2 ? '#fb7185' : '#34d399'}" font-size="11.5" font-weight="800">★ записано сюда</text>`;
+    }
+  });
+
+  if (st.phase === 'done') {
+    const ord = st.out.filter(x => x.key === 2).map(x => x.tag).join(' → ');
+    html += `<text x="${b2x + b2w / 2}" y="366" text-anchor="middle" fill="${isBad ? '#fb7185' : '#34d399'}" font-size="13" font-weight="800">${isBad ? '✗ Порядок сломан: ' + ord + ' (было A → C → E)' : '✓ Порядок сохранён: ' + ord}</text>`;
+  }
+
+  // Curved arrow from C[activeKey] to out[placedIdx]
+  if (st.phase === 'place' && st.placedIdx >= 0) {
+    const cx = cStartX + st.activeKey * (cW + cGap) + cW / 2;
+    const tx = startX + st.placedIdx * (W + gap) + W / 2;
+    const col = isBad && st.activeKey === 2 ? '#fb7185' : '#34d399';
+    html += `<path d="M ${cx} 220 C ${cx} 248, ${tx} 244, ${tx} 271" fill="none" stroke="${col}" stroke-width="2.2" marker-end="${isBad && st.activeKey === 2 ? 'url(#arrRose)' : 'url(#arrGreen)'}"/>`;
+  }
+  return html;
+}
+
+function formatNumTspans(num, activeDigitIdx, sortedRightCount) {
+  const s = String(num).padStart(3, '0');
+  let out = '';
+  for (let i = 0; i < 3; i++) {
+    let col = '#e2e8f0';
+    let fw = '700';
+    if (i === activeDigitIdx) {
+      col = '#fbbf24'; fw = '900';
+    } else if (sortedRightCount > 0 && i >= 3 - sortedRightCount) {
+      col = '#34d399'; fw = '800';
+    }
+    out += `<tspan fill="${col}" font-weight="${fw}">${s[i]}</tspan>`;
+  }
+  return out;
+}
+
+function drawLsd(st) {
+  let html = svgDefs();
+  const n = st.before.length;
+  const W = 74, gap = 10;
+  const startX = (640 - (n * W + (n - 1) * gap)) / 2;
+
+  const sortedBefore = st.digitPos === 2 ? 0 : (st.digitPos === 1 ? 1 : (st.digitPos === 0 ? 2 : 0));
+  const sortedAfter = st.digitPos === 2 ? 1 : (st.digitPos === 1 ? 2 : (st.digitPos === 0 ? 3 : 0));
+
+  // Top row: before pass
+  const lblTop = st.after ? 'Массив ДО текущего прохода:' : 'Текущий массив A[0..6]:';
+  html += `<text x="${startX}" y="28" fill="#94a3b8" font-size="12" font-weight="700">${lblTop}</text>`;
+  st.before.forEach((num, i) => {
+    const x = startX + i * (W + gap);
+    html += `<rect x="${x}" y="42" width="${W}" height="52" rx="9" fill="#0b1220" stroke="${st.digitPos >= 0 ? '#38bdf8' : '#475569'}" stroke-width="1.6"/>`;
+    html += `<text x="${x + W / 2}" y="71" text-anchor="middle" font-size="18" letter-spacing="1.5">${formatNumTspans(num, st.digitPos, sortedBefore)}</text>`;
+    html += `<text x="${x + W / 2}" y="110" text-anchor="middle" fill="#64748b" font-size="10">[${i}]</text>`;
+  });
+
+  // Middle: active digit badge or arrows
+  if (st.digitPos >= 0) {
+    const names = ['СОТНИ (10²)', 'ДЕСЯТКИ (10¹)', 'ЕДИНИЦЫ (10⁰)'];
+    html += `<rect x="190" y="130" width="260" height="34" rx="17" fill="#fbbf2420" stroke="#fbbf24" stroke-width="1.6"/>`;
+    html += `<text x="320" y="152" text-anchor="middle" fill="#fde68a" font-size="12.5" font-weight="800">Активный разряд: ${names[st.digitPos]}</text>`;
+  } else {
+    html += `<text x="320" y="185" text-anchor="middle" fill="#94a3b8" font-size="13">Нажмите «Шаг вперёд →», чтобы начать проход по разряду единиц (10⁰)</text>`;
+  }
+
+  // Bottom row: after pass (or preview buckets)
+  if (st.after) {
+    // Draw subtle mapping arrows from before to after
+    const used = new Set();
+    st.before.forEach((val, bi) => {
+      const ai = st.after.findIndex((v, idx) => v === val && !used.has(idx));
+      used.add(ai);
+      const x1 = startX + bi * (W + gap) + W / 2;
+      const x2 = startX + ai * (W + gap) + W / 2;
+      html += `<path d="M ${x1} 172 C ${x1} 206, ${x2} 196, ${x2} 228" fill="none" stroke="#38bdf866" stroke-width="1.6" marker-end="url(#arrBlue)"/>`;
+    });
+
+    html += `<text x="${startX}" y="220" fill="#34d399" font-size="12" font-weight="700">Результат ПОСЛЕ стабильной сортировки по текущему разряду:</text>`;
+    st.after.forEach((num, i) => {
+      const x = startX + i * (W + gap);
+      html += `<rect x="${x}" y="232" width="${W}" height="56" rx="9" fill="#34d3991c" stroke="#34d399" stroke-width="2"/>`;
+      html += `<text x="${x + W / 2}" y="264" text-anchor="middle" font-size="18" letter-spacing="1.5">${formatNumTspans(num, -1, sortedAfter)}</text>`;
+      html += `<text x="${x + W / 2}" y="304" text-anchor="middle" fill="#64748b" font-size="10">[${i}]</text>`;
+    });
+
+    html += `<rect x="${startX}" y="324" width="${n * W + (n - 1) * gap}" height="44" rx="9" fill="#0b1220" stroke="#34d399" stroke-width="1.4"/>`;
+    html += `<text x="320" y="351" text-anchor="middle" fill="#a7f3d0" font-size="12.5" font-weight="700">${st.invariant}</text>`;
+  } else if (st.digitPos >= 0) {
+    // Show extracted digits row
+    html += `<text x="${startX}" y="210" fill="#fbbf24" font-size="12" font-weight="700">Извлечённые ключи (цифра текущего разряда) для StableCountingSort:</text>`;
+    const div = st.digitPos === 2 ? 1 : (st.digitPos === 1 ? 10 : 100);
+    st.before.forEach((num, i) => {
+      const d = Math.floor(num / div) % 10;
+      const x = startX + i * (W + gap);
+      html += `<rect x="${x + 12}" y="224" width="${W - 24}" height="42" rx="8" fill="#fbbf2424" stroke="#fbbf24" stroke-width="1.8"/>`;
+      html += `<text x="${x + W / 2}" y="251" text-anchor="middle" fill="#fef08a" font-size="18" font-weight="800">${d}</text>`;
+    });
+    html += `<rect x="${startX}" y="294" width="${n * W + (n - 1) * gap}" height="52" rx="9" fill="#0b1220" stroke="#38bdf8" stroke-width="1.4"/>`;
+    html += `<text x="320" y="325" text-anchor="middle" fill="#bae6fd" font-size="12" font-weight="700">${st.invariant}</text>`;
+  }
+  return html;
+}
+
+function render() {
+  const steps = curSteps();
+  const st = steps[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+
+  const svg = document.getElementById('mainSvg');
+  const sideExtra = document.getElementById('sideExtra');
+
+  if (curTab === 0) {
+    const isBad = (curDir === 1);
+    document.getElementById('sideTitle').textContent = 'Инвариант стабильной сортировки подсчётом';
+    svg.innerHTML = drawCounting(st);
+    document.getElementById('legendBox').innerHTML = `
+      <span class="leg-item"><span class="dot" style="background:#fbbf24"></span> Дубликаты ключа 2 (A, C, E)</span>
+      <span class="leg-item"><span class="dot" style="background:#a78bfa"></span> Массив count[] / pos[]</span>
+      <span class="leg-item"><span class="dot" style="background:#34d399"></span> Стабильная запись ✓</span>
+      <span class="leg-item"><span class="dot" style="background:#fb7185"></span> Нарушение стабильности ✗</span>
+    `;
+    const placedKey2 = st.out.filter(x => x && x.key === 2).map(x => x.tag);
+    sideExtra.innerHTML = `
+      <div class="status-box ${isBad ? 'status-bad' : 'status-good'}">
+        <b>${isBad ? '✗ Режим: проход СЛЕВА НАПРАВО с включающими pos[]' : '✓ Режим: проход СПРАВА НАЛЕВО с включающими pos[]'}</b><br>
+        Исходный порядок ключа 2: <b>A → C → E</b><br>
+        Текущий порядок в out[2..4]: <b>${placedKey2.length ? placedKey2.join(' → ') : '(ещё пусто)'}</b>
+      </div>
+      <div class="explain" style="border-left-color:#a78bfa;">
+        <b>Правило соответствия (запомнить на экзамен!):</b><br>
+        • Включающие суммы <code>C[v] += C[v-1]</code> → проход <b>справа налево</b> с <code>out[--C[v]]</code>.<br>
+        • Исключающие суммы <code>start[v] = start[v-1] + cnt[v-1]</code> → проход <b>слева направо</b> с <code>out[start[v]++]</code>.
+      </div>
+    `;
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="k">Время работы</div><div class="v">Θ(n + k)</div></div>
+      <div class="metric"><div class="k">Доп. память</div><div class="v">Θ(n + k)</div></div>
+      <div class="metric"><div class="k">Сравнений ключей</div><div class="v" style="color:#34d399">0 (адресация RAM)</div></div>
+      <div class="metric"><div class="k">Стабильность</div><div class="v" style="color:${isBad ? '#fb7185' : '#34d399'}">${isBad ? 'Сломана ✗' : 'Сохранена ✓'}</div></div>
+    `;
+  } else {
+    document.getElementById('sideTitle').textContent = 'Таблица count[0..9] и pos[0..9] текущего разряда';
+    svg.innerHTML = drawLsd(st);
+    document.getElementById('legendBox').innerHTML = `
+      <span class="leg-item"><span class="dot" style="background:#fbbf24"></span> Текущий сортируемый разряд</span>
+      <span class="leg-item"><span class="dot" style="background:#34d399"></span> Уже отсортированный суффикс разрядов</span>
+      <span class="leg-item"><span class="dot" style="background:#38bdf8"></span> Стабильный перенос элементов</span>
+    `;
+
+    let tblHtml = '';
+    if (st.count) {
+      const hdrs = Array.from({ length: 10 }, (_, d) => `<th>${d}</th>`).join('');
+      const cntCells = st.count.map(v => `<td class="${v > 0 ? 'nz' : ''}">${v}</td>`).join('');
+      const posCells = st.pos.map((v, i) => `<td class="${st.count[i] > 0 ? 'nz' : ''}">${v}</td>`).join('');
+      tblHtml = `<table class="digit-table">
+        <thead><tr><th>Цифра</th>${hdrs}</tr></thead>
+        <tbody>
+          <tr><td><b>count</b></td>${cntCells}</tr>
+          <tr><td><b>pos</b></td>${posCells}</tr>
+        </tbody>
+      </table>`;
+    } else {
+      tblHtml = `<div class="status-box status-info">Массив счётчиков <code>count[0..9]</code> и префиксные суммы <code>pos[0..9]</code> появятся на шаге 2.</div>`;
+    }
+
+    const tiesHtml = st.ties.length
+      ? `<div class="status-box status-good"><b>Где срабатывает стабильность:</b><br>• ${st.ties.join('<br>• ')}</div>`
+      : '';
+
+    sideExtra.innerHTML = tblHtml + tiesHtml;
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="k">Сложность LSD</div><div class="v">Θ(d · (n + B))</div></div>
+      <div class="metric"><div class="k">Доп. память</div><div class="v">Θ(n + B)</div></div>
+      <div class="metric"><div class="k">Для [0, n²−1], B = n</div><div class="v" style="color:#34d399">d = 2 ⇒ Θ(n)</div></div>
+      <div class="metric"><div class="k">Для b-бит, r = ⌊log₂ n⌋</div><div class="v" style="color:#38bdf8">Θ(n · b / log n)</div></div>
+    `;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

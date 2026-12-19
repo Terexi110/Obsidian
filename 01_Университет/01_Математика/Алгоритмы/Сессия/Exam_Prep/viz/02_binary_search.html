@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02. Бинарный поиск и бинпоиск по ответу — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .cells { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 26px 0 22px; }
+  .cell-wrap { display: flex; flex-direction: column; align-items: center; width: 64px; position: relative; }
+  .ptr-top { height: 22px; font-size: 0.78rem; font-weight: 800; display: flex; gap: 4px; align-items: center; }
+  .ptr-L { color: var(--rose); }
+  .ptr-M { color: var(--amber); }
+  .ptr-R { color: var(--green); }
+  .cell { width: 58px; height: 54px; border-radius: 9px; border: 2px solid var(--border); background: #0b1220; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.25s; }
+  .cell.virt { border-style: dashed; opacity: 0.75; }
+  .cell.discard { opacity: 0.25; }
+  .cell.mid { border-color: var(--amber); background: #422006; transform: scale(1.07); }
+  .cell.ans { border-color: var(--green); background: #064e3b; transform: scale(1.08); }
+  .cell .val { font-size: 1.08rem; font-weight: 800; color: #f8fafc; }
+  .cell .pred { font-size: 0.72rem; font-weight: 700; }
+  .p0 { color: var(--rose); }
+  .p1 { color: var(--green); }
+  .idx { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; font-size: 0.94rem; }
+  .inv-bar { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .pill { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 0.86rem; }
+  .pill strong { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>02. Бинарный поиск: LowerBound с дубликатами и поиск по ответу</h1>
+  <p class="sub">Инвариант полуоткрытого интервала (L, R]: всегда P(L) = 0 и P(R) = 1; цикл останавливается при R − L = 1.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setMode(0)">1. LowerBound(7) в массиве с дубликатами</button>
+    <button class="tab" onclick="setMode(1)">2. Бинпоиск по ответу: «Бананы Коко» (a=[3,6,7,11], M=8)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="b0" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="bp" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="bn" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="bl" onclick="go(cur().steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="prog"></span>
+  </div>
+
+  <div class="card">
+    <div id="arrayRow" class="cells"></div>
+    <div id="explain" class="explain"></div>
+    <div id="invariants" class="inv-bar"></div>
+  </div>
+</div>
+
+<script>
+const MODES = [
+  {
+    items: [
+      { idx: -1, val: "-∞", p: 0, virt: true },
+      { idx: 0, val: 1, p: 0 }, { idx: 1, val: 3, p: 0 }, { idx: 2, val: 5, p: 0 },
+      { idx: 3, val: 7, p: 1 }, { idx: 4, val: 7, p: 1 }, { idx: 5, val: 7, p: 1 },
+      { idx: 6, val: 9, p: 1 }, { idx: 7, val: 12, p: 1 }, { idx: 8, val: 15, p: 1 },
+      { idx: 9, val: 20, p: 1 },
+      { idx: 10, val: "+∞", p: 1, virt: true }
+    ],
+    steps: [
+      { L: -1, R: 10, m: null, done: false, text: "Инициализация: виртуальные границы L = −1 (P=0) и R = 10 (P=1). Ищем первый индекс i, где A[i] ≥ 7." },
+      { L: -1, R: 10, m: 4, done: false, text: "Шаг 1: m = −1 + ⌊11/2⌋ = 4. A[4] = 7 ≥ 7 → P(4) = 1. Хотя мы уже нашли 7, сдвигаем R ← 4, чтобы проверить, нет ли 7 левее!" },
+      { L: -1, R: 4, m: 1, done: false, text: "Шаг 2: m = −1 + ⌊5/2⌋ = 1. A[1] = 3 < 7 → P(1) = 0. Сдвигаем L ← 1, отбрасывая [0..1]." },
+      { L: 1, R: 4, m: 2, done: false, text: "Шаг 3: m = 1 + ⌊3/2⌋ = 2. A[2] = 5 < 7 → P(2) = 0. Сдвигаем L ← 2." },
+      { L: 2, R: 4, m: 3, done: false, text: "Шаг 4: m = 2 + ⌊2/2⌋ = 3. A[3] = 7 ≥ 7 → P(3) = 1. Сдвигаем R ← 3." },
+      { L: 2, R: 3, m: null, done: true, text: "Стоп! R − L = 1. Инвариант гарантирует P(2)=0 (A[2]=5 < 7) и P(3)=1 (A[3]=7 ≥ 7). Ответ LowerBound = 3." }
+    ]
+  },
+  {
+    items: [
+      { idx: 0, val: "S=0", p: 0, virt: true, tau: "∞" },
+      { idx: 1, val: "S=1", p: 0, tau: "27" }, { idx: 2, val: "S=2", p: 0, tau: "15" },
+      { idx: 3, val: "S=3", p: 0, tau: "10" }, { idx: 4, val: "S=4", p: 1, tau: "8" },
+      { idx: 5, val: "S=5", p: 1, tau: "8" }, { idx: 6, val: "S=6", p: 1, tau: "6" },
+      { idx: 7, val: "S=7", p: 1, tau: "5" }, { idx: 8, val: "S=8", p: 1, tau: "5" },
+      { idx: 9, val: "S=9", p: 1, tau: "5" }, { idx: 10, val: "S=10", p: 1, tau: "5" },
+      { idx: 11, val: "S=11", p: 1, tau: "4" }
+    ],
+    steps: [
+      { L: 0, R: 11, m: null, done: false, text: "Инициализация: кучи a = [3, 6, 7, 11], лимит M = 8. L = 0 (невозможно, P=0), R = max(a) = 11 (τ(11) = 4 ≤ 8, P=1)." },
+      { L: 0, R: 11, m: 5, done: false, text: "Шаг 1: m = 5. τ(5) = ⌈3/5⌉+⌈6/5⌉+⌈7/5⌉+⌈11/5⌉ = 1+2+2+3 = 8 ≤ 8 → P(5)=1. Сдвигаем R ← 5." },
+      { L: 0, R: 5, m: 2, done: false, text: "Шаг 2: m = 2. τ(2) = 2+3+4+6 = 15 > 8 → P(2)=0. Скорости 2 не хватает, сдвигаем L ← 2." },
+      { L: 2, R: 5, m: 3, done: false, text: "Шаг 3: m = 3. τ(3) = 1+2+3+4 = 10 > 8 → P(3)=0. Сдвигаем L ← 3." },
+      { L: 3, R: 5, m: 4, done: false, text: "Шаг 4: m = 4. τ(4) = 1+2+2+3 = 8 ≤ 8 → P(4)=1. Сдвигаем R ← 4." },
+      { L: 3, R: 4, m: null, done: true, text: "Стоп! R − L = 1. При S=3 нужно 10 мин (>8), при S=4 нужно ровно 8 мин (≤8). Минимальная скорость S* = 4." }
+    ]
+  }
+];
+
+let mode = 0, step = 0;
+const cur = () => MODES[mode];
+function setMode(m) {
+  mode = m; step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === m));
+  render();
+}
+function go(s) {
+  step = Math.max(0, Math.min(cur().steps.length - 1, s));
+  render();
+}
+
+function render() {
+  const mObj = cur();
+  const st = mObj.steps[step];
+  document.getElementById('prog').textContent = `Шаг ${step + 1} / ${mObj.steps.length}`;
+  document.getElementById('b0').disabled = step === 0;
+  document.getElementById('bp').disabled = step === 0;
+  document.getElementById('bn').disabled = step === mObj.steps.length - 1;
+  document.getElementById('bl').disabled = step === mObj.steps.length - 1;
+
+  let html = '';
+  for (const it of mObj.items) {
+    const isL = it.idx === st.L, isR = it.idx === st.R, isM = it.idx === st.m;
+    const out = (it.idx < st.L || it.idx > st.R);
+    const cls = ['cell'];
+    if (it.virt) cls.push('virt');
+    if (out) cls.push('discard');
+    if (isM) cls.push('mid');
+    if (st.done && isR) cls.push('ans');
+
+    let ptrs = '';
+    if (isL) ptrs += '<span class="ptr-L">L</span>';
+    if (isM) ptrs += '<span class="ptr-M">m</span>';
+    if (isR) ptrs += '<span class="ptr-R">R</span>';
+
+    const subText = it.tau !== undefined ? `τ=${it.tau} (${it.p})` : `P=${it.p}`;
+    html += `
+      <div class="cell-wrap">
+        <div class="ptr-top">${ptrs}</div>
+        <div class="${cls.join(' ')}">
+          <div class="val">${it.val}</div>
+          <div class="pred ${it.p ? 'p1' : 'p0'}">${subText}</div>
+        </div>
+        <div class="idx">${it.idx}</div>
+      </div>`;
+  }
+  document.getElementById('arrayRow').innerHTML = html;
+  document.getElementById('explain').textContent = st.text;
+  document.getElementById('invariants').innerHTML = `
+    <div class="pill">Интервал: <strong>(${st.L}, ${st.R}]</strong></div>
+    <div class="pill">Длина R − L: <strong>${st.R - st.L}</strong></div>
+    <div class="pill">m: <strong>${st.m === null ? '—' : st.m}</strong></div>
+    <div class="pill">Инвариант: <strong style="color:#34d399">P(L)=0 ∧ P(R)=1 ✓</strong></div>
+  `;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(cur().steps.length - 1);
+});
+render();
+</script>
+</body>
+</html>

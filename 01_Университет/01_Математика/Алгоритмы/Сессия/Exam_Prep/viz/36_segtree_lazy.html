@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>36. Дерево отрезков с отложенными операциями (Lazy Propagation) — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa; --gray: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.36rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.91rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.89rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: 0.12s; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  @media (max-width: 940px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .warn-box { background: #4c051966; border: 1px solid #fb7185; border-left: 4px solid #fb7185; padding: 10px 12px; border-radius: 6px; margin-top: 10px; font-size: 0.84rem; color: #fecdd3; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; font-size: 0.79rem; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+  .op-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .op-item { background: #0b1220; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 0.82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; display: flex; justify-content: space-between; align-items: center; gap: 8px; opacity: 0.52; }
+  .op-item.done { opacity: 0.85; border-color: #34d39966; }
+  .op-item.cur { opacity: 1; border-color: var(--accent); background: #0c4a6e66; color: #fff; font-weight: 700; }
+  .formula-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; line-height: 1.58; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>36. Дерево отрезков с отложенными операциями (Lazy Propagation / Push)</h1>
+  <p class="sub">Соглашение A: <code>tree[v]</code> <b>уже учитывает</b> <code>lazy[v]</code>, а <code>lazy[v]</code> — обещание для потомков <code>2v, 2v+1</code>. Массив <code>A = [3, 1, 4, 1, 5, 9]</code> (n = 6, полуинтервалы <code>[tl, tr)</code>).</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. RangeAdd → RangeSum (Push!) → PointUpdate (Push!)</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. Некоммутативные теги: Assign + Add + Mul (x ↦ ax + b)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 10</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Дерево отрезков (val, lazy)</h2>
+      <svg id="treeSvg" viewBox="0 0 680 438"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Ход операций и инвариант</h2>
+      <div id="opList" class="op-list"></div>
+      <div class="formula-bar" id="formulaBox"></div>
+      <div id="warnSlot"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE_ARR = [3, 1, 4, 1, 5, 9];
+
+const NODES = [
+  { v: 1,  tl: 0, tr: 6, d: 0, p: null, leaf: false },
+  { v: 2,  tl: 0, tr: 3, d: 1, p: 1,    leaf: false },
+  { v: 3,  tl: 3, tr: 6, d: 1, p: 1,    leaf: false },
+  { v: 4,  tl: 0, tr: 1, d: 2, p: 2,    leaf: true  },
+  { v: 5,  tl: 1, tr: 3, d: 2, p: 2,    leaf: false },
+  { v: 6,  tl: 3, tr: 4, d: 2, p: 3,    leaf: true  },
+  { v: 7,  tl: 4, tr: 6, d: 2, p: 3,    leaf: false },
+  { v: 10, tl: 1, tr: 2, d: 3, p: 5,    leaf: true  },
+  { v: 11, tl: 2, tr: 3, d: 3, p: 5,    leaf: true  },
+  { v: 14, tl: 4, tr: 5, d: 3, p: 7,    leaf: true  },
+  { v: 15, tl: 5, tr: 6, d: 3, p: 7,    leaf: true  }
+];
+const NODE_BY_V = Object.fromEntries(NODES.map(nd => [nd.v, nd]));
+const LEVEL_Y = [48, 138, 228, 320];
+
+function nodeX(tl, tr) {
+  return 55 + ((tl + tr) / 2) * 95;
+}
+
+// ============================================================
+// ВКЛАДКА 0: RangeAdd + RangeSum + PointUpdate (с каскадом Push)
+// ============================================================
+function makeTab0Steps() {
+  const ops = [
+    '0. Build([3, 1, 4, 1, 5, 9])',
+    '1. RangeAdd([1, 5), +3)',
+    '2. RangeSum([2, 6))',
+    '3. RangeAdd([0, 3), +2)',
+    '4. PointUpdate(pos=2, val=10)'
+  ];
+
+  // Построение дерева
+  function initTree() {
+    const t = {};
+    const vals = { 1:23, 2:8, 3:15, 4:3, 5:5, 6:1, 7:14, 10:1, 11:4, 14:5, 15:9 };
+    NODES.forEach(nd => { t[nd.v] = { val: vals[nd.v], lazy: 0 }; });
+    return t;
+  }
+  function cloneT(t) {
+    const c = {};
+    for (const k in t) c[k] = { ...t[k] };
+    return c;
+  }
+  function applyAdd(t, v, d) {
+    const nd = NODE_BY_V[v];
+    t[v].val += d * (nd.tr - nd.tl);
+    if (!nd.leaf) t[v].lazy += d;
+  }
+  function pushAdd(t, v) {
+    const d = t[v].lazy;
+    if (d === 0 || NODE_BY_V[v].leaf) return;
+    applyAdd(t, 2 * v, d);
+    applyAdd(t, 2 * v + 1, d);
+    t[v].lazy = 0;
+  }
+
+  const steps = [];
+  let T = initTree();
+  let trueArr = [...BASE_ARR];
+
+  // Шаг 0: Начало
+  steps.push({
+    opIdx: 0,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: {},
+    pushFrom: null,
+    rangeBox: null,
+    formula: 'Инвариант A: tree[v] = lazy[v](tree[2v] + tree[2v+1]).\nПосле Build все lazy[v] = 0, листья совпадают с A_true.',
+    warn: null,
+    ans: '—',
+    pushes: 0,
+    note: 'Исходное дерево после Build([3, 1, 4, 1, 5, 9]). В каждом узле показана пара (val, lazy). Все отложенные теги равны 0.'
+  });
+
+  // Шаг 1: RangeAdd([1,5), +3) — покрываем v=5, v=6, v=14
+  applyAdd(T, 5, 3);
+  applyAdd(T, 6, 3);
+  applyAdd(T, 14, 3);
+  trueArr = [3, 4, 7, 4, 8, 9];
+  steps.push({
+    opIdx: 1,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'yellow', 3:'yellow', 7:'yellow', 4:'gray', 15:'gray', 5:'green', 6:'green', 14:'green' },
+    pushFrom: null,
+    rangeBox: { l: 1, r: 5, label: 'RangeAdd([1, 5), +3)', color: '#fbbf24' },
+    formula: 'ApplyNode(v=5, +3): val = 5 + 3·2 = 11, lazy[5] = +3.\nДети v=10 (val=1) и v=11 (val=4) НЕ тронуты!\nЛистья v=6 (→4) и v=14 (→8) обновлены напрямую.',
+    warn: null,
+    ans: '—',
+    pushes: 0,
+    note: 'RangeAdd([1, 5), +3) — фаза применения: узел v=5 [1,3) целиком внутри [1,5), поэтому мы обновляем val=11, вешаем lazy[5]=+3 и НЕ спускаемся в v=10 и v=11! Пунктиром отмечены «устаревшие» дети под отложенным тегом.'
+  });
+
+  // Шаг 2: RangeAdd([1,5), +3) — подъём
+  T[7].val = T[14].val + T[15].val;
+  T[3].val = T[6].val + T[7].val;
+  T[2].val = T[4].val + T[5].val;
+  T[1].val = T[2].val + T[3].val;
+  steps.push({
+    opIdx: 1,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 7:'up', 3:'up', 2:'up', 1:'up', 5:'tagged' },
+    pushFrom: null,
+    rangeBox: { l: 1, r: 5, label: 'RangeAdd([1, 5), +3) — подъём', color: '#34d399' },
+    formula: 'Подъём вверх: T[7]=8+9=17, T[3]=4+17=21,\nT[2]=3+11=14, T[1]=14+21=35.\nПроверка: Σ A_true = 3+4+7+4+8+9 = 35!',
+    warn: null,
+    ans: '—',
+    pushes: 0,
+    note: 'RangeAdd([1, 5), +3) завершён: предки пересчитаны вверх (T[1] = 35). Обратите внимание: благодаря Соглашению A, T[5]=11 уже актуален, поэтому T[2] = T[4]+T[5] корректен без проталкивания!'
+  });
+
+  // Шаг 3: RangeSum([2, 6)) — спуск до v=5, срабатывает PUSH(5)!
+  pushAdd(T, 5);
+  steps.push({
+    opIdx: 2,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'yellow', 4:'gray', 5:'push', 10:'pushed', 11:'pushed' },
+    pushFrom: 5,
+    rangeBox: { l: 2, r: 6, label: 'RangeSum([2, 6)) — СРАБОТАЛ Push(5)!', color: '#a78bfa' },
+    formula: 'Узел v=5 [1,3) ЧАСТИЧНО пересекает [2,6) и lazy[5]=+3 ≠ 0!\n→ Push(5): T[10]: 1+3=4, T[11]: 4+3=7, lazy[5] := 0.\nТеперь оба ребёнка актуальны!',
+    warn: null,
+    ans: '…',
+    pushes: 1,
+    note: 'RangeSum([2, 6)) — момент истины! Запрос пришёл в v=5 [1,3), но [1,3) ⊄ [2,6) — нужно идти к детям v=10 и v=11. Перед спуском ОБЯЗАТЕЛЬНО срабатывает Push(5): тег +3 проталкивается в v=10 (1→4) и v=11 (4→7), а lazy[5] обнуляется!'
+  });
+
+  // Шаг 4: RangeSum([2, 6)) — сбор ответа
+  steps.push({
+    opIdx: 2,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'yellow', 4:'gray', 5:'yellow', 10:'gray', 11:'green', 3:'green' },
+    pushFrom: null,
+    rangeBox: { l: 2, r: 6, label: 'RangeSum([2, 6)) = T[11] + T[3] = 28', color: '#34d399' },
+    formula: 'Зелёные узлы: v=11 [2,3) → 7 и v=3 [3,6) → 21.\nОтвет: 7 + 21 = 28.\nПроверка по A_true[2..5]: 7 + 4 + 8 + 9 = 28!',
+    warn: null,
+    ans: '28',
+    pushes: 1,
+    note: 'RangeSum([2, 6)) завершён: v=10 [1,2) не пересекается (0), v=11 [2,3) полностью внутри (возвращает актуальную 7!), v=3 [3,6) полностью внутри (возвращает 21). Сумма = 7 + 21 = 28.'
+  });
+
+  // Шаг 5: RangeAdd([0, 3), +2) — вешаем тег +2 на v=2 [0,3)
+  applyAdd(T, 2, 2);
+  T[1].val = T[2].val + T[3].val;
+  trueArr = [5, 6, 9, 4, 8, 9];
+  steps.push({
+    opIdx: 3,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'up', 2:'green', 3:'gray' },
+    pushFrom: null,
+    rangeBox: { l: 0, r: 3, label: 'RangeAdd([0, 3), +2) → lazy[2] = +2', color: '#fbbf24' },
+    formula: 'v=2 [0,3) целиком покрыт → T[2] = 14 + 2·3 = 20, lazy[2] = +2.\nПодъём: T[1] = 20 + 21 = 41.\nВсё поддерево v=2 (узлы 4, 5, 10, 11) хранит старые значения!',
+    warn: null,
+    ans: '28',
+    pushes: 1,
+    note: 'RangeAdd([0, 3), +2): узел v=2 [0,3) целиком покрыт, получает (val=20, lazy=+2). Обратите внимание: листья v=4 (3), v=10 (4), v=11 (7) теперь «устарели» на +2, пока сверху висит lazy[2]=+2.'
+  });
+
+  // Шаг 6: PointUpdate(pos=2, val=10) — спуск в v=2 → СРАБАТЫВАЕТ Push(2)!
+  pushAdd(T, 2);
+  steps.push({
+    opIdx: 4,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'push', 4:'pushed', 5:'pushed' },
+    pushFrom: 2,
+    rangeBox: { l: 2, r: 3, label: 'PointUpdate(pos=2, val=10) — Push(2)!', color: '#fb7185' },
+    formula: 'PointUpdate спускается v=1 → v=2 [0,3), но lazy[2]=+2 ≠ 0!\n→ ОБЯЗАТЕЛЬНЫЙ Push(2):\n  v=4 [0,1): 3+2=5 (лист)\n  v=5 [1,3): 11+2·2=15, lazy[5]=+2\n  lazy[2] := 0.',
+    warn: '⚠️ Если бы PointUpdate НЕ вызвал Push(2), то v=4 осталась бы 3, v=10 осталась бы 4, а lazy[2]=+2 позже прибавилась бы поверх новой 10!',
+    ans: '28',
+    pushes: 2,
+    note: 'PointUpdate(pos=2, val=10) — шаг 1 (Push в v=2): даже для изменения ОДНОГО элемента обязателен Push на пути сверху вниз! Push(2) переносит +2 в v=4 (3→5) и v=5 (11→15, lazy[5]=+2), очищая lazy[2]=0.'
+  });
+
+  // Шаг 7: PointUpdate(pos=2, val=10) — спуск в v=5 → СРАБАТЫВАЕТ Push(5)!
+  pushAdd(T, 5);
+  steps.push({
+    opIdx: 4,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'yellow', 5:'push', 10:'pushed', 11:'pushed' },
+    pushFrom: 5,
+    rangeBox: { l: 2, r: 3, label: 'PointUpdate(pos=2, val=10) — Push(5)!', color: '#fb7185' },
+    formula: 'Спуск v=2 → v=5 [1,3), а там теперь lazy[5]=+2 ≠ 0!\n→ ОБЯЗАТЕЛЬНЫЙ Push(5):\n  v=10 [1,2): 4+2=6 (соседний лист спасён!)\n  v=11 [2,3): 7+2=9\n  lazy[5] := 0. Все предки листа [2,3) очищены!',
+    warn: '⚠️ Push(5) критичен для соседа v=10 [1,2): именно благодаря ему A[1] получил своё +2 (стал 6) до того, как мы перезапишем лист v=11.',
+    ans: '28',
+    pushes: 3,
+    note: 'PointUpdate(pos=2, val=10) — шаг 2 (каскадный Push в v=5): проталкиваем lazy[5]=+2 к листьям v=10 (4→6) и v=11 (7→9). Теперь на всём пути v=1 → v=2 → v=5 все отложенные теги равны 0!'
+  });
+
+  // Шаг 8: PointUpdate(pos=2, val=10) — запись в лист v=11 и подъём
+  T[11].val = 10;
+  T[5].val = T[10].val + T[11].val;
+  T[2].val = T[4].val + T[5].val;
+  T[1].val = T[2].val + T[3].val;
+  trueArr = [5, 6, 10, 4, 8, 9];
+  steps.push({
+    opIdx: 4,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 11:'green', 5:'up', 2:'up', 1:'up' },
+    pushFrom: null,
+    rangeBox: { l: 2, r: 3, label: 'PointUpdate(pos=2, val=10) — готово! Σ = 42', color: '#34d399' },
+    formula: 'Лист v=11 [2,3): T[11] := 10 (F_anc = id!).\nПодъём: T[5]=6+10=16, T[2]=5+16=21, T[1]=21+21=42.\nПроверка Σ A_true: 5+6+10+4+8+9 = 42!',
+    warn: '❌ Сравнение БЕЗ Push: было бы T[5]=4+10=14, T[2]=(3+14=17, lazy=+2), T[1]=38 ≠ 42, а позже Push(2) превратил бы A[2] в 10+2=12!',
+    ans: '28',
+    pushes: 3,
+    note: 'PointUpdate(pos=2, val=10) завершён! Заменили лист v=11 на 10 и пересчитали путь вверх: T[5]=16, T[2]=21, T[1]=42. Инвариант строго сохраняется во всём дереве.'
+  });
+
+  return { ops, steps };
+}
+
+// ============================================================
+// ВКЛАДКА 1: Некоммутативные теги Assign + Add + Mul (x ↦ ax + b)
+// ============================================================
+function fmtAff(a, b) {
+  if (a === 1 && b === 0) return 'id';
+  if (a === 0) return `=${b}`;
+  if (a === 1) return b >= 0 ? `+${b}` : `${b}`;
+  if (b === 0) return `×${a}`;
+  return `${a}x${b >= 0 ? '+' + b : b}`;
+}
+
+function makeTab1Steps() {
+  const ops = [
+    '0. Build([3, 1, 4, 1, 5, 9])',
+    '1. RangeAssign([0, 3), =2)   → (0, 2)',
+    '2. RangeAdd([0, 3), +5)      → (1, 5)',
+    '3. RangeMul([0, 6), ×2)      → (2, 0)',
+    '4. RangeAdd([3, 6), +1)      → (1, 1)',
+    '5. RangeAssign([3, 6), =4)   → (0, 4)',
+    '6. RangeSum([2, 5))'
+  ];
+
+  function initTree() {
+    const t = {};
+    const vals = { 1:23, 2:8, 3:15, 4:3, 5:5, 6:1, 7:14, 10:1, 11:4, 14:5, 15:9 };
+    NODES.forEach(nd => { t[nd.v] = { val: vals[nd.v], a: 1, b: 0 }; });
+    return t;
+  }
+  function cloneT(t) {
+    const c = {};
+    for (const k in t) c[k] = { ...t[k] };
+    return c;
+  }
+  function applyAff(t, v, fa, fb) {
+    const nd = NODE_BY_V[v];
+    t[v].val = fa * t[v].val + fb * (nd.tr - nd.tl);
+    if (!nd.leaf) {
+      const na = fa * t[v].a;
+      const nb = fa * t[v].b + fb;
+      t[v].a = na;
+      t[v].b = nb;
+    }
+  }
+  function pushAff(t, v) {
+    if ((t[v].a === 1 && t[v].b === 0) || NODE_BY_V[v].leaf) return;
+    applyAff(t, 2 * v, t[v].a, t[v].b);
+    applyAff(t, 2 * v + 1, t[v].a, t[v].b);
+    t[v].a = 1;
+    t[v].b = 0;
+  }
+
+  const steps = [];
+  let T = initTree();
+  let trueArr = [...BASE_ARR];
+
+  steps.push({
+    opIdx: 0,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: {},
+    pushFrom: null,
+    rangeBox: null,
+    formula: 'Аффинный тег f = (a, b): x ↦ a·x + b, id = (1, 0).\nAssign(=c) = (0, c) | Add(+d) = (1, d) | Mul(×k) = (k, 0).\nКомпозиция: (a₂,b₂) ⋆ (a₁,b₁) = (a₂a₁, a₂b₁ + b₂).',
+    warn: null,
+    ans: '—',
+    pushes: 0,
+    note: 'Старт: все теги равны тождественному id = (1, 0). Один аффинный тег (a, b) унифицирует RangeAssign, RangeAdd и RangeMul!'
+  });
+
+  // Op 1: RangeAssign([0,3), =2)
+  applyAff(T, 2, 0, 2);
+  T[1].val = T[2].val + T[3].val;
+  trueArr = [2, 2, 2, 1, 5, 9];
+  steps.push({
+    opIdx: 1,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 2:'green', 1:'up', 3:'gray' },
+    pushFrom: null,
+    rangeBox: { l: 0, r: 3, label: 'RangeAssign([0, 3), =2) → (0, 2)', color: '#fbbf24' },
+    formula: 'На v=2 [0,3): new=(0,2) ⋆ old=(1,0) = (0, 2) [=2].\nval[2] = 0·8 + 2·3 = 6. Подъём: val[1] = 6 + 15 = 21.',
+    warn: null,
+    ans: '—',
+    pushes: 0,
+    note: 'RangeAssign([0, 3), =2): v=2 получает тег (0, 2) («=2») и sum=6. Дети v=4, 5, 10, 11 не затронуты.'
+  });
+
+  // Op 2: RangeAdd([0,3), +5) поверх Assign(=2)!
+  applyAff(T, 2, 1, 5);
+  T[1].val = T[2].val + T[3].val;
+  trueArr = [7, 7, 7, 1, 5, 9];
+  steps.push({
+    opIdx: 2,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 2:'green', 1:'up', 3:'gray' },
+    pushFrom: null,
+    rangeBox: { l: 0, r: 3, label: 'Add(+5) поверх Assign(=2) → =7', color: '#38bdf8' },
+    formula: 'Add ПОСЛЕ Assign на v=2:\nnew=(1,5) ⋆ old=(0,2) = (1·0, 1·2 + 5) = (0, 7) [=7]!\nval[2] = 1·6 + 5·3 = 21. Подъём: val[1] = 21 + 15 = 36.',
+    warn: '⚡ Порядок критичен! Если бы было наоборот (Assign(=2) после Add(+5)), то (0,2) ⋆ (1,5) = (0,2) — старое +5 исчезло бы!',
+    ans: '—',
+    pushes: 0,
+    note: 'RangeAdd([0, 3), +5) ложится поверх нерастолканного тега (=2) в узле v=2! Композиция (1, 5) ⋆ (0, 2) = (0, 7) корректно объединяет «присвоить 2, потом прибавить 5» в «=7».'
+  });
+
+  // Op 3: RangeMul([0,6), ×2) на весь массив
+  applyAff(T, 1, 2, 0);
+  trueArr = [14, 14, 14, 2, 10, 18];
+  steps.push({
+    opIdx: 3,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'green' },
+    pushFrom: null,
+    rangeBox: { l: 0, r: 6, label: 'RangeMul([0, 6), ×2) → тег (2, 0) в корне', color: '#fbbf24' },
+    formula: 'Корень v=1 [0,6) целиком покрыт!\nnew=(2,0) ⋆ old=(1,0) = (2, 0) [×2].\nval[1] = 2·36 + 0·6 = 72.',
+    warn: null,
+    ans: '—',
+    pushes: 0,
+    note: 'RangeMul([0, 6), ×2): покрыт сам корень v=1! Теперь в корне висит тег ×2, а на его левом сыне v=2 всё ещё висит более старый тег (=7)!'
+  });
+
+  // Op 4a: RangeAdd([3,6), +1) — сначала Push(1)!
+  pushAff(T, 1);
+  steps.push({
+    opIdx: 4,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'push', 2:'pushed', 3:'pushed' },
+    pushFrom: 1,
+    rangeBox: { l: 3, r: 6, label: 'Push(1): (2,0) поверх (0,7) и (1,0)', color: '#a78bfa' },
+    formula: 'Push(1) проталкивает НОВЫЙ тег (2,0) к детям:\n  v=2: (2,0) ⋆ (0,7) = (0, 14) [=14], val=2·21=42!\n  v=3: (2,0) ⋆ (1,0) = (2, 0)  [×2],  val=2·15=30!\n  lazy[1] := (1, 0).',
+    warn: '⚡ Проверка некоммутативности на v=2: правильное (2,0) ⋆ (0,7) = (0,14), а обратное (0,7) ⋆ (2,0) дало бы (0,7) — потеряли бы ×2!',
+    ans: '—',
+    pushes: 1,
+    note: 'RangeAdd([3, 6), +1) — фаза Push(1): более новый тег ×2 из корня применяется СЛЕВА к старому тегу (=7) в v=2, давая (=14) и sum=42, а v=3 получает (×2) и sum=30.'
+  });
+
+  // Op 4b: RangeAdd([3,6), +1) — ApplyNode на v=3 → общий аффинный 2x + 1!
+  applyAff(T, 3, 1, 1);
+  T[1].val = T[2].val + T[3].val;
+  trueArr = [14, 14, 14, 3, 11, 19];
+  steps.push({
+    opIdx: 4,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 3:'green', 1:'up', 2:'gray' },
+    pushFrom: null,
+    rangeBox: { l: 3, r: 6, label: 'v=3: (1,1) ⋆ (2,0) = (2,1) [2x+1]!', color: '#38bdf8' },
+    formula: 'На v=3 [3,6): new=(1,1) ⋆ old=(2,0) = (2, 1) [2x+1]!\nval[3] = 1·30 + 1·3 = 33 (проверка: 3+11+19 = 33).\nПодъём: val[1] = 42 + 33 = 75.',
+    warn: '⚡ Если бы перепутали порядок: (2,0) ⋆ (1,1) = (2, 2) [2(x+1) = 2x+2 ≠ 2x+1]!',
+    ans: '—',
+    pushes: 1,
+    note: 'RangeAdd([3, 6), +1) завершён: в узле v=3 накопилась полноценная аффинная композиция 2x+1 (сначала ×2, затем +1), sum = 33.'
+  });
+
+  // Op 5: RangeAssign([3,6), =4) поверх (2x + 1) — полное перезатирание!
+  applyAff(T, 3, 0, 4);
+  T[1].val = T[2].val + T[3].val;
+  trueArr = [14, 14, 14, 4, 4, 4];
+  steps.push({
+    opIdx: 5,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 3:'green', 1:'up', 2:'gray' },
+    pushFrom: null,
+    rangeBox: { l: 3, r: 6, label: 'Assign(=4) поверх 2x+1 → стирает старый тег!', color: '#fb7185' },
+    formula: 'Assign ПОСЛЕ (2x+1) на v=3:\nnew=(0,4) ⋆ old=(2,1) = (0·2, 0·1 + 4) = (0, 4) [=4]!\nval[3] = 0·33 + 4·3 = 12. Подъём: val[1] = 42 + 12 = 54.',
+    warn: null,
+    ans: '—',
+    pushes: 1,
+    note: 'RangeAssign([3, 6), =4): коэффициент a₂=0 автоматически обнуляет старую операцию (2, 1)! Старое 2x+1 бесследно стёрто новым (=4), никаких лишних if-веток!'
+  });
+
+  // Op 6a: RangeSum([2, 5)) — проталкиваем левую ветку v=2 → v=5 → листья 10, 11
+  pushAff(T, 2);
+  pushAff(T, 5);
+  steps.push({
+    opIdx: 6,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'push', 4:'pushed', 5:'push', 10:'pushed', 11:'green' },
+    pushFrom: 5,
+    rangeBox: { l: 2, r: 5, label: 'RangeSum([2, 5)) — Push(2) и Push(5)', color: '#a78bfa' },
+    formula: 'Левая ветка запроса [2,5):\nPush(2) → v=4:14, v=5:(28, =14), lazy[2]=id.\nPush(5) → v=10:14, v=11:14, lazy[5]=id.\nВзяли зелёный лист v=11 → 14!',
+    warn: null,
+    ans: '14 + …',
+    pushes: 3,
+    note: 'RangeSum([2, 5)) — левое поддерево: каскад Push(2) и Push(5) доносит тег (=14) до листьев v=4, v=10, v=11. Лист v=11 [2,3) даёт вклад 14.'
+  });
+
+  // Op 6b: RangeSum([2, 5)) — проталкиваем правую ветку v=3 → v=7 и собираем ответ!
+  pushAff(T, 3);
+  pushAff(T, 7);
+  steps.push({
+    opIdx: 6,
+    T: cloneT(T),
+    trueArr: [...trueArr],
+    highlight: { 1:'yellow', 2:'yellow', 5:'yellow', 3:'push', 7:'push', 11:'green', 6:'green', 14:'green', 15:'gray', 10:'gray', 4:'gray' },
+    pushFrom: 7,
+    rangeBox: { l: 2, r: 5, label: 'RangeSum([2, 5)) = 14 + 4 + 4 = 22', color: '#34d399' },
+    formula: 'Правая ветка: Push(3) → v=6:4, v=7:(8, =4);\nPush(7) → v=14:4, v=15:4.\nОтвет = T[11](14) + T[6](4) + T[14](4) = 22!\nПроверка A_true[2..4]: 14 + 4 + 4 = 22.',
+    warn: null,
+    ans: '22',
+    pushes: 5,
+    note: 'RangeSum([2, 5)) завершён! Push(3) и Push(7) донесли (=4) до v=6, v=14, v=15. Суммируем три зелёных узла: 14 + 4 + 4 = 22 — точное совпадение с A_true = [14, 14, 14, 4, 4, 4]!'
+  });
+
+  return { ops, steps };
+}
+
+const DATA = [makeTab0Steps(), makeTab1Steps()];
+let activeTab = 0;
+let step = 0;
+
+function maxStep() {
+  return DATA[activeTab].steps.length - 1;
+}
+
+function selectTab(idx) {
+  activeTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function hasPendingAncestor(T, v) {
+  let cur = NODE_BY_V[v].p;
+  while (cur !== null) {
+    if (activeTab === 0) {
+      if (T[cur].lazy !== 0) return true;
+    } else {
+      if (!(T[cur].a === 1 && T[cur].b === 0)) return true;
+    }
+    cur = NODE_BY_V[cur].p;
+  }
+  return false;
+}
+
+function hasOwnTag(T, v) {
+  if (NODE_BY_V[v].leaf) return false;
+  if (activeTab === 0) return T[v].lazy !== 0;
+  return !(T[v].a === 1 && T[v].b === 0);
+}
+
+function tagLabel(T, v) {
+  if (NODE_BY_V[v].leaf) return '—';
+  if (activeTab === 0) return T[v].lazy === 0 ? '0' : (T[v].lazy > 0 ? `+${T[v].lazy}` : `${T[v].lazy}`);
+  return fmtAff(T[v].a, T[v].b);
+}
+
+function renderSvg() {
+  const svg = document.getElementById('treeSvg');
+  const st = DATA[activeTab].steps[step];
+  let html = '';
+
+  // Маркер стрелки для Push
+  html += `<defs>
+    <marker id="arrPush" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+    </marker>
+  </defs>`;
+
+  // Уровни
+  for (let d = 0; d < 4; d++) {
+    html += `<line x1="34" y1="${LEVEL_Y[d]}" x2="664" y2="${LEVEL_Y[d]}" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>`;
+    html += `<text x="8" y="${LEVEL_Y[d] + 4}" fill="#64748b" font-size="11" font-weight="700">d=${d}</text>`;
+  }
+
+  // Рамка диапазона операции внизу
+  if (st.rangeBox) {
+    const rb = st.rangeBox;
+    const x1 = nodeX(rb.l, rb.l + 1) - 42;
+    const x2 = nodeX(rb.r - 1, rb.r) + 42;
+    html += `<rect x="${x1}" y="366" width="${x2 - x1}" height="60" rx="8" fill="${rb.color}18" stroke="${rb.color}" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+    html += `<text x="${(x1 + x2) / 2}" y="360" text-anchor="middle" fill="${rb.color}" font-size="11" font-weight="700">${rb.label}</text>`;
+  }
+
+  // Рёбра
+  NODES.forEach(nd => {
+    if (nd.p === null) return;
+    const par = NODE_BY_V[nd.p];
+    const x1 = nodeX(par.tl, par.tr), y1 = LEVEL_Y[par.d] + 25;
+    const x2 = nodeX(nd.tl, nd.tr), y2 = LEVEL_Y[nd.d] - 25;
+    const isPushEdge = (st.pushFrom === par.v || (st.highlight[par.v] === 'push' && (st.highlight[nd.v] === 'pushed' || st.highlight[nd.v] === 'push' || st.highlight[nd.v] === 'green')));
+    const stale = hasPendingAncestor(st.T, nd.v);
+    let stroke = stale ? '#fbbf2455' : '#334155';
+    let sw = stale ? 1.5 : 1.6;
+    let dash = stale ? '4 3' : '';
+    let marker = '';
+
+    if (isPushEdge) {
+      stroke = '#a78bfa'; sw = 3.0; dash = ''; marker = 'marker-end="url(#arrPush)"';
+    } else if (st.highlight[nd.v] === 'green') {
+      stroke = '#34d399'; sw = 2.4; dash = '';
+    } else if (st.highlight[nd.v] === 'up' && st.highlight[par.v] === 'up') {
+      stroke = '#38bdf8'; sw = 2.4; dash = '';
+    }
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} ${marker}/>`;
+  });
+
+  // Вершины (val, lazy)
+  NODES.forEach(nd => {
+    const cx = nodeX(nd.tl, nd.tr);
+    const cy = LEVEL_Y[nd.d];
+    const w = 86, h = 50;
+    const hl = st.highlight[nd.v];
+    const tagged = hasOwnTag(st.T, nd.v);
+    const stale = hasPendingAncestor(st.T, nd.v);
+
+    let fill = '#0f172a', stroke = '#475569', sw = 1.6, dash = '';
+    if (stale) { fill = '#1e1b2e'; stroke = '#fbbf2488'; dash = '4 2'; }
+    if (tagged) { fill = '#78350f77'; stroke = '#fbbf24'; sw = 2.3; dash = ''; }
+
+    if (hl === 'gray')   { fill = '#1e293b'; stroke = '#64748b'; sw = 1.8; dash = ''; }
+    if (hl === 'yellow') { fill = '#1e293b'; stroke = '#38bdf8'; sw = 2.2; dash = ''; }
+    if (hl === 'green')  { fill = '#064e3b99'; stroke = '#34d399'; sw = 2.6; dash = ''; }
+    if (hl === 'up')     { fill = '#0c4a6e88'; stroke = '#38bdf8'; sw = 2.4; dash = ''; }
+    if (hl === 'push')   { fill = '#4c1d9599'; stroke = '#a78bfa'; sw = 3.0; dash = ''; }
+    if (hl === 'pushed') { fill = '#312e8188'; stroke = '#a78bfa'; sw = 2.4; dash = ''; }
+
+    html += `<rect x="${cx - w/2}" y="${cy - h/2}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+    html += `<text x="${cx}" y="${cy - 10}" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, monospace">v=${nd.v} [${nd.tl},${nd.tr})</text>`;
+
+    const vStr = `v:${st.T[nd.v].val}`;
+    const lStr = tagLabel(st.T, nd.v);
+    const tagCol = tagged ? '#fbbf24' : '#64748b';
+    html += `<text x="${cx}" y="${cy + 6}" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="700" font-family="ui-monospace, monospace">${vStr}</text>`;
+    html += `<text x="${cx}" y="${cy + 20}" text-anchor="middle" fill="${tagCol}" font-size="10.5" font-weight="${tagged ? '700' : '500'}" font-family="ui-monospace, monospace">${nd.leaf ? 'лист' : 'lazy: ' + lStr}</text>`;
+
+    if (hl === 'push') {
+      html += `<text x="${cx + w/2}" y="${cy - h/2 - 4}" text-anchor="end" fill="#c4b5fd" font-size="10" font-weight="700">PUSH↓</text>`;
+    } else if (stale && !hl) {
+      html += `<text x="${cx + w/2 - 2}" y="${cy - h/2 - 4}" text-anchor="end" fill="#fbbf24aa" font-size="9">ждёт push</text>`;
+    }
+  });
+
+  // Истинный массив A_true[0..5] внизу
+  html += `<text x="6" y="395" fill="#94a3b8" font-size="10" font-weight="700">A_true</text>`;
+  for (let i = 0; i < 6; i++) {
+    const cx = nodeX(i, i + 1);
+    const leafV = NODES.find(nd => nd.leaf && nd.tl === i).v;
+    const leafDiff = (st.T[leafV].val !== st.trueArr[i]);
+    const fill = leafDiff ? '#451a0366' : '#1e293b';
+    const stroke = leafDiff ? '#fbbf24' : '#475569';
+    html += `<rect x="${cx - 38}" y="374" width="76" height="44" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+    html += `<text x="${cx}" y="389" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, monospace">A[${i}]</text>`;
+    html += `<text x="${cx}" y="407" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700" font-family="ui-monospace, monospace">${st.trueArr[i]}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderSide() {
+  const tabData = DATA[activeTab];
+  const st = tabData.steps[step];
+
+  document.getElementById('legendBox').innerHTML = `
+    <span><i class="dot" style="background:#fbbf24"></i>Активный lazy-тег</span>
+    <span><i class="dot" style="background:#a78bfa"></i>Сработал Push↓</span>
+    <span><i class="dot" style="background:#34d399"></i>Полное покрытие / результат</span>
+    <span><i class="dot" style="background:#38bdf8"></i>Пересчёт вверх / спуск</span>
+  `;
+
+  document.getElementById('sideTitle').innerHTML = activeTab === 0
+    ? 'Последовательность операций <span class="badge" style="background:#a78bfa22;color:#c4b5fd">RangeAdd + PointUpdate</span>'
+    : 'Некоммутативные операции <span class="badge" style="background:#fbbf2422;color:#fbbf24">(a₂,b₂) ⋆ (a₁,b₁)</span>';
+
+  let opsHtml = '';
+  tabData.ops.forEach((txt, i) => {
+    const cls = i === st.opIdx ? 'cur' : (i < st.opIdx ? 'done' : '');
+    const mark = i < st.opIdx ? '✓' : (i === st.opIdx ? '▶' : '·');
+    opsHtml += `<div class="op-item ${cls}"><span>${txt}</span><span>${mark}</span></div>`;
+  });
+  document.getElementById('opList').innerHTML = opsHtml;
+
+  document.getElementById('formulaBox').innerHTML = st.formula.replace(/\n/g, '<br>');
+  document.getElementById('warnSlot').innerHTML = st.warn ? `<div class="warn-box">${st.warn}</div>` : '';
+
+  const trueSum = st.trueArr.reduce((s, x) => s + x, 0);
+  const activeTags = NODES.filter(nd => hasOwnTag(st.T, nd.v)).length;
+  const invSynced = (st.T[1].val === trueSum);
+  const invStr = invSynced ? `${st.T[1].val} == ${trueSum}` : `${st.T[1].val} → ${trueSum} (подъём)`;
+  const invCol = invSynced ? '#34d399' : '#fbbf24';
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">tree[1] vs Σ A_true</div><div class="v" style="color:${invCol}">${invStr}</div></div>
+    <div class="metric"><div class="k">Сработало Push</div><div class="v" style="color:#c4b5fd">${st.pushes}</div></div>
+    <div class="metric"><div class="k">Активных lazy-тегов</div><div class="v" style="color:#fbbf24">${activeTags}</div></div>
+    <div class="metric"><div class="k">Ответ RangeSum</div><div class="v" style="color:#38bdf8">${st.ans}</div></div>
+  `;
+}
+
+function render() {
+  const st = DATA[activeTab].steps[step];
+  const mx = maxStep();
+  document.getElementById('mainTitle').textContent = activeTab === 0
+    ? 'Дерево отрезков (val, lazy): RangeAdd → RangeSum → PointUpdate'
+    : 'Дерево отрезков (val, a·x+b): Assign + Add + Mul';
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${mx + 1}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === mx;
+  document.getElementById('btnLast').disabled = step === mx;
+  document.getElementById('explainBox').textContent = st.note;
+
+  renderSvg();
+  renderSide();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

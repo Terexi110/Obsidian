@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>32. Персистентное дерево отрезков — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; margin-left: 6px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  table.pool { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 10px; }
+  table.pool th, table.pool td { border: 1px solid var(--border); padding: 4px 6px; text-align: center; }
+  table.pool th { background: #0b1220; color: var(--muted); font-weight: 700; }
+  table.pool tr.hl { background: #0ea5e922; }
+  table.pool tr.hl-v1 { background: #34d39922; }
+  table.pool tr.hl-v2 { background: #a78bfa22; }
+  .arr-strip { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .cell { background: #0b1220; border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; text-align: center; min-width: 48px; }
+  .cell .idx { font-size: 0.7rem; color: var(--muted); }
+  .cell .val { font-size: 0.96rem; font-weight: 700; }
+  .cell.in-seg { border-color: var(--amber); background: #fbbf2418; }
+  .cell.ans { border-color: var(--green); background: #34d39922; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>32. Персистентное дерево отрезков (Path Copying и <i>k</i>-я статистика)</h1>
+  <p class="sub">Интерактивная демонстрация копирования пути (DAG и полная персистентность с ветвлением) и синхронного спуска по разности версий <code>root[r+1] - root[l]</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Path Copying и ветвление версий (DAG)</button>
+    <button class="tab" onclick="selectTab(1)">2. k-я порядковая статистика на [l, r]</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 7</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Граф версий (DAG)</h2>
+      <svg id="mainSvg" viewBox="0 0 660 390"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="sideTitle">Пул узлов и метрики</h2>
+      <div id="sideContent"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// === TAB 0 DATA: Path Copying on n = 4, A = [3, 1, 4, 2] ===
+const DAG_NODES = [
+  // v0: ids 0..6
+  { id: 0, seg: "[0..3]", val: 10, left: 1, right: 2, x: 330, y: 58,  ver: 0 },
+  { id: 1, seg: "[0..1]", val: 4,  left: 3, right: 4, x: 225, y: 175, ver: 0 },
+  { id: 2, seg: "[2..3]", val: 6,  left: 5, right: 6, x: 435, y: 175, ver: 0 },
+  { id: 3, seg: "[0]",    val: 3,  left: -1, right: -1, x: 165, y: 310, ver: 0 },
+  { id: 4, seg: "[1]",    val: 1,  left: -1, right: -1, x: 275, y: 310, ver: 0 },
+  { id: 5, seg: "[2]",    val: 4,  left: -1, right: -1, x: 385, y: 310, ver: 0 },
+  { id: 6, seg: "[3]",    val: 2,  left: -1, right: -1, x: 495, y: 310, ver: 0 },
+  // v1 = update(v0, pos=2, val=9): ids 7..9
+  { id: 7, seg: "[2]",    val: 9,  left: -1, right: -1, x: 590, y: 310, ver: 1 },
+  { id: 8, seg: "[2..3]", val: 11, left: 7, right: 6,  x: 565, y: 175, ver: 1 },
+  { id: 9, seg: "[0..3]", val: 15, left: 1, right: 8,  x: 525, y: 58,  ver: 1 },
+  // v2 = update(v0, pos=1, val=5): ids 10..12 (branch from v0!)
+  { id: 10, seg: "[1]",    val: 5,  left: -1, right: -1, x: 70,  y: 310, ver: 2 },
+  { id: 11, seg: "[0..1]", val: 8,  left: 3, right: 10, x: 95,  y: 175, ver: 2 },
+  { id: 12, seg: "[0..3]", val: 14, left: 11, right: 2, x: 135, y: 58,  ver: 2 }
+];
+
+const TAB0_STEPS = [
+  {
+    title: "Шаг 1: Build(0, 3) — начальная версия v0",
+    visibleIds: [0,1,2,3,4,5,6],
+    highlightIds: [0,1,2,3,4,5,6],
+    reusedEdges: [],
+    roots: [{ label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 }],
+    createdNow: "7 узлов (2n - 1)",
+    note: "Построена базовая версия v0 на массиве A = [3, 1, 4, 2] (операция — сумма). В пуле создано ровно 2n − 1 = 7 неизменяемых узлов (#0..#6). Корень версии: root[0] = #0."
+  },
+  {
+    title: "Шаг 2: Старт v1 = Update(root[0], pos=2, val=9)",
+    visibleIds: [0,1,2,3,4,5,6],
+    highlightIds: [0,2,5],
+    reusedEdges: [],
+    roots: [{ label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 }],
+    createdNow: "0 (спуск по пути)",
+    note: "Хотим заменить A[2]: 4 → 9, не портя версию v0. Определяем единственный путь от корня к листу [2]: #0 [0..3] → #2 [2..3] → #5 [2]. Все узлы вне этого пути (#1, #3, #4, #6) останутся нетронутыми!"
+  },
+  {
+    title: "Шаг 3: Создание нового листа #7 ([2] = 9)",
+    visibleIds: [0,1,2,3,4,5,6,7],
+    highlightIds: [7],
+    reusedEdges: [],
+    roots: [{ label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 }],
+    createdNow: "+1 узел (#7)",
+    note: "Дошли до листа tl = tr = 2. Старый лист #5 (val=4) не изменяем — вместо этого аллоцируем в пуле новый лист #7 с val = 9."
+  },
+  {
+    title: "Шаг 4: Новый узел #8 ([2..3]) + переиспользование #6",
+    visibleIds: [0,1,2,3,4,5,6,7,8],
+    highlightIds: [8],
+    reusedEdges: [[8, 6]],
+    roots: [{ label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 }],
+    createdNow: "+1 узел (#8)",
+    note: "На подъёме создаём копию #8 для отрезка [2..3]: левый ребёнок — новый #7 (9), правый ребёнок — ПЕРЕИСПОЛЬЗОВАННЫЙ старый узел #6 (2) по указателю! Новая сумма: 9 + 2 = 11."
+  },
+  {
+    title: "Шаг 5: Новый корень root[1] = #9 + переиспользование #1",
+    visibleIds: [0,1,2,3,4,5,6,7,8,9],
+    highlightIds: [9],
+    reusedEdges: [[8, 6], [9, 1]],
+    roots: [
+      { label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 },
+      { label: "root[1]", id: 9, ver: 1, arr: "[3, 1, 9, 2]", sum: 15 }
+    ],
+    createdNow: "Итого +3 = ⌈log₂4⌉+1",
+    note: "Создаём новый корень #9 ([0..3]): левый сын — ПЕРЕИСПОЛЬЗОВАННОЕ целое поддерево #1 ([0..1] = 4), правый — новый #8 ([2..3] = 11). Сумма = 15. Всего на обновление потрачено ровно 3 узла (⌈log₂ n⌉ + 1), а граф стал DAG!"
+  },
+  {
+    title: "Шаг 6: Полная персистентность — ветвление v2 = Update(root[0], pos=1, val=5)",
+    visibleIds: [0,1,2,3,4,5,6,7,8,9,10,11,12],
+    highlightIds: [10,11,12],
+    reusedEdges: [[8, 6], [9, 1], [11, 3], [12, 2]],
+    roots: [
+      { label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 },
+      { label: "root[1]", id: 9, ver: 1, arr: "[3, 1, 9, 2]", sum: 15 },
+      { label: "root[2]", id: 12, ver: 2, arr: "[3, 5, 4, 2]", sum: 14 }
+    ],
+    createdNow: "+3 узла (#10..#12)",
+    note: "Обновляем НЕ последнюю версию v1, а старую v0! Создаётся новая ветка v2 (A[1]: 1 → 5): выделяются 3 узла #10 ([1]=5), #11 ([0..1]=8, переиспользует #3) и корень root[2]=#12 ([0..3]=14, переиспользует #2 из v0)."
+  },
+  {
+    title: "Шаг 7: Итог — 3 независимые версии в одном DAG",
+    visibleIds: [0,1,2,3,4,5,6,7,8,9,10,11,12],
+    highlightIds: [0,9,12],
+    reusedEdges: [[8, 6], [9, 1], [11, 3], [12, 2]],
+    roots: [
+      { label: "root[0]", id: 0, ver: 0, arr: "[3, 1, 4, 2]", sum: 10 },
+      { label: "root[1]", id: 9, ver: 1, arr: "[3, 1, 9, 2]", sum: 15 },
+      { label: "root[2]", id: 12, ver: 2, arr: "[3, 5, 4, 2]", sum: 14 }
+    ],
+    createdNow: "13 узлов вместо 21",
+    note: "История версий образует дерево (v0 → v1 и v0 → v2). Все 3 версии живы и отвечают на Query за O(log n) без создания узлов. Занято 13 узлов вместо 3×7 = 21 при полном копировании."
+  }
+];
+
+// === TAB 1 DATA: K-th order statistic on A[1..4], k=3 ===
+// A = [40, 10, 30, 20, 30, 10], U = [10, 20, 30, 40] (m = 4)
+// root[1] = prefix [40] -> leaves [0, 0, 0, 1]
+// root[5] = prefix [40, 10, 30, 20, 30] -> leaves [1, 1, 2, 1]
+const KTH_NODES = [
+  { id: 0, seg: "[0..3]", vals: "{10,20,30,40}", rVal: 5, lVal: 1, diff: 4, x: 330, y: 60,  left: 1, right: 2 },
+  { id: 1, seg: "[0..1]", vals: "{10,20}",       rVal: 2, lVal: 0, diff: 2, x: 185, y: 175, left: 3, right: 4 },
+  { id: 2, seg: "[2..3]", vals: "{30,40}",       rVal: 3, lVal: 1, diff: 2, x: 475, y: 175, left: 5, right: 6 },
+  { id: 3, seg: "[0]",    vals: "U[0]=10",       rVal: 1, lVal: 0, diff: 1, x: 110, y: 300, left: -1, right: -1 },
+  { id: 4, seg: "[1]",    vals: "U[1]=20",       rVal: 1, lVal: 0, diff: 1, x: 260, y: 300, left: -1, right: -1 },
+  { id: 5, seg: "[2]",    vals: "U[2]=30",       rVal: 2, lVal: 0, diff: 2, x: 400, y: 300, left: -1, right: -1 },
+  { id: 6, seg: "[3]",    vals: "U[3]=40",       rVal: 1, lVal: 1, diff: 0, x: 550, y: 300, left: -1, right: -1 }
+];
+
+const TAB1_STEPS = [
+  {
+    title: "Шаг 1: Сжатие координат и выбор версий root[5] − root[1]",
+    activeNode: -1,
+    checkedLeft: -1,
+    pathNodes: [],
+    pathEdges: [],
+    kCur: 3,
+    decision: "Ожидание старта спуска",
+    note: "Массив A = [40, 10, 30, 20, 30, 10], сжатые значения U = [10, 20, 30, 40]. Запрос: Kth(l=1, r=4, k=3) на подмассиве A[1..4] = [10, 30, 20, 30]. Построены префиксные частотные версии root[0..6]; берём разность root[r+1]=root[5] и root[l]=root[1]. В каждом узле показано: R − L = diff."
+  },
+  {
+    title: "Шаг 2: Уровень 0 — корень [0..3], ищем k = 3",
+    activeNode: 0,
+    checkedLeft: 1,
+    pathNodes: [0],
+    pathEdges: [],
+    kCur: 3,
+    decision: "leftCnt = 2 − 0 = 2. Так как k=3 > 2 → идём ВПРАВО, k' = 3 − 2 = 1",
+    note: "Стоим синхронно в корнях (root[1], root[5]) на диапазоне [0..3]. В левой половине [0..1] ({10, 20}) число элементов на отрезке [1..4] равно leftCnt = 2 − 0 = 2. Искомый 3-й элемент больше этих двух, поэтому переходим в правых детей [2..3] с k' = 3 − 2 = 1!"
+  },
+  {
+    title: "Шаг 3: Уровень 1 — узел [2..3], ищем k' = 1",
+    activeNode: 2,
+    checkedLeft: 5,
+    pathNodes: [0, 2],
+    pathEdges: [[0, 2]],
+    kCur: 1,
+    decision: "leftCnt = 2 − 0 = 2. Так как k'=1 ≤ 2 → идём ВЛЕВО, k' = 1",
+    note: "Теперь мы синхронно в узлах [2..3] ({30, 40}). Проверяем левого ребёнка [2] (значение 30): leftCnt = 2 − 0 = 2. Поскольку k' = 1 ≤ 2, искомый элемент находится в левом поддереве [2..2]!"
+  },
+  {
+    title: "Шаг 4: Лист [2..2] — ответ U[2] = 30!",
+    activeNode: 5,
+    checkedLeft: -1,
+    pathNodes: [0, 2, 5],
+    pathEdges: [[0, 2], [2, 5]],
+    kCur: 1,
+    decision: "Достигнут лист tl = tr = 2 → ответ U[2] = 30",
+    note: "Спуск завершён в листе tl = tr = 2 (в отрезке A[1..4] ровно 2 вхождения числа 30). Возвращаем U[2] = 30. Проверка: отсортированный A[1..4] = [10, 20, 30, 30], 3-й элемент действительно 30! Всего O(log m) шагов и 0 новых узлов."
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function maxStep() {
+  return curTab === 0 ? TAB0_STEPS.length - 1 : TAB1_STEPS.length - 1;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function verColor(ver) {
+  if (ver === 0) return "#38bdf8";
+  if (ver === 1) return "#34d399";
+  return "#a78bfa";
+}
+
+function renderTab0() {
+  const st = TAB0_STEPS[step];
+  const svg = document.getElementById('mainSvg');
+  const visSet = new Set(st.visibleIds);
+  const hlSet = new Set(st.highlightIds);
+  const reusedSet = new Set(st.reusedEdges.map(e => `${e[0]}-${e[1]}`));
+
+  let html = `
+    <defs>
+      <marker id="arr-v0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+      </marker>
+      <marker id="arr-v1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+      </marker>
+      <marker id="arr-v2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+      </marker>
+      <marker id="arr-reuse" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+      </marker>
+    </defs>
+  `;
+
+  // Draw edges
+  DAG_NODES.forEach(n => {
+    if (!visSet.has(n.id)) return;
+    [n.left, n.right].forEach(chId => {
+      if (chId === -1 || !visSet.has(chId)) return;
+      const ch = DAG_NODES[chId];
+      const isReused = reusedSet.has(`${n.id}-${chId}`);
+      const stroke = isReused ? "#fbbf24" : (n.ver === 0 ? "#475569" : verColor(n.ver));
+      const dash = isReused ? 'stroke-dasharray="6 4"' : '';
+      const marker = isReused ? "url(#arr-reuse)" : `url(#arr-v${n.ver})`;
+      const dx = ch.x - n.x, dy = ch.y - n.y;
+      const dist = Math.hypot(dx, dy);
+      const sx = n.x + (dx / dist) * 26;
+      const sy = n.y + (dy / dist) * 24;
+      const ex = ch.x - (dx / dist) * 28;
+      const ey = ch.y - (dy / dist) * 26;
+      html += `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${stroke}" stroke-width="${isReused ? 2.4 : 1.8}" ${dash} marker-end="${marker}"/>`;
+    });
+  });
+
+  // Draw root tags
+  st.roots.forEach(r => {
+    const n = DAG_NODES[r.id];
+    const col = verColor(r.ver);
+    html += `<rect x="${n.x - 32}" y="${n.y - 46}" width="64" height="20" rx="5" fill="${col}22" stroke="${col}" stroke-width="1.3"/>`;
+    html += `<text x="${n.x}" y="${n.y - 32}" text-anchor="middle" fill="${col}" font-size="11" font-weight="700">${r.label}</text>`;
+  });
+
+  // Draw nodes
+  DAG_NODES.forEach(n => {
+    if (!visSet.has(n.id)) return;
+    const isHl = hlSet.has(n.id);
+    const col = verColor(n.ver);
+    const fill = isHl ? `${col}26` : "#0f172a";
+    const sw = isHl ? 2.6 : 1.5;
+    html += `<rect x="${n.x - 36}" y="${n.y - 22}" width="72" height="44" rx="9" fill="${fill}" stroke="${col}" stroke-width="${sw}"/>`;
+    html += `<text x="${n.x}" y="${n.y - 6}" text-anchor="middle" fill="#94a3b8" font-size="10">#${n.id} ${n.seg}</text>`;
+    html += `<text x="${n.x}" y="${n.y + 13}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${n.val}</text>`;
+  });
+
+  // Step 1 extra annotation: path arrow hint
+  if (step === 1) {
+    html += `<text x="530" y="110" fill="#fbbf24" font-size="12" font-weight="700">Путь к pos=2:</text>`;
+    html += `<text x="530" y="128" fill="#e2e8f0" font-size="11">#0 → #2 → #5</text>`;
+    html += `<text x="530" y="146" fill="#94a3b8" font-size="11">Копируем 3 узла</text>`;
+  }
+
+  svg.innerHTML = html;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title}`;
+  document.getElementById('explainBox').textContent = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#38bdf8"></span>Узлы v0</span>
+    <span><span class="dot" style="background:#34d399"></span>Новые узлы v1</span>
+    <span><span class="dot" style="background:#a78bfa"></span>Новые узлы v2 (ветка из v0)</span>
+    <span><span class="dot" style="background:#fbbf24"></span>Переиспользованные указатели (пунктир)</span>
+  `;
+
+  // Side panel: metrics + roots + pool table
+  const visibleNodes = st.visibleIds.map(id => DAG_NODES[id]);
+  let side = `
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Узлов в пуле</div><div class="v">${visibleNodes.length}</div></div>
+      <div class="metric"><div class="k">На этом шаге</div><div class="v" style="color:#34d399;font-size:0.9rem">${st.createdNow}</div></div>
+    </div>
+    <div style="margin-top:10px;font-size:0.84rem;color:#94a3b8;font-weight:700">Корни версий (roots[]):</div>
+    <table class="pool">
+      <thead><tr><th>Версия</th><th>Корень</th><th>Массив A</th><th>Сумма</th></tr></thead>
+      <tbody>
+        ${st.roots.map(r => `<tr><td style="color:${verColor(r.ver)};font-weight:700">${r.label}</td><td>#${r.id}</td><td>${r.arr}</td><td><b>${r.sum}</b></td></tr>`).join('')}
+      </tbody>
+    </table>
+    <div style="margin-top:10px;font-size:0.84rem;color:#94a3b8;font-weight:700">Пул узлов (write-once):</div>
+    <table class="pool">
+      <thead><tr><th>id</th><th>Отрезок</th><th>left</th><th>right</th><th>val</th></tr></thead>
+      <tbody>
+        ${visibleNodes.map(n => {
+          const cls = hlSet.has(n.id) ? (n.ver === 1 ? 'hl-v1' : (n.ver === 2 ? 'hl-v2' : 'hl')) : '';
+          return `<tr class="${cls}"><td style="color:${verColor(n.ver)};font-weight:700">#${n.id}</td><td>${n.seg}</td><td>${n.left === -1 ? '—' : '#' + n.left}</td><td>${n.right === -1 ? '—' : '#' + n.right}</td><td><b>${n.val}</b></td></tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+  document.getElementById('sideTitle').textContent = "Пул узлов и версии";
+  document.getElementById('sideContent').innerHTML = side;
+}
+
+function renderTab1() {
+  const st = TAB1_STEPS[step];
+  const svg = document.getElementById('mainSvg');
+  const pathNodeSet = new Set(st.pathNodes);
+  const pathEdgeSet = new Set(st.pathEdges.map(e => `${e[0]}-${e[1]}`));
+
+  let html = '';
+  // Draw edges
+  KTH_NODES.forEach(n => {
+    [n.left, n.right].forEach(chId => {
+      if (chId === -1) return;
+      const ch = KTH_NODES[chId];
+      const onPath = pathEdgeSet.has(`${n.id}-${chId}`);
+      const isChecked = (n.id === st.activeNode && chId === st.checkedLeft);
+      const stroke = onPath ? "#34d399" : (isChecked ? "#fbbf24" : "#475569");
+      const sw = onPath ? 3.2 : (isChecked ? 2.4 : 1.5);
+      const dash = isChecked && !onPath ? 'stroke-dasharray="5 3"' : '';
+      html += `<line x1="${n.x}" y1="${n.y + 30}" x2="${ch.x}" y2="${ch.y - 30}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+    });
+  });
+
+  // Draw nodes
+  KTH_NODES.forEach(n => {
+    const isActive = n.id === st.activeNode;
+    const onPath = pathNodeSet.has(n.id);
+    const isChecked = n.id === st.checkedLeft;
+    let stroke = "#475569", fill = "#0f172a", sw = 1.5;
+    if (isActive) { stroke = "#34d399"; fill = "#34d39924"; sw = 3; }
+    else if (isChecked) { stroke = "#fbbf24"; fill = "#fbbf241f"; sw = 2.4; }
+    else if (onPath) { stroke = "#38bdf8"; fill = "#38bdf81c"; sw = 2.2; }
+
+    html += `<rect x="${n.x - 56}" y="${n.y - 30}" width="112" height="60" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${n.x}" y="${n.y - 12}" text-anchor="middle" fill="#94a3b8" font-size="10">${n.seg} ${n.vals}</text>`;
+    html += `<text x="${n.x}" y="${n.y + 6}" text-anchor="middle" fill="#cbd5e1" font-size="11">R:${n.rVal} − L:${n.lVal}</text>`;
+    html += `<text x="${n.x}" y="${n.y + 23}" text-anchor="middle" fill="${isActive ? '#34d399' : (isChecked ? '#fbbf24' : '#38bdf8')}" font-size="13" font-weight="700">diff = ${n.diff}</text>`;
+  });
+
+  svg.innerHTML = html;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title}`;
+  document.getElementById('explainBox').textContent = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#34d399"></span>Текущая пара узлов (nodeL, nodeR)</span>
+    <span><span class="dot" style="background:#fbbf24"></span>Проверяемый левый ребёнок (leftCnt)</span>
+    <span><span class="dot" style="background:#38bdf8"></span>Пройденный путь спуска</span>
+  `;
+
+  const arr = [40, 10, 30, 20, 30, 10];
+  let side = `
+    <div style="font-size:0.82rem;color:#94a3b8;font-weight:700">Исходный массив A (запрос [l=1, r=4], k=3):</div>
+    <div class="arr-strip">
+      ${arr.map((v, i) => {
+        const cls = (i >= 1 && i <= 4) ? (step === 3 && v === 30 ? 'cell ans' : 'cell in-seg') : 'cell';
+        return `<div class="${cls}"><div class="idx">i=${i}</div><div class="val">${v}</div></div>`;
+      }).join('')}
+    </div>
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Сжатые значения U</div><div class="v" style="font-size:0.9rem">[10, 20, 30, 40]</div></div>
+      <div class="metric"><div class="k">Текущее k</div><div class="v" style="color:#fbbf24">${st.kCur}</div></div>
+      <div class="metric"><div class="k">Разность версий</div><div class="v" style="font-size:0.92rem">root[5] − root[1]</div></div>
+      <div class="metric"><div class="k">Отсортир. A[1..4]</div><div class="v" style="font-size:0.88rem">[10, 20, <span style="color:#34d399">30</span>, 30]</div></div>
+    </div>
+    <div class="explain" style="border-left-color:#fbbf24;margin-top:12px">
+      <b>Решение на шаге:</b><br>${st.decision}
+    </div>
+  `;
+  document.getElementById('sideTitle').textContent = "Параметры запроса Kth(1, 4, 3)";
+  document.getElementById('sideContent').innerHTML = side;
+}
+
+function render() {
+  const total = maxStep() + 1;
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === maxStep();
+  document.getElementById('btnLast').disabled = step === maxStep();
+  if (curTab === 0) renderTab0();
+  else renderTab1();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

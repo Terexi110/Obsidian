@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>06. Трёхстороннее рукопожатие TCP</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--b:#334155;--t:#e2e8f0;--m:#94a3b8;--a:#38bdf8;--g:#34d399;--y:#fbbf24;--r:#fb7185}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);padding:20px;line-height:1.5}
+  .w{max-width:920px;margin:0 auto}h1{margin:0 0 6px;font-size:1.35rem}.sub{color:var(--m);margin:0 0 12px;font-size:.9rem}
+  .tabs,.ctrl{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .tab,button.c{background:var(--panel);border:1px solid var(--b);color:var(--t);padding:7px 12px;border-radius:7px;cursor:pointer;font-weight:600}
+  .tab.on{background:#0284c7;border-color:var(--a);color:#fff}button.c:disabled{opacity:.4}
+  .card{background:var(--panel);border:1px solid var(--b);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;background:#0b1220;border-radius:8px;border:1px solid var(--b)}
+  .exp{background:#0b1220;border-left:4px solid var(--a);padding:10px 12px;border-radius:6px;margin-top:12px}
+</style></head><body><div class="w">
+<h1>06. Трёхстороннее рукопожатие TCP (x = 1000, y = 5000)</h1>
+<p class="sub">Пошаговая диаграмма seq/ack и состояний + сравнение SYN flood и SYN cookies.</p>
+<div class="tabs"><button class="tab on" onclick="setM(0)">1. 3-Way Handshake (x=1000, y=5000)</button><button class="tab" onclick="setM(1)">2. SYN flood vs SYN cookies</button></div>
+<div class="ctrl">
+  <button class="c" id="b0" onclick="go(0)">⏮</button><button class="c" id="bp" onclick="go(st-1)">← Шаг назад</button>
+  <button class="c" id="bn" onclick="go(st+1)">Шаг вперёд →</button><button class="c" id="bl" onclick="go(len()-1)">⏭</button>
+  <span id="pr" style="margin-left:auto;color:#38bdf8;font-weight:700"></span>
+</div>
+<div class="card"><svg id="svg" viewBox="0 0 760 290"></svg><div class="exp" id="exp"></div></div>
+</div><script>
+const H=[
+  {cs:'CLOSED',ss:'LISTEN',msgs:[],t:'Исходное состояние: клиент в CLOSED, сервер слушает порт 443 в состоянии LISTEN.'},
+  {cs:'SYN_SENT',ss:'LISTEN',msgs:[{d:1,y:90,lbl:'SYN | seq = 1000 (ISN x)',col:'#38bdf8'}],t:'Шаг 1: Клиент выбирает случайный ISN x = 1000 и шлёт SYN. Флаг SYN логически «занимает» 1 байт! Клиент → SYN_SENT.'},
+  {cs:'SYN_SENT',ss:'SYN_RCVD',msgs:[{d:1,y:90,lbl:'SYN | seq = 1000',col:'#64748b'},{d:-1,y:150,lbl:'SYN + ACK | seq = 5000 (y), ack = 1001 (x+1)',col:'#fbbf24'}],t:'Шаг 2: Сервер выделяет запись в SYN-очереди (SYN_RCVD), выбирает свой случайный ISN y = 5000 и отвечает SYN+ACK с ack = 1001 (ждёт следующий байт после x=1000).'},
+  {cs:'ESTABLISHED',ss:'ESTABLISHED',msgs:[{d:1,y:90,lbl:'SYN | seq = 1000',col:'#64748b'},{d:-1,y:150,lbl:'SYN + ACK | seq = 5000, ack = 1001',col:'#64748b'},{d:1,y:210,lbl:'ACK | seq = 1001, ack = 5001 (y+1)',col:'#34d399'}],t:'Шаг 3: Клиент подтверждает SYN сервера: ack = 5001, seq = 1001. Оба переходят в ESTABLISHED! Соединение установлено за 1 RTT.'},
+  {cs:'ESTABLISHED',ss:'ESTABLISHED',msgs:[{d:1,y:90,lbl:'SYN | seq = 1000',col:'#475569'},{d:-1,y:150,lbl:'SYN + ACK | seq = 5000, ack = 1001',col:'#475569'},{d:1,y:210,lbl:'ACK | seq = 1001, ack = 5001',col:'#475569'},{d:1,y:258,lbl:'PSH+ACK (100 B) | seq = 1001, ack = 5001 → ждём ack=1101',col:'#a78bfa'}],t:'Бонус (первые данные): так как чистый ACK на шаге 3 НЕ расходует номер последовательности, первый пакет данных (100 байт) снова уходит с seq = 1001!'}
+];
+const S=[
+  {cs:'Атакующий',ss:'Сервер (очередь 0/3)',msgs:[{d:1,y:95,lbl:'SYN (spoofed 1.2.3.4)',col:'#fb7185'},{d:1,y:135,lbl:'SYN (spoofed 5.6.7.8)',col:'#fb7185'},{d:1,y:175,lbl:'SYN (spoofed 9.9.9.9)',col:'#fb7185'}],t:'SYN flood: атакующий шлёт тысячи SYN с поддельных IP и никогда не отвечает на SYN+ACK.'},
+  {cs:'Очередь ПОЛНА',ss:'SYN-очередь 3/3 (DROP!)',msgs:[{d:1,y:105,lbl:'SYN от честного клиента → ОТБРОШЕН ✗',col:'#fb7185'}],t:'Без защиты очередь полуоткрытых соединений (SYN_RCVD) переполняется — честные клиенты не могут подключиться (отказ в обслуживании).'},
+  {cs:'Честный клиент',ss:'SYN cookies (память 0!)',msgs:[{d:1,y:100,lbl:'SYN | seq = 1000',col:'#38bdf8'},{d:-1,y:160,lbl:'SYN+ACK | ISN = hash(IP,port,time,secret)+MSS',col:'#34d399'},{d:1,y:220,lbl:'ACK | ack = cookie + 1 → проверка OK, создаём сокет ✓',col:'#34d399'}],t:'Защита SYN cookies: сервер НЕ хранит запись в памяти после SYN! Он кодирует параметры соединения в свой ISN (cookie). Память выделяется только когда клиент вернёт валидный ACK = cookie + 1.'}
+];
+let m=0,st=0;const len=()=>m===0?H.length:S.length;
+function setM(x){m=x;st=0;document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',i===x));render();}
+function go(s){st=Math.max(0,Math.min(len()-1,s));render();}
+function render(){
+  const d=(m===0?H:S)[st];
+  document.getElementById('pr').textContent=`Шаг ${st+1} / ${len()}`;
+  document.getElementById('b0').disabled=st===0;document.getElementById('bp').disabled=st===0;
+  document.getElementById('bn').disabled=st===len()-1;document.getElementById('bl').disabled=st===len()-1;
+  let g=`<rect x="60" y="16" width="150" height="44" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><text x="135" y="34" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">КЛИЕНТ</text><text x="135" y="51" text-anchor="middle" fill="#38bdf8" font-size="11">${d.cs}</text>`;
+  g+=`<rect x="550" y="16" width="150" height="44" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="2"/><text x="625" y="34" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">СЕРВЕР</text><text x="625" y="51" text-anchor="middle" fill="#34d399" font-size="11">${d.ss}</text>`;
+  g+=`<line x1="135" y1="60" x2="135" y2="275" stroke="#334155" stroke-width="2" stroke-dasharray="4 4"/><line x1="625" y1="60" x2="625" y2="275" stroke="#334155" stroke-width="2" stroke-dasharray="4 4"/>`;
+  d.msgs.forEach(a=>{
+    const x1=a.d===1?140:620,x2=a.d===1?620:140,ah=a.d===1?610:150;
+    g+=`<line x1="${x1}" y1="${a.y}" x2="${x2}" y2="${a.y}" stroke="${a.col}" stroke-width="2.5"/><polygon points="${x2},${a.y} ${ah},${a.y-6} ${ah},${a.y+6}" fill="${a.col}"/><text x="380" y="${a.y-9}" text-anchor="middle" fill="${a.col}" font-size="12" font-weight="700">${a.lbl}</text>`;
+  });
+  document.getElementById('svg').innerHTML=g;
+  document.getElementById('exp').textContent=d.t;
+}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(st+1);if(e.key==='ArrowLeft')go(st-1);});
+render();
+</script></body></html>

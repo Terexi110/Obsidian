@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21. Детерминированный Quicksort с медианой медиан — визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .subtab { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.83rem; font-weight: 600; }
+  .subtab.active { background: #334155; border-color: var(--amber); color: #fef08a; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .bar-row { display: grid; grid-template-columns: 82px 1fr 84px; align-items: center; gap: 8px; margin: 7px 0; font-size: 0.84rem; }
+  .bar-track { background: #0b1220; border-radius: 6px; height: 22px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.3s ease; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  .warn-box { background: #fb718516; border: 1px solid #fb7185; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.86rem; color: #fecdd3; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>21. Детерминированный Quicksort с медианой медиан</h1>
+  <p class="sub">Интерактивная трассировка 3-way Partition с защитой от дубликатов и дерево рекурсии при худшем гарантированном разбиении 30% : 70%.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. Трассировка DetQuicksort + 3-way Partition</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. Дерево рекурсии 30% : 70% (глубина и работа уровней)</button>
+  </div>
+
+  <div class="subtabs" id="subtabs">
+    <button class="subtab active" id="sub0" onclick="selectDataset(0)">Массив с дубликатами (n = 13)</button>
+    <button class="subtab" id="sub1" onclick="selectDataset(1)">Стресс-тест: все элементы равны [7,7,...,7] (3-way vs 2-way Lomuto!)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Визуализация</h2>
+      <svg id="mainSvg" viewBox="0 0 640 390"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Анализ шага</h2>
+      <div id="sideExtra"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// === TAB 0, DATASET 0: Normal array with duplicates ===
+// [34, 12, 48, 25, 12, 7, 48, 19, 34, 25, 41, 12, 30]
+const TRACE_NORMAL = [
+  {
+    title: "Исходный массив (n = 13, есть дубликаты)",
+    badge: "Старт", badgeColor: "#38bdf8",
+    arr: [34, 12, 48, 25, 12, 7, 48, 19, 34, 25, 41, 12, 30],
+    active: [0, 12], locked: [], pivot: null, zones: null,
+    explain: "Запускаем DetQuicksort(A, 0, 12). В массиве повторяются значения 12 (×3), 25 (×2), 34 (×2), 48 (×2). На каждом шаге находим точную медиану через BFPRT_Select за Θ(n) и применяем 3-way Partition.",
+    metrics: [["Текущий отрезок", "[0..12] (n=13)"], ["Медиана (BFPRT)", "—"], ["Зафиксировано", "0 / 13"], ["Стек вызовов", "1"]]
+  },
+  {
+    title: "Вызов 1: BFPRT_Select на [0..12] → точная медиана 25",
+    badge: "pivot = 25", badgeColor: "#fbbf24",
+    arr: [34, 12, 48, 25, 12, 7, 48, 19, 34, 25, 41, 12, 30],
+    active: [0, 12], locked: [], pivot: 25, zones: null,
+    explain: "BFPRT_Select(A, 0, 12, 6) находит точную нижнюю медиану x = 25 за Θ(13). Заметьте, что число 25 встречается дважды — 3-way Partition соберёт ОБЕ копии в средний блок E и больше никогда к ним не вернётся!",
+    metrics: [["Отрезок", "[0..12] (n=13)"], ["Найденная медиана", "25 (ранг 6)"], ["Гарантия |L|, |G|", "≤ ⌊13/2⌋ = 6"], ["Вызовов Partition3", "0"]]
+  },
+  {
+    title: "Вызов 1: 3-way Partition вокруг 25",
+    badge: "|L|=5, |E|=2, |G|=6", badgeColor: "#34d399",
+    arr: [12, 12, 7, 19, 12, 25, 25, 34, 48, 48, 34, 41, 30],
+    active: [0, 12], locked: [5, 6], pivot: 25,
+    zones: { L: [0, 4], E: [5, 6], G: [7, 12] },
+    explain: "Partition3 разбил отрезок на L = [0..4] (< 25, длина 5), E = [5..6] (= 25, оба ЗАФИКСИРОВАНЫ!) и G = [7..12] (> 25, длина 6). Обе части ≤ 6 = ⌊13/2⌋! Дальше спускаемся в меньшую часть L = [0..4].",
+    metrics: [["|L| (< 25)", "5 (≤ 6)"], ["|E| (= 25)", "2 (на месте!)"], ["|G| (> 25)", "6 (≤ 6)"], ["Зафиксировано", "2 / 13"]]
+  },
+  {
+    title: "Вызов 2: BFPRT_Select на L = [0..4] → медиана 12, затем Partition3",
+    badge: "|L|=1, |E|=3, |G|=1", badgeColor: "#34d399",
+    arr: [7, 12, 12, 12, 19, 25, 25, 34, 48, 48, 34, 41, 30],
+    active: [0, 4], locked: [0, 1, 2, 3, 4, 5, 6], pivot: 12,
+    zones: { L: [0, 0], E: [1, 3], G: [4, 4] },
+    explain: "На отрезке [0..4] медиана равна 12. 3-way Partition ставит все ТРИ дубликата 12 в E = [1..3], а крайние части L = [7] и G = [19] имеют размер 1 (база рекурсии)! Весь левый блок [0..6] полностью отсортирован за 1 шаг!",
+    metrics: [["Отрезок", "[0..4] (n=5)"], ["Медиана", "12 (×3 в E!)"], ["Подзадачи L и G", "размеры 1 и 1 (база)"], ["Зафиксировано", "7 / 13"]]
+  },
+  {
+    title: "Вызов 3: BFPRT_Select на G = [7..12] → медиана 34, затем Partition3",
+    badge: "|L|=1, |E|=2, |G|=3", badgeColor: "#34d399",
+    arr: [7, 12, 12, 12, 19, 25, 25, 30, 34, 34, 48, 48, 41],
+    active: [7, 12], locked: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], pivot: 34,
+    zones: { L: [7, 7], E: [8, 9], G: [10, 12] },
+    explain: "На отрезке [7..12] длины 6 нижняя медиана (индекс 2) равна 34. Partition3 даёт L = [30] (длина 1 — сразу база!), E = [34, 34] (на месте) и G = [48, 48, 41] (длина 3 ≤ ⌊6/2⌋ = 3).",
+    metrics: [["Отрезок", "[7..12] (n=6)"], ["Медиана", "34 (×2 в E!)"], ["Оставшаяся часть", "[10..12] (n=3)"], ["Зафиксировано", "10 / 13"]]
+  },
+  {
+    title: "Вызов 4: отрезок [10..12] → медиана 48, Partition3 → ГОТОВО!",
+    badge: "Отсортировано!", badgeColor: "#34d399",
+    arr: [7, 12, 12, 12, 19, 25, 25, 30, 34, 34, 41, 48, 48],
+    active: [10, 12], locked: [0,1,2,3,4,5,6,7,8,9,10,11,12], pivot: 48,
+    zones: { L: [10, 10], E: [11, 12], G: null },
+    explain: "На отрезке [10..12] медиана равна 48. Partition3 даёт L = [41] (база), E = [48, 48] (на месте), G = ∅. Весь массив полностью отсортирован за 4 вызова Partition3! Итоговая оценка: T(n) ≤ 2T(⌊n/2⌋) + cn = Θ(n log n).",
+    metrics: [["Всего Partition3", "4 вызова"], ["Макс. глубина стека", "3 (≤ log₂ 13)"], ["Худшее время", "Θ(n log n)"], ["Статус", "Отсортировано ✓"]]
+  }
+];
+
+// === TAB 0, DATASET 1: All equal stress test (3-way vs 2-way Lomuto) ===
+const TRACE_EQUAL = [
+  {
+    title: "Стресс-тест дубликатов: A = [7, 7, 7, 7, 7, 7, 7, 7] (n = 8)",
+    badge: "Сравнение 3-way vs 2-way", badgeColor: "#fbbf24",
+    stepIdx: 0,
+    explain: "Оба алгоритма используют BFPRT для выбора точной медианы (pivot = 7). Сверху — корректный DetQuicksort с 3-way Partition; снизу — наивный 2-way Lomuto Partition (ставит на место лишь ОДИН экземпляр pivot).",
+    metrics: [["Входной массив", "8 копий числа 7"], ["3-way сравнений", "0 (старт)"], ["2-way Lomuto сравнений", "0 (старт)"], ["Выбранный pivot", "7 (точная медиана)"]]
+  },
+  {
+    title: "После 1-го шага Partition: 3-way ЗАВЕРШИЛСЯ, Lomuto сдвинулся на 1!",
+    badge: "3-way: ГОТОВО за Θ(n)!", badgeColor: "#34d399",
+    stepIdx: 1,
+    explain: "3-way Partition поместил ВСЕ 8 семёрок в средний блок E = [0..7] → L = ∅, G = ∅ → алгоритму больше некуда рекурсивно спускаться! А 2-way Lomuto зафиксировал лишь одну семёрку (индекс 0) и вызвал себя на [1..7] длины n−1 = 7!",
+    metrics: [["3-way: осталось эл.", "0 (ЗАВЕРШЁН ✓)"], ["2-way Lomuto: осталось", "7 (n − 1)"], ["3-way сравнений", "8"], ["2-way сравнений", "7"]]
+  },
+  {
+    title: "После 2-го шага: 2-way Lomuto всё ещё пилит по одному элементу (n−2 = 6)",
+    badge: "Lomuto: T(n) = T(n−1) + n", badgeColor: "#fb7185",
+    stepIdx: 2,
+    explain: "Даже идеальный BFPRT не спасает 2-way Lomuto! На каждом уровне он снова находит pivot = 7 и снова откусывает лишь 1 элемент: [2..7] длины 6. Накопленная работа Lomuto: 7 + 6 = 13 сравнений.",
+    metrics: [["3-way: статус", "Уже давно готов!"], ["2-way Lomuto: осталось", "6 (n − 2)"], ["Рекуррента 2-way", "T(n) = T(n−1) + Θ(n)"], ["Накоплено (2-way)", "13 сравн."]]
+  },
+  {
+    title: "После 4-го шага: 2-way Lomuto на глубине 4 (стек растёт линейно!)",
+    badge: "Деградация к Θ(n²)", badgeColor: "#fb7185",
+    stepIdx: 4,
+    explain: "2-way Lomuto прошёл уже 4 уровня рекурсии ([4..7] длины 4), накопив 7 + 6 + 5 + 4 = 22 сравнения (и 4 вызова BFPRT!). При n = 100 000 он сделает ~5·10⁹ операций и переполнит стек.",
+    metrics: [["3-way: итог", "1 шаг, Θ(n) ✓"], ["2-way Lomuto: глубина", "4 (будет n−1 = 7)"], ["2-way сравнений", "22 из 28"], ["Асимптотика 2-way", "Θ(n²) ✗"]]
+  },
+  {
+    title: "Итог стресс-теста: Θ(n) против Θ(n²) на одном и том же BFPRT!",
+    badge: "3-way ОБЯЗАТЕЛЕН!", badgeColor: "#fb7185",
+    stepIdx: 7,
+    explain: "2-way Lomuto завершил работу лишь после n−1 = 7 уровней и n(n−1)/2 = 28 сравнений (плюс 7 вызовов BFPRT) — строго Θ(n²)! Вывод для экзамена: детерминированный Quicksort с медианой медиан гарантирует Θ(n log n) на произвольных массивах с дубликатами ТОЛЬКО с 3-way Partition!",
+    metrics: [["3-way Partition", "1 уровень, Θ(n) ✓"], ["2-way Lomuto", "n−1 уровней, Θ(n²) ✗"], ["Сравнений (n=8)", "8 vs 28 (n(n−1)/2)"], ["Условие без 3-way", "Все элементы различны"]]
+  }
+];
+
+// === TAB 1: Recursion tree 30% : 70% for n = 1000 ===
+const N0 = 1000;
+function buildTreeLevels(maxK) {
+  // Exact nodes up to level k (keep fractional for illustration, round to 1 decimal or int)
+  const levels = [];
+  levels.push([{ sz: N0, path: "", isShort: true, isLong: true }]);
+  for (let k = 1; k <= maxK; k++) {
+    const prev = levels[k - 1];
+    const cur = [];
+    prev.forEach(node => {
+      if (node.sz > 1) {
+        const lSz = node.sz * 0.3;
+        const rSz = node.sz * 0.7;
+        cur.push({ sz: lSz, path: node.path + "L", isShort: node.isShort, isLong: false });
+        cur.push({ sz: rSz, path: node.path + "R", isShort: false, isLong: node.isLong });
+      }
+    });
+    levels.push(cur);
+  }
+  return levels;
+}
+
+const TREE_LEVELS_ALL = buildTreeLevels(6);
+const TREE_STEPS = [
+  {
+    k: 0,
+    title: "Уровень k = 0 (корень): n = 1000",
+    badge: "Работа W₀ = c·1000", badgeColor: "#38bdf8",
+    explain: "На корневом уровне 1 задача размера n = 1000. По Лемме 1 медиана медиан делит массив не хуже, чем 30% : 70% (худший допустимый дисбаланс для анализа дерева рекурсии).",
+    work: 1000
+  },
+  {
+    k: 1,
+    title: "Уровень k = 1: разбиение 300 и 700 (сумма = 1000)",
+    badge: "W₁ = c·(300 + 700) = c·n", badgeColor: "#38bdf8",
+    explain: "Корень распался на 0.3n = 300 (левая, короткая ветвь) и 0.7n = 700 (правая, длинная ветвь). Сумма размеров всех вершин уровня равна 300 + 700 = 1000 = n, значит суммарная работа уровня ≤ c·n.",
+    work: 1000
+  },
+  {
+    k: 2,
+    title: "Уровень k = 2: 4 узла (90, 210, 210, 490) — сумма = 1000",
+    badge: "W₂ = c·1000 = c·n", badgeColor: "#38bdf8",
+    explain: "Размеры: 0.3²n = 90, дважды 0.3·0.7n = 210 и 0.7²n = 490. Заметьте: самая короткая ветвь сжалась уже до 90, а самая длинная ещё 490 — но сумма на уровне по-прежнему ровно n = 1000!",
+    work: 1000
+  },
+  {
+    k: 3,
+    title: "Уровень k = 3: 8 узлов (от 27 до 343) — сумма = 1000",
+    badge: "W₃ = c·1000 = c·n", badgeColor: "#38bdf8",
+    explain: "Левая крайняя ветвь: 0.3³·1000 = 27. Правая крайняя ветвь: 0.7³·1000 = 343. Все 8 подмассивов не пересекаются, их суммарная длина равна 1000, поэтому W₃ ≤ c·n.",
+    work: 1000
+  },
+  {
+    k: 4,
+    title: "Уровень k = 4: 16 узлов (от 8.1 до 240.1) — сумма = 1000",
+    badge: "W₄ = c·1000 = c·n", badgeColor: "#a78bfa",
+    explain: "Короткая ветвь 0.3⁴·1000 = 8.1 почти достигла базы! Длинная ветвь 0.7⁴·1000 = 240.1 ещё велика. Пока ни одна ветвь не завершилась, каждый полный уровень стоит ровно c·n.",
+    work: 1000
+  },
+  {
+    k: 5,
+    title: "Уровень k = 5 ≈ log₁₀/₃(1000): короткая ветвь 2.43 → почти лист!",
+    badge: "h_min = log₁₀/₃ n ≈ 5.74", badgeColor: "#34d399",
+    explain: "На глубине log₁₀/₃(1000) ≈ 5.74 (шаг k = 6 даст 0.3⁶·1000 = 0.73 ≤ 1!) самая короткая ветвь заканчивается! Отсюда нижняя оценка суммы по уровням: T(n) ≥ c·n·log₁₀/₃ n = Ω(n log n).",
+    work: 1000
+  },
+  {
+    k: 6,
+    title: "Уровень k = 6 и итог: ветви отмирают (W_k < c·n), макс. глубина log₁₀/₇ n ≈ 19.4",
+    badge: "Итог: Θ(n log n)!", badgeColor: "#fb7185",
+    explain: "После k = 6 (0.3⁶·1000 = 0.73 ≤ 1) левые листья выбывают, и работа уровня становится СТРОГО МЕНЬШЕ c·n! Самая длинная ветвь 0.7^k·n ≤ 1 завершится на уровне h_max = log₁₀/₇(1000) ≈ 19.4. Итого: c·n·log₁₀/₃ n ≤ T(n) ≤ c·n·(log₁₀/₇ n + 1) ⇒ T(n) = Θ(n log n)!",
+    work: 999.3
+  }
+];
+
+let curTab = 0;
+let curDataset = 0;
+let step = 0;
+
+function curSteps() {
+  if (curTab === 0) return curDataset === 0 ? TRACE_NORMAL : TRACE_EQUAL;
+  return TREE_STEPS;
+}
+
+function selectTab(t) {
+  curTab = t;
+  step = 0;
+  document.getElementById('tab0').classList.toggle('active', t === 0);
+  document.getElementById('tab1').classList.toggle('active', t === 1);
+  document.getElementById('subtabs').style.display = t === 0 ? 'flex' : 'none';
+  render();
+}
+
+function selectDataset(d) {
+  curDataset = d;
+  step = 0;
+  document.getElementById('sub0').classList.toggle('active', d === 0);
+  document.getElementById('sub1').classList.toggle('active', d === 1);
+  render();
+}
+
+function go(s) {
+  const maxS = curSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function drawTraceNormal(st) {
+  const n = st.arr.length;
+  const W = 44, gap = 4, totalW = n * W + (n - 1) * gap;
+  const startX = (640 - totalW) / 2;
+  const lockedSet = new Set(st.locked);
+  let html = '';
+
+  // Active subarray bracket
+  const ax1 = startX + st.active[0] * (W + gap) - 4;
+  const ax2 = startX + st.active[1] * (W + gap) + W + 4;
+  html += `<rect x="${ax1}" y="66" width="${ax2 - ax1}" height="106" rx="10" fill="#38bdf80d" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+  html += `<text x="${(ax1 + ax2) / 2}" y="56" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">Активный отрезок [${st.active[0]}..${st.active[1]}]</text>`;
+
+  // Bars + array boxes
+  const maxVal = 50;
+  for (let i = 0; i < n; i++) {
+    const val = st.arr[i];
+    const x = startX + i * (W + gap);
+    const inActive = i >= st.active[0] && i <= st.active[1];
+    const isLocked = lockedSet.has(i);
+
+    let fill = '#0b1220', stroke = '#475569', textC = '#f8fafc', barFill = '#334155';
+    if (isLocked) {
+      fill = '#34d39926'; stroke = '#34d399'; textC = '#a7f3d0'; barFill = '#34d399';
+    }
+    if (st.zones && inActive) {
+      if (st.zones.L && i >= st.zones.L[0] && i <= st.zones.L[1]) {
+        fill = isLocked ? '#34d39926' : '#38bdf824'; stroke = isLocked ? '#34d399' : '#38bdf8'; barFill = '#38bdf8';
+      } else if (st.zones.E && i >= st.zones.E[0] && i <= st.zones.E[1]) {
+        fill = '#fbbf2430'; stroke = '#fbbf24'; textC = '#fef08a'; barFill = '#fbbf24';
+      } else if (st.zones.G && i >= st.zones.G[0] && i <= st.zones.G[1]) {
+        fill = isLocked ? '#34d39926' : '#a78bfa24'; stroke = isLocked ? '#34d399' : '#a78bfa'; barFill = '#a78bfa';
+      }
+    } else if (st.pivot !== null && inActive && val === st.pivot) {
+      fill = '#fbbf2430'; stroke = '#fbbf24'; textC = '#fef08a'; barFill = '#fbbf24';
+    }
+
+    // Box
+    html += `<rect x="${x}" y="92" width="${W}" height="44" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${inActive ? 2.1 : 1.3}"/>`;
+    html += `<text x="${x + W / 2}" y="120" text-anchor="middle" fill="${textC}" font-size="14" font-weight="700">${val}</text>`;
+    html += `<text x="${x + W / 2}" y="154" text-anchor="middle" fill="#64748b" font-size="10.5">[${i}]</text>`;
+    if (isLocked) {
+      html += `<text x="${x + W / 2}" y="86" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">✓</text>`;
+    }
+
+    // Visual value bar below
+    const bh = Math.round((val / maxVal) * 115);
+    html += `<rect x="${x + 7}" y="${330 - bh}" width="${W - 14}" height="${bh}" rx="4" fill="${barFill}" opacity="${inActive || isLocked ? 0.85 : 0.3}"/>`;
+  }
+
+  // Zone labels
+  if (st.zones) {
+    const drawZoneLbl = (range, txt, color) => {
+      if (!range) return;
+      const x1 = startX + range[0] * (W + gap);
+      const x2 = startX + range[1] * (W + gap) + W;
+      html += `<line x1="${x1 + 2}" y1="184" x2="${x2 - 2}" y2="184" stroke="${color}" stroke-width="2.5"/>`;
+      html += `<text x="${(x1 + x2) / 2}" y="201" text-anchor="middle" fill="${color}" font-size="11.5" font-weight="700">${txt}</text>`;
+    };
+    drawZoneLbl(st.zones.L, `L (< ${st.pivot})`, '#38bdf8');
+    drawZoneLbl(st.zones.E, `E (= ${st.pivot})`, '#fbbf24');
+    drawZoneLbl(st.zones.G, `G (> ${st.pivot})`, '#a78bfa');
+  }
+
+  html += `<text x="320" y="366" text-anchor="middle" fill="#94a3b8" font-size="11.5">Столбцы ниже показывают относительные значения элементов массива</text>`;
+  return html;
+}
+
+function drawTraceEqual(st) {
+  const n = 8, W = 56, gap = 8;
+  const startX = (640 - (n * W + (n - 1) * gap)) / 2;
+  const k = st.stepIdx;
+  let html = '';
+
+  // TOP: 3-way Partition
+  html += `<rect x="24" y="20" width="592" height="150" rx="12" fill="#34d3990c" stroke="#34d399" stroke-width="1.6"/>`;
+  html += `<text x="40" y="46" fill="#34d399" font-size="13.5" font-weight="700">✓ Вариант A: BFPRT + 3-way Partition (Dutch National Flag)</text>`;
+  const done3 = k >= 1;
+  for (let i = 0; i < n; i++) {
+    const x = startX + i * (W + gap);
+    html += `<rect x="${x}" y="66" width="${W}" height="46" rx="8" fill="${done3 ? '#34d39930' : '#fbbf2424'}" stroke="${done3 ? '#34d399' : '#fbbf24'}" stroke-width="2"/>`;
+    html += `<text x="${x + W / 2}" y="95" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">7</text>`;
+    if (done3) html += `<text x="${x + W / 2}" y="128" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">E ✓</text>`;
+  }
+  html += `<text x="320" y="154" text-anchor="middle" fill="${done3 ? '#a7f3d0' : '#94a3b8'}" font-size="12.5" font-weight="700">${done3 ? 'ВСЕ 8 элементов в E = {7} → L = ∅, G = ∅ → ЗАВЕРШЕНО за 1 проход Θ(n)!' : 'Старт: выбираем pivot = 7 и запускаем 3-way Partition...'}</text>`;
+
+  // BOTTOM: 2-way Lomuto Partition
+  html += `<rect x="24" y="196" width="592" height="176" rx="12" fill="#fb71850e" stroke="#fb7185" stroke-width="1.6"/>`;
+  html += `<text x="40" y="222" fill="#fb7185" font-size="13.5" font-weight="700">✗ Вариант B: BFPRT + 2-way Lomuto Partition (ловушка!)</text>`;
+  for (let i = 0; i < n; i++) {
+    const x = startX + i * (W + gap);
+    const fixed = i < k || (k === 7 && i === 7);
+    const isCur = i === k && k < 7;
+    const fill = fixed ? '#47556940' : (isCur ? '#fb718538' : '#0b1220');
+    const stroke = fixed ? '#64748b' : (isCur ? '#fb7185' : '#fb718588');
+    html += `<rect x="${x}" y="244" width="${W}" height="46" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${isCur ? 2.5 : 1.6}"/>`;
+    html += `<text x="${x + W / 2}" y="273" text-anchor="middle" fill="${fixed ? '#94a3b8' : '#fecdd3'}" font-size="16" font-weight="800">7</text>`;
+    html += `<text x="${x + W / 2}" y="306" text-anchor="middle" fill="${fixed ? '#64748b' : '#fb7185'}" font-size="10">${fixed ? '1 шт' : (k === 0 ? 'акт.' : 'рекурс.')}</text>`;
+  }
+  if (k > 0 && k < 7) {
+    const rx1 = startX + k * (W + gap) - 4;
+    const rx2 = startX + (n - 1) * (W + gap) + W + 4;
+    html += `<rect x="${rx1}" y="238" width="${rx2 - rx1}" height="58" rx="9" fill="none" stroke="#fb7185" stroke-width="2" stroke-dasharray="5 3"/>`;
+  }
+  const msg2 = k === 0
+    ? 'Старт: выбираем ту же медиану pivot = 7, но Lomuto отделяет только 1 копию!'
+    : (k < 7
+      ? `Шаг ${k}: зафиксировано ${k} шт., в рекурсию уходит [${k}..7] длины n − ${k} = ${8 - k}!`
+      : 'ИТОГ: понадобилось 7 уровней рекурсии и 7+6+5+4+3+2+1 = 28 сравнений → Θ(n²)!');
+  html += `<text x="320" y="346" text-anchor="middle" fill="#fecdd3" font-size="12.5" font-weight="700">${msg2}</text>`;
+  return html;
+}
+
+function drawTree3070(st) {
+  const maxK = st.k;
+  const ys = [36, 94, 152, 210, 268, 326, 370];
+  let html = '';
+
+  for (let k = 0; k <= maxK; k++) {
+    const nodes = TREE_LEVELS_ALL[k];
+    const y = ys[k];
+    const active = (k === maxK);
+
+    // For k <= 3 draw all nodes; for k >= 4 draw leftmost 2, ellipsis, rightmost 2
+    let drawn = [];
+    if (k <= 3) {
+      const span = k === 0 ? 0 : (k === 1 ? 280 : (k === 2 ? 440 : 530));
+      const start = 320 - span / 2;
+      drawn = nodes.map((nd, i) => ({
+        ...nd,
+        x: nodes.length === 1 ? 320 : start + (span / (nodes.length - 1)) * i,
+        ellipsis: false
+      }));
+    } else {
+      drawn = [
+        { ...nodes[0], x: 76, ellipsis: false },
+        { ...nodes[1], x: 164, ellipsis: false },
+        { sz: 0, x: 320, ellipsis: true, count: nodes.length - 4 },
+        { ...nodes[nodes.length - 2], x: 476, ellipsis: false },
+        { ...nodes[nodes.length - 1], x: 564, ellipsis: false }
+      ];
+    }
+
+    // Draw edges from previous level
+    if (k > 0 && k <= 3) {
+      const prevN = TREE_LEVELS_ALL[k - 1];
+      const prevSpan = k - 1 === 0 ? 0 : (k - 1 === 1 ? 280 : 440);
+      const prevStart = 320 - prevSpan / 2;
+      const prevXs = prevN.length === 1 ? [320] : prevN.map((_, i) => prevStart + (prevSpan / (prevN.length - 1)) * i);
+      drawn.forEach((nd, i) => {
+        const pIdx = Math.floor(i / 2);
+        const col = nd.isShort ? '#34d399' : (nd.isLong ? '#fb7185' : '#475569');
+        const sw = (nd.isShort || nd.isLong) ? 2.4 : 1.3;
+        html += `<line x1="${prevXs[pIdx]}" y1="${ys[k - 1] + 14}" x2="${nd.x}" y2="${y - 14}" stroke="${col}" stroke-width="${sw}"/>`;
+      });
+    } else if (k >= 4) {
+      const prevLeftX = k === 4 ? (320 - 530 / 2) : 76;
+      const prevRightX = k === 4 ? (320 + 530 / 2) : 564;
+      html += `<line x1="${prevLeftX}" y1="${ys[k - 1] + 14}" x2="76" y2="${y - 14}" stroke="#34d399" stroke-width="2.4"/>`;
+      html += `<line x1="${prevLeftX}" y1="${ys[k - 1] + 14}" x2="164" y2="${y - 14}" stroke="#475569" stroke-width="1.3"/>`;
+      html += `<line x1="${prevRightX}" y1="${ys[k - 1] + 14}" x2="476" y2="${y - 14}" stroke="#475569" stroke-width="1.3"/>`;
+      html += `<line x1="${prevRightX}" y1="${ys[k - 1] + 14}" x2="564" y2="${y - 14}" stroke="#fb7185" stroke-width="2.4"/>`;
+    }
+
+    // Level tag
+    html += `<text x="6" y="${y + 4}" fill="${active ? '#38bdf8' : '#64748b'}" font-size="11" font-weight="700">k=${k}</text>`;
+
+    // Draw nodes
+    drawn.forEach(nd => {
+      if (nd.ellipsis) {
+        html += `<text x="${nd.x}" y="${y + 4}" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="700">⋯ ещё ${nd.count} узлов ⋯</text>`;
+        return;
+      }
+      const isLeaf = nd.sz <= 1;
+      let stroke = '#475569', fill = '#0b1220', tc = '#e2e8f0';
+      if (nd.isShort) { stroke = '#34d399'; fill = isLeaf ? '#34d39938' : '#34d3991c'; tc = '#a7f3d0'; }
+      else if (nd.isLong) { stroke = '#fb7185'; fill = '#fb71851c'; tc = '#fecdd3'; }
+      if (k === 0) { stroke = '#38bdf8'; fill = '#38bdf822'; tc = '#f8fafc'; }
+      const bw = k >= 3 ? 58 : 66;
+      const lbl = nd.sz >= 10 ? Math.round(nd.sz) : nd.sz.toFixed(1);
+      html += `<rect x="${nd.x - bw / 2}" y="${y - 14}" width="${bw}" height="28" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${active || nd.isShort || nd.isLong ? 2.1 : 1.3}"/>`;
+      html += `<text x="${nd.x}" y="${y + 4}" text-anchor="middle" fill="${tc}" font-size="11.5" font-weight="700">${isLeaf ? '≤1 ✓' : lbl}</text>`;
+    });
+  }
+
+  // Branch annotations
+  if (maxK >= 1) {
+    html += `<text x="76" y="20" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">← 0.3^k·n (короткая)</text>`;
+    html += `<text x="560" y="20" text-anchor="middle" fill="#fb7185" font-size="10.5" font-weight="700">0.7^k·n (длинная) →</text>`;
+  }
+  return html;
+}
+
+function render() {
+  const steps = curSteps();
+  const st = steps[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+
+  const svg = document.getElementById('mainSvg');
+  const sideExtra = document.getElementById('sideExtra');
+
+  if (curTab === 0) {
+    document.getElementById('sideTitle').textContent = 'Состояние DetQuicksort';
+    if (curDataset === 0) {
+      svg.innerHTML = drawTraceNormal(st);
+      document.getElementById('legendBox').innerHTML = `
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span> L (&lt; pivot)</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span> E (= pivot, зафиксировано)</span>
+        <span class="leg-item"><span class="dot" style="background:#a78bfa"></span> G (&gt; pivot)</span>
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span> На финальном месте ✓</span>
+      `;
+      sideExtra.innerHTML = `<div class="explain" style="margin-top:0;border-left-color:#34d399;">
+        <b>Рекуррента (Способ 1 — точная медиана):</b><br>
+        T(n) ≤ 2·T(⌊n/2⌋) + c·n ⇒ <b>Θ(n log n)</b><br>
+        <span style="color:#94a3b8;font-size:0.83rem;">Все дубликаты, равные медиане, уходят в блок E и исключаются из обеих ветвей.</span>
+      </div>`;
+    } else {
+      svg.innerHTML = drawTraceEqual(st);
+      document.getElementById('legendBox').innerHTML = `
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span> 3-way: блок E (весь массив сразу)</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span> 2-way Lomuto: активная рекурсия (n−k)</span>
+        <span class="leg-item"><span class="dot" style="background:#64748b"></span> Lomuto: отделено по 1 элементу</span>
+      `;
+      sideExtra.innerHTML = `<div class="warn-box">
+        <b>Почему в семинаре оговорка «элементы различны»?</b><br>
+        Без 3-way Partition даже <b>точная медиана</b> не спасает на массиве равных элементов: 2-way Lomuto деградирует к T(n) = T(n−1) + Θ(n) = <b>Θ(n²)</b>!
+      </div>`;
+    }
+    document.getElementById('metrics').innerHTML = st.metrics.map(([k, v]) =>
+      `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
+    ).join('');
+  } else {
+    document.getElementById('sideTitle').textContent = 'Суммарная работа уровней W_k ≤ c·n';
+    svg.innerHTML = drawTree3070(st);
+    document.getElementById('legendBox').innerHTML = `
+      <span class="leg-item"><span class="dot" style="background:#34d399"></span> Кратчайшая ветвь 0.3^k·n (log₁₀/₃ n)</span>
+      <span class="leg-item"><span class="dot" style="background:#fb7185"></span> Длиннейшая ветвь 0.7^k·n (log₁₀/₇ n)</span>
+      <span class="leg-item"><span class="dot" style="background:#475569"></span> Промежуточные ветви</span>
+    `;
+    let bars = '';
+    for (let i = 0; i < TREE_STEPS.length; i++) {
+      const shown = i <= step;
+      const w = TREE_STEPS[i].work;
+      const pct = shown ? Math.round((w / 1000) * 100) : 0;
+      const col = i === 6 ? '#fb7185' : (i === 5 ? '#34d399' : '#38bdf8');
+      bars += `<div class="bar-row" style="opacity:${shown ? (i === step ? 1 : 0.7) : 0.22}">
+        <div>Уровень ${i}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+        <div style="text-align:right;font-weight:700">${shown ? (i === 6 ? '< c·n' : 'c·1000') : '—'}</div>
+      </div>`;
+    }
+    bars += `<div class="bar-row" style="opacity:${step === 6 ? 0.9 : 0.22}">
+      <div style="color:#fb7185">k = 7..19</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${step === 6 ? 45 : 0}%;background:#fb7185"></div></div>
+      <div style="text-align:right;font-weight:700;color:#fb7185">${step === 6 ? '< c·n ↓' : '—'}</div>
+    </div>`;
+    sideExtra.innerHTML = bars;
+
+    document.getElementById('metrics').innerHTML = `
+      <div class="metric"><div class="k">Мин. глубина log₁₀/₃(n)</div><div class="v" style="color:#34d399">≈ 5.74 (0.576 log₂ n)</div></div>
+      <div class="metric"><div class="k">Макс. глубина log₁₀/₇(n)</div><div class="v" style="color:#fb7185">≈ 19.37 (1.943 log₂ n)</div></div>
+      <div class="metric"><div class="k">Энтропия H₂(0.3)</div><div class="v" style="color:#fbbf24">≈ 0.8813 &gt; 0</div></div>
+      <div class="metric"><div class="k">Худшее время</div><div class="v" style="color:#38bdf8">Θ(n log n)</div></div>
+    `;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

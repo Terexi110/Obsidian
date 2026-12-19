@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>15. Архитектура Docker: docker run nginx</title>
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--card:#0b1220;--b:#334155;--t:#e2e8f0;--m:#94a3b8;--a:#38bdf8;--g:#34d399;--y:#fbbf24;--r:#fb7185;--p:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t);padding:20px;line-height:1.5}
+.w{max-width:960px;margin:0 auto}
+h1{margin:0 0 6px;font-size:1.35rem}
+.sub{color:var(--m);margin:0 0 14px;font-size:.9rem}
+code{background:#0b1220;border:1px solid var(--b);padding:1px 6px;border-radius:5px;font-size:.86em;color:var(--a)}
+.ctrl{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+button.c{background:var(--panel);border:1px solid var(--b);color:var(--t);padding:7px 12px;border-radius:7px;cursor:pointer;font-weight:600;font-size:.88rem}
+button.c:hover:not(:disabled){border-color:var(--a);color:#fff}
+button.c:disabled{opacity:.38;cursor:not-allowed}
+.pr{margin-left:auto;color:var(--a);font-weight:700;font-size:.92rem}
+.box{background:var(--panel);border:1px solid var(--b);border-radius:12px;padding:16px}
+svg{width:100%;height:auto;background:var(--card);border-radius:8px;border:1px solid var(--b);display:block}
+.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.pill{font-size:.78rem;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--b);background:var(--card);color:var(--m)}
+.pill.on{border-color:var(--a);color:var(--a);background:#082f49}
+.pill.oci{border-color:var(--p);color:var(--p);background:#2e1065}
+.exp{background:var(--card);border-left:4px solid var(--a);padding:11px 14px;border-radius:6px;margin-top:10px;font-size:.93rem}
+.exp strong{color:#fff}
+.life{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:.8rem;color:var(--m);flex-wrap:wrap}
+.st{padding:3px 9px;border-radius:6px;border:1px solid var(--b);background:var(--card);font-weight:600}
+.st.act{background:#064e3b;border-color:var(--g);color:var(--g)}
+.st.warn{background:#451a03;border-color:var(--y);color:var(--y)}
+.st.done{background:#1e293b;border-color:#475569;color:#94a3b8}
+.hint{color:var(--m);font-size:.78rem;margin-top:10px;text-align:right}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>15. Архитектура Docker: пошаговый поток <code>docker run -d -p 8080:80 nginx</code></h1>
+<p class="sub">Путь команды от клиента до запущенного контейнера с тонким RW-слоем и ролью стандартов <strong>OCI</strong>.</p>
+<div class="ctrl">
+<button class="c" id="b0" title="В начало (Home)">⏮</button>
+<button class="c" id="bp" title="Назад (←)">← Назад</button>
+<button class="c" id="bn" title="Вперёд (→)">Вперёд →</button>
+<button class="c" id="bl" title="В конец (End)">⏭</button>
+<span class="pr" id="pr"></span>
+</div>
+<div class="box">
+<svg id="svg" viewBox="0 0 900 350"></svg>
+<div class="meta">
+<span class="pill on" id="stage"></span>
+<span class="pill oci" id="oci"></span>
+<div class="life" id="life" style="margin:0 0 0 auto"></div>
+</div>
+<div class="exp" id="exp"></div>
+</div>
+<div class="hint">Управление: кнопки ⏮ / ← / → / ⏭ или клавиши стрелок, Home, End</div>
+</div>
+<script>
+const NODES = [
+{id:'cli',x:22,y:42,w:122,h:84,t:'docker CLI',s:'Клиент',c:'#38bdf8'},
+{id:'dkd',x:194,y:42,w:136,h:84,t:'dockerd',s:'Docker Daemon',c:'#38bdf8'},
+{id:'reg',x:194,y:196,w:136,h:78,t:'Registry',s:'Docker Hub / GHCR',c:'#a78bfa'},
+{id:'img',x:388,y:196,w:140,h:78,t:'Image (RO)',s:'слои + JSON',c:'#fbbf24'},
+{id:'ctd',x:388,y:42,w:140,h:84,t:'containerd',s:'+ runc (runtime)',c:'#34d399'},
+{id:'cnt',x:598,y:34,w:278,h:240,t:'Контейнер',s:'nginx (PID 1)',c:'#34d399',big:true}
+];
+const STEPS = [
+{
+stage:'1. Команда пользователя', oci:'OCI: не задействован', life:'none',
+act:['cli'], done:[], arrows:[], rw:false, kern:false,
+txt:'Вы вводите <strong>docker run -d -p 8080:80 nginx</strong>. <code>docker CLI</code> — тонкий клиент, сам контейнеры не запускает; он может стоять на ноутбуке, а демон — на удалённом сервере.'
+},
+{
+stage:'2. Запрос к демону', oci:'Транспорт: REST API', life:'none',
+act:['cli','dkd'], done:[],
+arrows:[{x1:144,y1:84,x2:194,y2:84,lbl:'REST API',c:'#38bdf8',sub:'docker.sock / TCP'}],
+rw:false, kern:false,
+txt:'<code>docker CLI</code> переводит команду в HTTP-запрос и отправляет его в <strong>dockerd</strong> по <strong>REST API</strong> (локально через Unix-сокет <code>/var/run/docker.sock</code> или удалённо по TCP/TLS/SSH).'
+},
+{
+stage:'3. Проверка локального кэша', oci:'OCI: Image Spec', life:'none',
+act:['dkd','img'], done:['cli'],
+arrows:[{x1:310,y1:126,x2:418,y2:196,lbl:'Есть nginx?',c:'#fbbf24',dash:true}],
+rw:false, kern:false,
+txt:'<strong>dockerd</strong> проверяет локальное хранилище образов. Образа <code>nginx</code> локально нет (как с <code>hello-world</code> на практике Л13), поэтому демон решает скачать его из реестра.'
+},
+{
+stage:'4. Загрузка из реестра (pull)', oci:'OCI: Distribution Spec', life:'none',
+act:['dkd','reg'], done:['cli'],
+arrows:[
+{x1:244,y1:126,x2:244,y2:196,lbl:'GET manifest',c:'#a78bfa'},
+{x1:280,y1:196,x2:280,y2:126,lbl:'слои (pull)',c:'#a78bfa'}
+],
+rw:false, kern:false,
+txt:'<strong>dockerd</strong> обращается к <strong>Registry</strong> (по умолчанию Docker Hub) по открытому стандарту <strong>OCI Distribution Spec</strong>. Скачиваются манифест, конфиг и только недостающие read-only слои.'
+},
+{
+stage:'5. Сохранение образа (RO)', oci:'OCI: Image Spec', life:'none',
+act:['img'], done:['cli','dkd','reg'],
+arrows:[{x1:330,y1:235,x2:388,y2:235,lbl:'сохранить',c:'#fbbf24'}],
+rw:false, kern:false,
+txt:'Образ <code>nginx</code> сохранён локально. По стандарту <strong>OCI Image Spec</strong> он состоит из неизменяемых <strong>read-only слоёв</strong>, манифеста и настроек запуска. Один этот образ смогут делить десятки контейнеров.'
+},
+{
+stage:'6. Передача в containerd и runc', oci:'OCI: Runtime Spec', life:'created',
+act:['dkd','ctd'], done:['cli','reg','img'],
+arrows:[
+{x1:330,y1:84,x2:388,y2:84,lbl:'gRPC / create',c:'#34d399'},
+{x1:458,y1:196,x2:458,y2:126,lbl:'RO-слои',c:'#fbbf24',dash:true}
+],
+rw:false, kern:false,
+txt:'<strong>dockerd</strong> поручает запуск <strong>containerd</strong> (управление жизненным циклом). <code>containerd</code> готовит OCI-бандл и вызывает <strong>runc</strong> — эталонную реализацию <strong>OCI Runtime Spec</strong>. Контейнер в состоянии <code>created</code>.'
+},
+{
+stage:'7. Настройка ядра и OverlayFS', oci:'OCI: Runtime Spec (runc)', life:'created',
+act:['ctd','cnt'], done:['cli','dkd','reg','img'],
+arrows:[{x1:528,y1:84,x2:598,y2:84,lbl:'runc → syscalls',c:'#34d399'}],
+rw:true, kern:true,
+txt:'<strong>runc</strong> просит ядро Linux создать <strong>Namespaces</strong> (видимость), <strong>cgroups</strong> (лимиты CPU/RAM/IO/PID) и смонтировать <strong>OverlayFS</strong>: снизу RO-слои образа, сверху — <strong>тонкий RW-слой контейнера</strong> (Copy-on-Write).'
+},
+{
+stage:'8. Контейнер запущен!', oci:'Переносимо: Podman / K8s', life:'running',
+act:['cnt'], done:['cli','dkd','reg','img','ctd'],
+arrows:[{x1:528,y1:235,x2:598,y2:210,lbl:'lowerdir (RO)',c:'#fbbf24',dash:true}],
+rw:true, kern:true, running:true,
+txt:'Процесс <code>nginx</code> стартует как <strong>PID 1</strong> внутри контейнера; порт <code>8080</code> хоста проброшен на <code>80</code> контейнера. <code>runc</code> завершается, а контейнер переходит в <strong>running</strong>! Позже: <code>docker stop</code> → <code>exited</code>, <code>docker rm</code> → <code>removed</code>.'
+}
+];
+let st = 0;
+const $ = id => document.getElementById(id);
+function arrowSvg(a){
+const dx = a.x2 - a.x1, dy = a.y2 - a.y1, len = Math.hypot(dx, dy) || 1;
+const ux = dx / len, uy = dy / len;
+const ex = a.x2 - ux * 8, ey = a.y2 - uy * 8;
+const px = -uy * 5.5, py = ux * 5.5;
+const mx = (a.x1 + a.x2) / 2, my = (a.y1 + a.y2) / 2;
+const offY = Math.abs(dy) > Math.abs(dx) ? 0 : -10;
+const offX = Math.abs(dy) > Math.abs(dx) ? (a.x1 < 260 ? -42 : 42) : 0;
+return `<line x1="${a.x1}" y1="${a.y1}" x2="${ex}" y2="${ey}" stroke="${a.c}" stroke-width="2.6" ${a.dash?'stroke-dasharray="6 4"':''}/>`+
+`<polygon points="${a.x2},${a.y2} ${ex+px},${ey+py} ${ex-px},${ey-py}" fill="${a.c}"/>`+
+`<text x="${mx+offX}" y="${my+offY}" text-anchor="middle" fill="${a.c}" font-size="11" font-weight="700">${a.lbl}</text>`+
+(a.sub ? `<text x="${mx}" y="${my+16}" text-anchor="middle" fill="#94a3b8" font-size="9.5">${a.sub}</text>` : '');
+}
+function render(){
+const d = STEPS[st];
+$('pr').textContent = `Шаг ${st+1} / ${STEPS.length}`;
+$('b0').disabled = $('bp').disabled = st === 0;
+$('bn').disabled = $('bl').disabled = st === STEPS.length - 1;
+$('stage').textContent = d.stage;
+$('oci').textContent = d.oci;
+$('exp').innerHTML = d.txt;
+const states = ['created','running','exited','removed'];
+const idx = states.indexOf(d.life);
+$('life').innerHTML = '<span>Lifecycle:</span>' + states.map((s,i)=>{
+let cls = 'st';
+if(s === d.life) cls += s==='running' ? ' act' : ' warn';
+else if(idx >= 0 && i < idx) cls += ' done';
+return `<span class="${cls}">${s}</span>${i<3?'<span>→</span>':''}`;
+}).join('');
+let g = `<rect x="176" y="16" width="710" height="318" rx="12" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6 5"/>`+
+`<text x="190" y="32" fill="#475569" font-size="11" font-weight="700">DOCKER HOST (Linux или Linux-VM в Docker Desktop)</text>`;
+NODES.forEach(n=>{
+const isAct = d.act.includes(n.id), isDone = d.done.includes(n.id);
+const stroke = isAct ? n.c : (isDone ? '#475569' : '#1e293b');
+const fill = isAct ? '#16243d' : '#0f172a';
+const sw = isAct ? 2.6 : 1.5;
+if(!n.big){
+g += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`+
+`<text x="${n.x+n.w/2}" y="${n.y+35}" text-anchor="middle" fill="${isAct||isDone?'#f8fafc':'#64748b'}" font-size="14" font-weight="700">${n.t}</text>`+
+`<text x="${n.x+n.w/2}" y="${n.y+56}" text-anchor="middle" fill="${isAct?n.c:'#64748b'}" font-size="11">${n.s}</text>`;
+if(n.id==='ctd'){
+g += `<rect x="${n.x+16}" y="${n.y+63}" width="${n.w-32}" height="16" rx="4" fill="#0b1220" stroke="${isAct?'#34d399':'#334155'}"/>`+
+`<text x="${n.x+n.w/2}" y="${n.y+74}" text-anchor="middle" fill="${isAct?'#34d399':'#64748b'}" font-size="9.5" font-weight="600">runc (OCI low-level)</text>`;
+}
+if(n.id==='img'){
+[0,1,2].forEach(k=>{
+g += `<rect x="${n.x+18}" y="${n.y+62-k*4}" width="${n.w-36}" height="3" rx="1" fill="${isAct||isDone?'#fbbf24':'#334155'}" opacity="${0.9-k*0.2}"/>`;
+});
+}
+} else {
+g += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`+
+`<text x="${n.x+n.w/2}" y="${n.y+26}" text-anchor="middle" fill="${isAct?'#f8fafc':'#64748b'}" font-size="14" font-weight="700">${n.t} ${d.running?'● RUNNING':''}</text>`+
+`<text x="${n.x+n.w/2}" y="${n.y+44}" text-anchor="middle" fill="${d.running?'#34d399':'#64748b'}" font-size="11">${d.running?'nginx (PID 1) · host :8080 → :80':'Ожидает создания'}</text>`;
+const rwC = d.rw ? '#38bdf8' : '#1e293b';
+const rwT = d.rw ? '#e0f2fe' : '#475569';
+g+=`<rect x="${n.x+18}" y="${n.y+60}" width="${n.w-36}" height="42" rx="7" fill="${d.rw?'#082f49':'#0b1220'}" stroke="${rwC}" stroke-width="1.8"/><text x="${n.x+n.w/2}" y="${n.y+78}" text-anchor="middle" fill="${rwT}" font-size="11.5" font-weight="700">Тонкий RW-слой (upperdir)</text><text x="${n.x+n.w/2}" y="${n.y+93}" text-anchor="middle" fill="${d.rw?'#7dd3fc':'#475569'}" font-size="10">Copy-on-Write · логи и правки</text>`;
+['Слой 3 (RO): nginx','Слой 2 (RO): библиотеки','Слой 1 (RO): базовый образ'].forEach((lbl,i)=>{const ly=n.y+114+i*34;g+=`<rect x="${n.x+18}" y="${ly}" width="${n.w-36}" height="28" rx="6" fill="${d.rw?'#1c1917':'#0b1220'}" stroke="${d.rw?'#fbbf24':'#1e293b'}" stroke-width="1.2"/><text x="${n.x+n.w/2}" y="${ly+18}" text-anchor="middle" fill="${d.rw?'#fde68a':'#475569'}" font-size="10.5">${lbl}</text>`;});
+if(d.rw)g+=`<text x="${n.x+n.w/2}" y="${n.y+229}" text-anchor="middle" fill="#94a3b8" font-size="10">OverlayFS → / (merged)</text>`;
+}
+});
+const kc = d.kern ? '#34d399' : '#334155';
+g += `<rect x="194" y="290" width="682" height="32" rx="7" fill="${d.kern?'#064e3b':'#0f172a'}" stroke="${kc}" stroke-width="1.6"/>`+
+`<text x="535" y="310" text-anchor="middle" fill="${d.kern?'#d1fae5':'#64748b'}" font-size="11.5" font-weight="700">Ядро Linux (общее): Namespaces (PID/NET/MNT/UTS/IPC) · cgroups v2 (CPU/RAM/IO/PID) · OverlayFS</text>`;
+d.arrows.forEach(a => g += arrowSvg(a));
+$('svg').innerHTML = g;
+}
+const go=s=>{st=Math.max(0,Math.min(STEPS.length-1,s));render();};
+$('b0').onclick=()=>go(0);$('bp').onclick=()=>go(st-1);$('bn').onclick=()=>go(st+1);$('bl').onclick=()=>go(STEPS.length-1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(st+1);else if(e.key==='ArrowLeft')go(st-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(STEPS.length-1);});
+render();
+</script>
+</body>
+</html>

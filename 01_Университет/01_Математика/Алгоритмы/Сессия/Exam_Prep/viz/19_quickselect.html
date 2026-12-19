@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>19. QuickSelect — Поиск k-й порядковой статистики</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.42rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: #64748b; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.87rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.ctrl.accent { background: #0369a1; border-color: var(--accent); }
+  button.ctrl.accent:hover:not(:disabled) { background: #0284c7; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.9rem; }
+  .stage { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.03rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.77rem; }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; background: #0b1220; border: 1px solid var(--border); padding: 3px 8px; border-radius: 6px; color: var(--text); }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain.ok { border-left-color: var(--green); background: #071e18; }
+  .explain.branch { border-left-color: var(--amber); background: #1e1809; }
+  .rounds-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+  .rounds-title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; font-weight: 700; }
+  .round-row { display: grid; grid-template-columns: 78px 1fr 124px; align-items: center; gap: 8px; margin: 5px 0; font-size: 0.8rem; }
+  .track { position: relative; height: 16px; background: #1e293b; border-radius: 4px; overflow: hidden; border: 1px solid #334155; }
+  .track-active { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: all 0.25s; }
+  .track-k { position: absolute; top: 0; bottom: 0; width: 2.5px; background: var(--amber); z-index: 2; }
+  .codebox { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.79rem; line-height: 1.52; overflow-x: auto; }
+  .code-line { padding: 1px 12px; white-space: pre; color: #cbd5e1; border-left: 3px solid transparent; }
+  .code-line.hl { background: #1d3557; color: #f8fafc; border-left-color: var(--accent); font-weight: 600; }
+  .code-line.hl-ok { background: #064e3b; color: #d1fae5; border-left-color: var(--green); font-weight: 700; }
+  .code-line.hl-amber { background: #451a03; color: #fef3c7; border-left-color: var(--amber); font-weight: 700; }
+  .branch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .bcell { background: #0b1220; border: 1px solid var(--border); border-radius: 7px; padding: 7px 8px; text-align: center; font-size: 0.78rem; color: var(--muted); }
+  .bcell.active-left { border-color: var(--accent); background: #0c4a6e55; color: #e0f2fe; font-weight: 700; }
+  .bcell.active-mid { border-color: var(--green); background: #064e3b88; color: #d1fae5; font-weight: 700; }
+  .bcell.active-right { border-color: var(--rose); background: #4c1d2488; color: #ffe4e6; font-weight: 700; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>19. Алгоритм QuickSelect — Поиск k-й порядковой статистики</h1>
+  <p class="sub">Итеративный QuickSelect с 3-way Partition за O(1) памяти: отбрасываем лишнюю половину и переходим только в одну ветку → E[T(n)] = Θ(n).</p>
+
+  <div class="tabs" id="presetTabs"></div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl accent" id="btnNextRound" onclick="jumpNextRound()">⏩ След. раунд / выбор</button>
+    <button class="ctrl" id="btnLast" onclick="go(steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="stageTitle">QuickSelect</h2>
+      <div class="legend">
+        <span class="leg-item"><span class="dot" style="background:#334155"></span>Отброшено</span>
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span>&lt; pivot</span>
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span>== pivot</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span>&gt; pivot</span>
+        <span class="leg-item"><span class="dot" style="background:#64748b"></span>? (не проверено)</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span>Цель k</span>
+      </div>
+      <svg id="arraySvg" viewBox="0 0 680 285"></svg>
+      <div class="explain" id="explainBox"></div>
+      <div class="rounds-box">
+        <div class="rounds-title">Сжатие активного отрезка [l, r] по раундам (только ОДНА ветка!)</div>
+        <div id="roundsHist"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Итеративный QuickSelect (3-way)</h2>
+      <div class="codebox" id="codeBox"></div>
+      <div class="branch-grid" id="branchGrid"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End / Space (след. раунд).</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const CODE_LINES = [
+  "QuickSelectIter(A, n, k):   // 0-индексация, O(1) памяти",
+  "  l = 0; r = n - 1",
+  "  while l < r:",
+  "    x = A[piv]; lt = l; mid = l; gt = r",
+  "    while mid <= gt:        // 3-way Partition на [l..r]",
+  "      if A[mid] < x:      swap(A[lt++], A[mid++])",
+  "      else if A[mid]==x:  mid++",
+  "      else:               swap(A[mid], A[gt--])",
+  "    if k < lt:            r = lt - 1  // только ВЛЕВО!",
+  "    else if k > gt:       l = gt + 1  // только ВПРАВО!",
+  "    else:                 return A[k] // ПОПАЛИ в == x!",
+  "  return A[l]             // здесь l == k == r"
+];
+
+const SCENARIOS = [
+  {
+    name: "k=4 (медиана = 5) · 3 раунда, все 3 ветки",
+    arr: [7, 2, 9, 4, 5, 2, 8, 5, 1, 6],
+    k: 4,
+    // Deterministic pivot choices per round (always index l — matches dry-run in 19_Поиск_порядковой_статистики.md!)
+    pivRule: (l, r) => l
+  },
+  {
+    name: "k=0 (минимум = 1) · сужение влево до l=r",
+    arr: [7, 2, 9, 4, 5, 2, 8, 5, 1, 6],
+    k: 0,
+    pivRule: (l, r) => l
+  },
+  {
+    name: "k=8 (9-я статистика = 8) · уход вправо",
+    arr: [7, 2, 9, 4, 5, 2, 8, 5, 1, 6],
+    k: 8,
+    pivRule: (l, r) => l
+  },
+  {
+    name: "Все равны [5..5], k=4 · 1 раунд Θ(n)!",
+    arr: [5, 5, 5, 5, 5, 5, 5, 5],
+    k: 4,
+    pivRule: (l, r) => l
+  }
+];
+
+function buildQuickSelectSteps(initArr, k, pivRule) {
+  const a = initArr.slice();
+  const n = a.length;
+  const out = [];
+  const roundsSummary = [];
+  let l = 0, r = n - 1;
+  let round = 0;
+  let totalScanned = 0;
+  let totalSwaps = 0;
+
+  const makeZones = (curL, curR, lt, mid, gt, partitioned) => a.map((_, idx) => {
+    if (idx < curL) return 'discL';
+    if (idx > curR) return 'discR';
+    if (lt === null) return 'unk';
+    if (idx < lt) return 'lt';
+    if (partitioned) return idx <= gt ? 'eq' : 'gt';
+    if (idx < mid) return 'eq';
+    if (idx <= gt) return 'unk';
+    return 'gt';
+  });
+
+  out.push({
+    arr: a.slice(), l, r, k, round: 0, x: null, lt: null, mid: null, gt: null,
+    zones: makeZones(l, r, null, null, null, false),
+    swapPair: null, line: 1, kind: 'init', branch: null, done: false, answer: null,
+    totalScanned, totalSwaps, rounds: [],
+    note: `Старт QuickSelect: массив длины n = ${n}, ищем k = ${k}-ю статистику в 0-индексации (${k + 1}-ю в 1-индексации). Активный отрезок [0..${n - 1}].`
+  });
+
+  while (l < r) {
+    round++;
+    const curLen = r - l + 1;
+    const pivIdx = pivRule(l, r, round);
+    const x = a[pivIdx];
+    let lt = l, mid = l, gt = r;
+
+    roundsSummary.push({ round, l, r, len: curLen, x, verdict: 'в процессе...' });
+    const snapRounds = () => roundsSummary.map(item => ({ ...item }));
+
+    out.push({
+      arr: a.slice(), l, r, k, round, x, lt, mid, gt,
+      zones: makeZones(l, r, lt, mid, gt, false),
+      swapPair: null, line: 3, kind: 'round_start', branch: null, done: false, answer: null,
+      totalScanned, totalSwaps, rounds: snapRounds(),
+      note: `Раунд ${round}: активный отрезок [${l}..${r}] (длина ${curLen}). Выбираем опорный x = A[${pivIdx}] = ${x}. Запускаем 3-way Partition: lt=${lt}, mid=${mid}, gt=${gt}.`
+    });
+
+    while (mid <= gt) {
+      totalScanned++;
+      const val = a[mid];
+      if (val < x) {
+        const oldLt = lt, oldMid = mid;
+        const t = a[lt]; a[lt] = a[mid]; a[mid] = t;
+        totalSwaps++;
+        lt++; mid++;
+        out.push({
+          arr: a.slice(), l, r, k, round, x, lt, mid, gt,
+          zones: makeZones(l, r, lt, mid, gt, false),
+          swapPair: [oldLt, oldMid], line: 5, kind: 'part', branch: null, done: false, answer: null,
+          totalScanned, totalSwaps, rounds: snapRounds(),
+          note: `Раунд ${round} (Partition): A[${oldMid}] = ${val} < ${x} → swap(A[${oldLt}], A[${oldMid}]), lt → ${lt}, mid → ${mid}.`
+        });
+      } else if (val === x) {
+        const oldMid = mid;
+        mid++;
+        out.push({
+          arr: a.slice(), l, r, k, round, x, lt, mid, gt,
+          zones: makeZones(l, r, lt, mid, gt, false),
+          swapPair: null, line: 6, kind: 'part', branch: null, done: false, answer: null,
+          totalScanned, totalSwaps, rounds: snapRounds(),
+          note: `Раунд ${round} (Partition): A[${oldMid}] = ${val} == ${x} → оставляем в средней зоне, mid → ${mid}.`
+        });
+      } else {
+        const oldMid = mid, oldGt = gt;
+        const t = a[mid]; a[mid] = a[gt]; a[gt] = t;
+        totalSwaps++;
+        gt--;
+        out.push({
+          arr: a.slice(), l, r, k, round, x, lt, mid, gt,
+          zones: makeZones(l, r, lt, mid, gt, false),
+          swapPair: [oldMid, oldGt], line: 7, kind: 'part', branch: null, done: false, answer: null,
+          totalScanned, totalSwaps, rounds: snapRounds(),
+          note: `Раунд ${round} (Partition): A[${oldMid}] = ${val} > ${x} → swap(A[${oldMid}], A[${oldGt}]), gt → ${gt} (mid = ${mid} не сдвигаем).`
+        });
+      }
+    }
+
+    // Decision step!
+    if (k < lt) {
+      roundsSummary[roundsSummary.length - 1].verdict = `k=${k} < lt=${lt} → влево [${l}..${lt - 1}]`;
+      out.push({
+        arr: a.slice(), l, r, k, round, x, lt, mid: null, gt,
+        zones: makeZones(l, r, lt, gt + 1, gt, true),
+        swapPair: null, line: 8, kind: 'decision', branch: 'left', done: false, answer: null,
+        discardHint: [lt, r], keepHint: [l, lt - 1],
+        totalScanned, totalSwaps, rounds: snapRounds(),
+        note: `Раунд ${round} завершён: зоны <${x}: [${l}..${lt - 1}], ==${x}: [${lt}..${gt}], >${x}: ${gt < r ? '[' + (gt + 1) + '..' + r + ']' : '∅'}. Так как k = ${k} < lt = ${lt}, отбрасываем [${lt}..${r}] (≥ ${x}) и переходим ТОЛЬКО влево в [${l}..${lt - 1}]!`
+      });
+      r = lt - 1;
+    } else if (k > gt) {
+      roundsSummary[roundsSummary.length - 1].verdict = `k=${k} > gt=${gt} → вправо [${gt + 1}..${r}]`;
+      out.push({
+        arr: a.slice(), l, r, k, round, x, lt, mid: null, gt,
+        zones: makeZones(l, r, lt, gt + 1, gt, true),
+        swapPair: null, line: 9, kind: 'decision', branch: 'right', done: false, answer: null,
+        discardHint: [l, gt], keepHint: [gt + 1, r],
+        totalScanned, totalSwaps, rounds: snapRounds(),
+        note: `Раунд ${round} завершён: зоны <${x}: ${lt > l ? '[' + l + '..' + (lt - 1) + ']' : '∅'}, ==${x}: [${lt}..${gt}], >${x}: [${gt + 1}..${r}]. Так как k = ${k} > gt = ${gt}, отбрасываем [${l}..${gt}] (≤ ${x}) и переходим ТОЛЬКО вправо в [${gt + 1}..${r}]!`
+      });
+      l = gt + 1;
+    } else {
+      roundsSummary[roundsSummary.length - 1].verdict = `lt=${lt} ≤ k=${k} ≤ gt=${gt} → НАЙДЕНО (${x})!`;
+      out.push({
+        arr: a.slice(), l, r, k, round, x, lt, mid: null, gt,
+        zones: makeZones(l, r, lt, gt + 1, gt, true),
+        swapPair: null, line: 10, kind: 'found', branch: 'mid', done: true, answer: a[k],
+        totalScanned, totalSwaps, rounds: snapRounds(),
+        note: `НАЙДЕНО! В Раунде ${round} индекс k = ${k} попал прямо в блок == ${x} ([${lt}..${gt}])! Все элементы левее ${lt} строго < ${x}, а правее ${gt} строго > ${x} → ответ A[${k}] = ${a[k]}. Всего просмотрено ${totalScanned} эл. (${(totalScanned / n).toFixed(2)}·n).`
+      });
+      return out;
+    }
+  }
+
+  // Reached l == r == k
+  roundsSummary.push({ round: round + 1, l, r, len: 1, x: a[l], verdict: `l = r = k = ${k} → НАЙДЕНО (${a[l]})!` });
+  out.push({
+    arr: a.slice(), l, r, k, round: round + 1, x: a[l], lt: l, mid: null, gt: r,
+    zones: a.map((_, idx) => idx < l ? 'discL' : (idx > r ? 'discR' : 'eq')),
+    swapPair: null, line: 11, kind: 'found', branch: 'mid', done: true, answer: a[l],
+    totalScanned, totalSwaps, rounds: roundsSummary.map(item => ({ ...item })),
+    note: `НАЙДЕНО! Активный отрезок сузился до единственного элемента l = r = k = ${k}. По инварианту все элементы слева ≤ A[${k}] и все элементы справа ≥ A[${k}] → ответ A[${k}] = ${a[l]}. Всего просмотрено ${totalScanned} эл. (${(totalScanned / n).toFixed(2)}·n).`
+  });
+  return out;
+}
+
+const ZONE_STYLE = {
+  discL: { fill: "#0b1220", stroke: "#334155", text: "#64748b", opacity: 0.55 },
+  discR: { fill: "#0b1220", stroke: "#334155", text: "#64748b", opacity: 0.55 },
+  lt:    { fill: "#0c4a6e", stroke: "#38bdf8", text: "#e0f2fe", opacity: 1 },
+  eq:    { fill: "#064e3b", stroke: "#34d399", text: "#d1fae5", opacity: 1 },
+  gt:    { fill: "#4c1d24", stroke: "#fb7185", text: "#ffe4e6", opacity: 1 },
+  unk:   { fill: "#1e293b", stroke: "#64748b", text: "#e2e8f0", opacity: 1 }
+};
+
+let curScenario = 0;
+let steps = [];
+let step = 0;
+
+function selectScenario(idx) {
+  curScenario = idx;
+  const sc = SCENARIOS[curScenario];
+  steps = buildQuickSelectSteps(sc.arr, sc.k, sc.pivRule);
+  step = 0;
+  renderTabs();
+  render();
+}
+
+function renderTabs() {
+  document.getElementById('presetTabs').innerHTML = SCENARIOS.map((sc, i) =>
+    `<button class="tab ${i === curScenario ? 'active' : ''}" onclick="selectScenario(${i})">${sc.name}</button>`
+  ).join('');
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(steps.length - 1, s));
+  render();
+}
+
+function jumpNextRound() {
+  for (let i = step + 1; i < steps.length; i++) {
+    if (steps[i].kind === 'decision' || steps[i].kind === 'found' || steps[i].kind === 'round_start') {
+      go(i);
+      return;
+    }
+  }
+  go(steps.length - 1);
+}
+
+function renderSvg(st) {
+  const svg = document.getElementById('arraySvg');
+  const n = st.arr.length;
+  const W = 680;
+  const padX = 24;
+  const gap = 8;
+  const boxW = Math.min(58, Math.floor((W - 2 * padX - (n - 1) * gap) / n));
+  const totalW = n * boxW + (n - 1) * gap;
+  const startX = Math.floor((W - totalW) / 2);
+  const boxY = 104;
+  const boxH = 54;
+  const cellX = (idx) => startX + idx * (boxW + gap);
+  const cellCX = (idx) => cellX(idx) + boxW / 2;
+
+  let html = '';
+
+  // Active subarray highlight backdrop [l..r]
+  const actX1 = cellX(st.l) - 6;
+  const actX2 = cellX(st.r) + boxW + 6;
+  html += `<rect x="${actX1}" y="${boxY - 12}" width="${actX2 - actX1}" height="${boxH + 34}" rx="12" fill="#38bdf80e" stroke="${st.done ? '#34d399' : '#38bdf8'}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+
+  // Target k column beacon
+  const kx = cellCX(st.k);
+  html += `<rect x="${kx - 28}" y="8" width="56" height="22" rx="6" fill="#451a03" stroke="#fbbf24" stroke-width="1.6"/>`;
+  html += `<text x="${kx}" y="23" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="800">★ k = ${st.k}</text>`;
+  html += `<line x1="${kx}" y1="30" x2="${kx}" y2="${boxY - 14}" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+
+  // Decision brackets (keep vs discard)
+  if (st.kind === 'decision' && st.keepHint && st.discardHint) {
+    const [kl, kr] = st.keepHint;
+    const [dl, dr] = st.discardHint;
+    html += drawTopBracket(cellX(kl), cellX(kr) + boxW, 56, "#34d399", `идём сюда [${kl}..${kr}]`);
+    html += drawTopBracket(cellX(dl), cellX(dr) + boxW, 56, "#fb7185", `отбросить [${dl}..${dr}]`);
+  } else if (st.kind === 'found') {
+    html += drawTopBracket(cellX(st.lt), cellX(st.gt) + boxW, 56, "#34d399", `ОТВЕТ A[${st.k}] = ${st.answer}!`);
+  } else if (st.swapPair) {
+    const [u, v] = st.swapPair;
+    const x1 = cellCX(u), x2 = cellCX(v);
+    if (u === v) {
+      html += `<path d="M ${x1 - 9} ${boxY - 4} C ${x1 - 12} ${boxY - 30}, ${x1 + 12} ${boxY - 30}, ${x1 + 9} ${boxY - 4}" fill="none" stroke="#fbbf24" stroke-width="2"/>`;
+      html += `<text x="${x1}" y="${boxY - 32}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">swap(${u},${v})</text>`;
+    } else {
+      const mx = (x1 + x2) / 2;
+      const ay = Math.max(44, boxY - 30 - Math.abs(v - u) * 3.5);
+      html += `<path d="M ${x1} ${boxY - 4} Q ${mx} ${ay} ${x2} ${boxY - 4}" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="4 3"/>`;
+      html += `<circle cx="${x1}" cy="${boxY - 4}" r="3.2" fill="#fbbf24"/>`;
+      html += `<circle cx="${x2}" cy="${boxY - 4}" r="3.2" fill="#fbbf24"/>`;
+      html += `<rect x="${mx - 38}" y="${ay - 7}" width="76" height="16" rx="4" fill="#0f172a" stroke="#fbbf24" stroke-width="1"/>`;
+      html += `<text x="${mx}" y="${ay + 4.5}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700">swap(${u},${v})</text>`;
+    }
+  } else {
+    html += drawTopBracket(cellX(st.l), cellX(st.r) + boxW, 58, "#38bdf8", `активный отрезок [${st.l}..${st.r}] (дл. ${st.r - st.l + 1})`);
+  }
+
+  // Draw cells
+  for (let idx = 0; idx < n; idx++) {
+    const x = cellX(idx);
+    const zName = st.zones[idx];
+    const z = ZONE_STYLE[zName] || ZONE_STYLE.unk;
+    const isTarget = (idx === st.k);
+    const isSwapped = st.swapPair && (st.swapPair[0] === idx || st.swapPair[1] === idx);
+    const isFoundCell = st.done && isTarget;
+    const strokeCol = isFoundCell ? "#34d399" : (isSwapped ? "#fbbf24" : (isTarget ? "#fbbf24" : z.stroke));
+    const sw = (isFoundCell || isSwapped) ? 3.2 : (isTarget ? 2.6 : 1.6);
+
+    html += `<g opacity="${z.opacity}">`;
+    html += `<rect x="${x}" y="${boxY}" width="${boxW}" height="${boxH}" rx="8" fill="${z.fill}" stroke="${strokeCol}" stroke-width="${sw}"/>`;
+    if (zName === 'discL' || zName === 'discR') {
+      html += `<line x1="${x + 6}" y1="${boxY + boxH - 6}" x2="${x + boxW - 6}" y2="${boxY + 6}" stroke="#475569" stroke-width="1.2" opacity="0.65"/>`;
+    }
+    html += `<text x="${x + boxW / 2}" y="${boxY + 33}" text-anchor="middle" fill="${z.text}" font-size="20" font-weight="800">${st.arr[idx]}</text>`;
+    html += `<text x="${x + boxW / 2}" y="${boxY + boxH + 16}" text-anchor="middle" fill="${isTarget ? '#fbbf24' : '#94a3b8'}" font-size="11.5" font-weight="${isTarget ? '800' : '600'}">${idx}</text>`;
+    html += `</g>`;
+  }
+
+  // Pointers below cells
+  const ptrMap = {};
+  const addPtr = (name, val, col) => {
+    if (val === null || val === undefined) return;
+    const key = String(val);
+    if (!ptrMap[key]) ptrMap[key] = [];
+    ptrMap[key].push({ name, col });
+  };
+  addPtr('l', st.l, '#94a3b8');
+  addPtr('r', st.r, '#94a3b8');
+  if (st.lt !== null) addPtr('lt', st.lt, '#38bdf8');
+  if (st.mid !== null) addPtr('mid', st.mid, '#fbbf24');
+  if (st.gt !== null) addPtr('gt', st.gt, '#fb7185');
+
+  Object.entries(ptrMap).forEach(([idxStr, items]) => {
+    const idx = Number(idxStr);
+    const cx = idx < 0 ? startX - 18 : (idx >= n ? startX + totalW + 18 : cellCX(idx));
+    const baseY = boxY + boxH + 30;
+    if (idx >= 0 && idx < n) {
+      html += `<line x1="${cx}" y1="${baseY - 9}" x2="${cx}" y2="${baseY - 1}" stroke="#64748b" stroke-width="1.4"/>`;
+    }
+    items.forEach((p, row) => {
+      const y = baseY + row * 21;
+      const lbl = `${p.name}=${idx}`;
+      const w = Math.max(38, lbl.length * 7.2 + 10);
+      html += `<rect x="${cx - w / 2}" y="${y}" width="${w}" height="18" rx="4" fill="${p.col}22" stroke="${p.col}" stroke-width="1.3"/>`;
+      html += `<text x="${cx}" y="${y + 12.5}" text-anchor="middle" fill="${p.col}" font-size="10.5" font-weight="800">${lbl}</text>`;
+    });
+  });
+
+  svg.innerHTML = html;
+}
+
+function drawTopBracket(x1, x2, y, color, text) {
+  const mx = (x1 + x2) / 2;
+  let s = `<path d="M ${x1 + 2} ${y + 11} L ${x1 + 2} ${y + 5} L ${x2 - 2} ${y + 5} L ${x2 - 2} ${y + 11}" fill="none" stroke="${color}" stroke-width="1.9"/>`;
+  s += `<text x="${mx}" y="${y}" text-anchor="middle" fill="${color}" font-size="10.5" font-weight="700">${text}</text>`;
+  return s;
+}
+
+function renderRoundsHistory(st) {
+  const n = st.arr.length;
+  const kPct = ((st.k + 0.5) / n) * 100;
+  if (!st.rounds.length) {
+    document.getElementById('roundsHist').innerHTML = `<div style="color:#64748b;font-size:0.82rem">Нажмите «Шаг вперёд →», чтобы начать Раунд 1.</div>`;
+    return;
+  }
+  document.getElementById('roundsHist').innerHTML = st.rounds.map((rd, idx) => {
+    const isCur = idx === st.rounds.length - 1;
+    const leftPct = (rd.l / n) * 100;
+    const widthPct = (rd.len / n) * 100;
+    const barCol = (st.done && isCur) ? '#34d399' : (isCur ? '#38bdf8' : '#475569');
+    return `
+      <div class="round-row" style="opacity:${isCur ? 1 : 0.72}">
+        <div style="font-weight:700;color:${isCur ? '#f8fafc' : '#94a3b8'}">Р${rd.round} [${rd.l}..${rd.r}]</div>
+        <div class="track">
+          <div class="track-active" style="left:${leftPct}%;width:${widthPct}%;background:${barCol}"></div>
+          <div class="track-k" style="left:${kPct}%" title="k=${st.k}"></div>
+        </div>
+        <div style="text-align:right;color:${isCur ? '#fbbf24' : '#94a3b8'};font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${rd.verdict}">x=${rd.x}, дл.${rd.len}</div>
+      </div>`;
+  }).join('');
+}
+
+function render() {
+  const st = steps[step];
+  const n = st.arr.length;
+  document.getElementById('stageTitle').innerHTML =
+    `Поиск k = ${st.k} <span class="badge" style="background:#fbbf2422;color:#fbbf24">${st.k + 1}-я статистика (1-инд.)</span>` +
+    (st.round > 0 ? `<span class="badge" style="background:#38bdf822;color:#38bdf8">Раунд ${st.round}, x = ${st.x}</span>` : '');
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnNextRound').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  renderSvg(st);
+  renderRoundsHistory(st);
+
+  // Code highlight
+  document.getElementById('codeBox').innerHTML = CODE_LINES.map((txt, idx) => {
+    let cls = 'code-line';
+    if (idx === st.line) {
+      if (st.done) cls += ' hl-ok';
+      else if (st.kind === 'decision') cls += ' hl-amber';
+      else cls += ' hl';
+    }
+    return `<div class="${cls}">${txt.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
+  }).join('');
+
+  // Branch decision cards
+  const ltStr = st.lt !== null ? st.lt : '?';
+  const gtStr = st.gt !== null ? st.gt : '?';
+  document.getElementById('branchGrid').innerHTML = `
+    <div class="bcell ${st.branch === 'left' ? 'active-left' : ''}">k &lt; lt (${st.k} &lt; ${ltStr})<br/>→ влево [l, lt-1]</div>
+    <div class="bcell ${st.branch === 'mid' ? 'active-mid' : ''}">lt ≤ k ≤ gt<br/>→ НАЙДЕНО!</div>
+    <div class="bcell ${st.branch === 'right' ? 'active-right' : ''}">k &gt; gt (${st.k} &gt; ${gtStr})<br/>→ вправо [gt+1, r]</div>
+  `;
+
+  const ex = document.getElementById('explainBox');
+  ex.className = 'explain' + (st.done ? ' ok' : (st.kind === 'decision' ? ' branch' : ''));
+  ex.textContent = st.note;
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Активный отрезок</div><div class="v">[${st.l}..${st.r}] (дл. ${st.r - st.l + 1})</div></div>
+    <div class="metric"><div class="k">Просмотрено элементов</div><div class="v">${st.totalScanned} (${(st.totalScanned / n).toFixed(2)}·n)</div></div>
+    <div class="metric"><div class="k">Обмены (swap)</div><div class="v">${st.totalSwaps}</div></div>
+    <div class="metric"><div class="k">Доп. память (итеративно)</div><div class="v" style="color:#34d399">Θ(1) без стека</div></div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(steps.length - 1);
+  if (e.key === ' ') { e.preventDefault(); jumpNextRound(); }
+});
+
+selectScenario(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>04. Маршрутизация и изменение PDU</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--b:#334155;--t:#e2e8f0;--m:#94a3b8;--a:#38bdf8;--g:#34d399;--y:#fbbf24;--r:#fb7185}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);padding:20px;line-height:1.5}
+  .w{max-width:980px;margin:0 auto}h1{margin:0 0 6px;font-size:1.35rem}.sub{color:var(--m);margin:0 0 12px;font-size:.9rem}
+  .ctrl{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  button.c{background:var(--panel);border:1px solid var(--b);color:var(--t);padding:7px 12px;border-radius:7px;cursor:pointer;font-weight:600}
+  button.c:disabled{opacity:.4}
+  .card{background:var(--panel);border:1px solid var(--b);border-radius:12px;padding:16px}
+  .topo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 20px}
+  .node{background:#0b1220;border:2px solid var(--b);border-radius:10px;padding:10px 12px;text-align:center;min-width:140px;font-size:.82rem}
+  .node.on{border-color:var(--a);box-shadow:0 0 14px #38bdf844}
+  .link{flex:1;height:4px;background:var(--b);position:relative;border-radius:2px}.link.on{background:var(--y)}
+  table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}
+  th,td{border:1px solid var(--b);padding:8px 10px;text-align:left}th{background:#0b1220;color:var(--a)}
+  .chg{background:#422006;color:#fde68a;font-weight:700}.same{color:#cbd5e1}
+  .exp{background:#0b1220;border-left:4px solid var(--a);padding:10px 12px;border-radius:6px;margin-top:12px}
+</style></head><body><div class="w">
+<h1>04. Путь пакета через маршрутизаторы: что меняется в PDU</h1>
+<p class="sub">Маршрут PC1 (10.0.1.10) → R1 → R2 → PC2 (10.0.2.20) без NAT. Жёлтым подсвечены поля, изменившиеся на текущем шаге.</p>
+<div class="ctrl">
+  <button class="c" id="b0" onclick="go(0)">⏮</button><button class="c" id="bp" onclick="go(st-1)">← Шаг назад</button>
+  <button class="c" id="bn" onclick="go(st+1)">Шаг вперёд →</button><button class="c" id="bl" onclick="go(5)">⏭</button>
+  <span id="pr" style="margin-left:auto;color:#38bdf8;font-weight:700"></span>
+</div>
+<div class="card">
+  <div class="topo" id="topo"></div>
+  <table><thead><tr><th>Уровень (PDU)</th><th>Поле</th><th>Значение</th><th>Статус</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="exp" id="exp"></div>
+</div></div><script>
+const NODES=[
+  {n:'PC1',ip:'10.0.1.10/24',mac:'AA:11'},
+  {n:'R1',ip:'eth0: 10.0.1.1\neth1: 172.16.0.1',mac:'BB:01 / BB:02'},
+  {n:'R2',ip:'eth0: 172.16.0.2\neth1: 10.0.2.1',mac:'CC:01 / CC:02'},
+  {n:'PC2',ip:'10.0.2.20/24',mac:'DD:22'}
+];
+const STEPS=[
+  {at:0,lk:-1,sm:'AA:11',dm:'BB:01',si:'10.0.1.10',di:'10.0.2.20',ttl:'64',cs:'0x1A2B',sp:'51514',dp:'443',ch:[],t:'Шаг 1 (PC1): 10.0.2.20 не в своей сети 10.0.1.0/24. PC1 по ARP узнаёт MAC шлюза R1 (BB:01) и инкапсулирует пакет (TTL = 64).'},
+  {at:1,lk:0,sm:'AA:11',dm:'BB:01',si:'10.0.1.10',di:'10.0.2.20',ttl:'64',cs:'0x1A2B',sp:'51514',dp:'443',ch:['lk'],t:'Шаг 2 (канал PC1 → R1): Кадр Ethernet доходит до R1. R1 проверяет FCS (CRC) и снимает заголовок L2.'},
+  {at:1,lk:-1,sm:'BB:02',dm:'CC:01',si:'10.0.1.10',di:'10.0.2.20',ttl:'63',cs:'0x1B2B',sp:'51514',dp:'443',ch:['sm','dm','ttl','cs'],t:'Шаг 3 (R1 маршрутизирует): TTL уменьшается 64 → 63 (при 0 пакет был бы отброшен с ICMP Time Exceeded!), пересчитывается IP-checksum. По Longest Prefix Match next-hop = R2 (172.16.0.2). Создаётся НОВЫЙ кадр L2: Src MAC = BB:02, Dst MAC = CC:01. IP и порты не тронуты!'},
+  {at:2,lk:1,sm:'BB:02',dm:'CC:01',si:'10.0.1.10',di:'10.0.2.20',ttl:'63',cs:'0x1B2B',sp:'51514',dp:'443',ch:['lk'],t:'Шаг 4 (канал R1 → R2): Кадр передаётся по транзитной сети 172.16.0.0/30 до R2. R2 снимает заголовок L2.'},
+  {at:2,lk:-1,sm:'CC:02',dm:'DD:22',si:'10.0.1.10',di:'10.0.2.20',ttl:'62',cs:'0x1C2B',sp:'51514',dp:'443',ch:['sm','dm','ttl','cs'],t:'Шаг 5 (R2 маршрутизирует): TTL 63 → 62, пересчёт checksum. Сеть 10.0.2.0/24 подключена напрямую к eth1! По ARP берём MAC PC2 (DD:22). Новый кадр L2: Src MAC = CC:02, Dst MAC = DD:22.'},
+  {at:3,lk:2,sm:'CC:02',dm:'DD:22',si:'10.0.1.10',di:'10.0.2.20',ttl:'62',cs:'0x1C2B',sp:'51514',dp:'443',ch:[],t:'Шаг 6 (PC2): Dst MAC = DD:22 и Dst IP = 10.0.2.20 совпадают! PC2 декапсулирует кадр → пакет → TCP-сегмент (порт 443) → отдаёт данные приложению. Итог: на каждом хопе менялись MAC, TTL, IP-checksum (и FCS L2); IP, порты и данные не менялись!'}
+];
+let st=0;function go(s){st=Math.max(0,Math.min(5,s));render();}
+function render(){
+  const s=STEPS[st];
+  document.getElementById('pr').textContent=`Шаг ${st+1} / 6`;
+  document.getElementById('b0').disabled=st===0;document.getElementById('bp').disabled=st===0;
+  document.getElementById('bn').disabled=st===5;document.getElementById('bl').disabled=st===5;
+  let th='';
+  NODES.forEach((nd,i)=>{
+    th+=`<div class="node ${i===s.at?'on':''}"><strong>${nd.n}</strong><br><span style="color:#94a3b8;white-space:pre-line">${nd.ip}</span><br><span style="color:#fde68a">MAC: ${nd.mac}</span></div>`;
+    if(i<3)th+=`<div class="link ${i===s.lk?'on':''}"></div>`;
+  });
+  document.getElementById('topo').innerHTML=th;
+  const rows=[
+    ['L2 (Кадр)','Src MAC / Dst MAC',`${s.sm} → ${s.dm}`,s.ch.includes('sm')?'ИЗМЕНЕНО (новый хоп)':'без изменений'],
+    ['L3 (Пакет)','Src IP / Dst IP',`${s.si} → ${s.di}`,'не меняется (без NAT)'],
+    ['L3 (Пакет)','TTL',s.ttl,s.ch.includes('ttl')?'ИЗМЕНЕНО (−1)':'без изменений'],
+    ['L3 (Пакет)','Header Checksum',s.cs,s.ch.includes('cs')?'ПЕРЕСЧИТАНО':'без изменений'],
+    ['L4 (Сегмент)','Src Port / Dst Port',`${s.sp} → ${s.dp}`,'не меняется (end-to-end)'],
+    ['L7 (Данные)','Payload','HTTP/TLS данные','не меняется']
+  ];
+  document.getElementById('tb').innerHTML=rows.map(r=>{
+    const c=r[3].startsWith('ИЗМ')||r[3].startsWith('ПЕР');
+    return `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="${c?'chg':'same'}" style="font-family:ui-monospace,monospace">${r[2]}</td><td class="${c?'chg':'same'}">${r[3]}</td></tr>`;
+  }).join('');
+  document.getElementById('exp').textContent=s.t;
+}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(st+1);if(e.key==='ArrowLeft')go(st-1);});
+render();
+</script></body></html>

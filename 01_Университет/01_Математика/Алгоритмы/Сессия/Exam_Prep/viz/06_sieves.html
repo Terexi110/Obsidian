@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06. Классическое и линейное решето Эратосфена — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: var(--accent); }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .sub-toggle { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .pill-btn { background: var(--panel); border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 999px; cursor: pointer; font-size: 0.8rem; font-weight: 700; }
+  .pill-btn.active { background: #1e3a8a; border-color: var(--accent); color: #f8fafc; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } .sub-toggle { margin-left: 0; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (max-width: 600px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .metric .k { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.04rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, monospace; }
+  .metric.ok { border-color: var(--green); background: #063529; }
+  .metric.warn { border-color: var(--amber); background: #2d1c06; }
+  .metric.bad { border-color: var(--rose); background: #3b0a18; }
+  .metric.vio { border-color: var(--violet); background: #24104b; }
+
+  .sieve-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-bottom: 12px; }
+  @media (max-width: 560px) { .sieve-grid { grid-template-columns: repeat(5, 1fr); } }
+  .cell { background: #0b1220; border: 2px solid var(--border); border-radius: 9px; padding: 6px 4px; text-align: center; position: relative; min-height: 64px; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: 0.18s; font-family: ui-monospace, monospace; }
+  .cell .num { font-size: 1.05rem; font-weight: 800; line-height: 1.15; }
+  .cell .subtxt { font-size: 0.68rem; color: var(--muted); margin-top: 2px; line-height: 1.15; }
+  .cell .badge { position: absolute; top: 3px; right: 4px; font-size: 0.65rem; font-weight: 800; padding: 1px 4px; border-radius: 4px; }
+
+  /* Classic sieve states */
+  .cell.one { opacity: 0.4; border-style: dashed; }
+  .cell.prime-found { border-color: var(--green); background: #064e3b; color: #ecfdf5; }
+  .cell.prime-cur { border-color: var(--green); background: #047857; box-shadow: 0 0 12px #34d39977; transform: scale(1.04); }
+  .cell.comp-1 { border-color: #475569; background: #131d31; color: #94a3b8; }
+  .cell.comp-2 { border-color: var(--amber); background: #3b2406; color: #fde68a; }
+  .cell.comp-3 { border-color: var(--rose); background: #4c0519; color: #fecdd3; }
+  .cell.hit-now { border-color: var(--accent); background: #0c4a6e; color: #f8fafc; box-shadow: 0 0 12px #38bdf877; transform: scale(1.05); }
+  .cell.hit-dup { border-color: var(--rose); background: #881337; color: #fff1f2; box-shadow: 0 0 14px #fb718599; transform: scale(1.06); }
+  .cell.skip-cur { border-color: var(--amber); background: #422006; }
+
+  /* Linear sieve states */
+  .cell.lin-i { border-color: var(--violet); box-shadow: 0 0 12px #a78bfa88; }
+  .cell.lin-prime { border-color: var(--green); background: #064e3b; color: #d1fae5; }
+  .cell.lin-comp { border-color: #3b5270; background: #122036; color: #cbd5e1; }
+  .cell.lin-write { border-color: var(--accent); background: #075985; color: #f0f9ff; box-shadow: 0 0 14px #38bdf888; transform: scale(1.06); }
+  .cell.lin-forbid { border-color: var(--rose); border-style: dashed; background: #3b0a18; color: #fda4af; box-shadow: 0 0 10px #fb718566; }
+
+  .primes-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; }
+  .primes-title { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; margin-bottom: 6px; }
+  .primes-list { display: flex; flex-wrap: wrap; gap: 6px; font-family: ui-monospace, monospace; min-height: 28px; align-items: center; }
+  .pchip { padding: 3px 9px; border-radius: 6px; font-size: 0.86rem; font-weight: 700; border: 1.5px solid var(--green); background: #064e3b; color: #d1fae5; }
+  .pchip.p-cur { border-color: var(--accent); background: #0284c7; color: #fff; transform: scale(1.08); }
+  .pchip.p-break { border-color: var(--rose); background: #9f1239; color: #fff; box-shadow: 0 0 10px #fb718588; }
+  .pchip.p-bound { border-color: var(--amber); background: #92400e; color: #fef3c7; }
+
+  .banner { padding: 9px 12px; border-radius: 8px; font-weight: 700; font-size: 0.88rem; margin-bottom: 10px; display: none; font-family: ui-monospace, monospace; }
+  .banner.show { display: block; }
+  .banner.rose { background: #4c0519; border: 1.5px solid var(--rose); color: #ffe4e6; }
+  .banner.amber { background: #422006; border: 1.5px solid var(--amber); color: #fef3c7; }
+  .banner.green { background: #064e3b; border: 1.5px solid var(--green); color: #d1fae5; }
+
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; font-size: 0.9rem; }
+  .explain.rose { border-left-color: var(--rose); }
+  .explain.amber { border-left-color: var(--amber); }
+  .explain.green { border-left-color: var(--green); }
+
+  .code { background: #0b1220; border: 1px solid var(--border); border-radius: 9px; padding: 10px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.81rem; line-height: 1.55; overflow-x: auto; }
+  .cl { padding: 1px 12px; white-space: pre; color: #cbd5e1; border-left: 3px solid transparent; }
+  .cl.act { background: #172554; border-left-color: var(--accent); color: #f8fafc; font-weight: 700; }
+  .cl.act-ok { background: #064e3b; border-left-color: var(--green); color: #ecfdf5; font-weight: 700; }
+  .cl.act-warn { background: #422006; border-left-color: var(--amber); color: #fef3c7; font-weight: 700; }
+  .cl.act-stop { background: #4c0519; border-left-color: var(--rose); color: #ffe4e6; font-weight: 700; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 0.78rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>06. Классическое и линейное решето Эратосфена</h1>
+  <p class="sub">Сравнение повторных вычёркиваний в классическом решете O(n log log n) и канонической единственной пометки через lp[i] в линейном решете Θ(n).</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. Классическое решето (n = 30) — повторные вычёркивания</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. Линейное решето Эратосфена — lp[i] и break</button>
+    <div class="sub-toggle" id="linToggle" style="display:none">
+      <span style="font-size:0.78rem;color:var(--muted)">Размер n:</span>
+      <button class="pill-btn active" id="linN30" onclick="setLinearN(30)">n = 30 (сравн. + p=5&gt;lp[9])</button>
+      <button class="pill-btn" id="linN24" onclick="setLinearN(24)">n = 24 (как в таблице)</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2>
+        <span id="stageTitle">Сетка решета</span>
+        <span id="stageSub" style="font-size:0.8rem;color:var(--muted);font-family:ui-monospace,monospace"></span>
+      </h2>
+      <div class="metric-grid" id="metrics"></div>
+      <div class="banner" id="banner"></div>
+      <div class="sieve-grid" id="sieveGrid"></div>
+      <div class="primes-bar" id="primesBar" style="display:none">
+        <div class="primes-title" id="primesTitle">Список найденных простых primes[]</div>
+        <div class="primes-list" id="primesList"></div>
+      </div>
+      <div class="explain" id="explainBox"></div>
+      <div class="legend" id="legendBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="codeTitle">Псевдокод</h2>
+      <div class="code" id="codeBlock"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.<br>На вкладке 2 обратите внимание на красные шаги <b>BREAK: p &gt; lp[i]</b> — именно они гарантируют <b>0 повторных записей</b>.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const CLASSIC_CODE = [
+  "1. is_prime[0..n] = true",
+  "2. is_prime[0] = is_prime[1] = false",
+  "3. for i = 2 to n:",
+  "4.     if i * i > n: break",
+  "5.     if is_prime[i]:",
+  "6.         for j = i * i to n step i:",
+  "7.             is_prime[j] = false",
+  "8. return is_prime"
+];
+
+const LINEAR_CODE = [
+  "1. lp[0..n] = 0;  primes = []",
+  "2. for i = 2 to n:",
+  "3.     if lp[i] == 0:",
+  "4.         lp[i] = i",
+  "5.         primes.append(i)",
+  "6.     for p in primes:",
+  "7.         if p > lp[i] or i * p > n:",
+  "8.             break",
+  "9.         lp[i * p] = p",
+  "10. return lp, primes"
+];
+
+function buildClassicSteps(n) {
+  const steps = [];
+  const isP = Array(n + 1).fill(true);
+  isP[0] = isP[1] = false;
+  const hits = Array(n + 1).fill(0);
+  const hitBy = Array.from({length: n + 1}, () => []);
+  const confirmedPrimes = new Set();
+  let totalMarks = 0;
+  let dupMarks = 0;
+
+  const snap = (extra) => ({
+    n,
+    isP: [...isP],
+    hits: [...hits],
+    hitBy: hitBy.map(a => [...a]),
+    confirmedPrimes: new Set(confirmedPrimes),
+    totalMarks,
+    dupMarks,
+    ...extra
+  });
+
+  steps.push(snap({
+    curI: null, curJ: null, isDupNow: false, banner: null,
+    lines: [0, 1], lineCls: 'act', explainCls: '',
+    explain: `Старт классического решета для n = ${n}. Числа 0 и 1 помечены false, все числа 2..${n} изначально считаются потенциально простыми (true).`
+  }));
+
+  for (let i = 2; i <= n; i++) {
+    if (i * i > n) {
+      for (let x = 2; x <= n; x++) if (isP[x]) confirmedPrimes.add(x);
+      steps.push(snap({
+        curI: i, curJ: null, isDupNow: false,
+        banner: { cls: 'amber', text: `СТОП: i = ${i}, i² = ${i*i} > ${n} — все составные ≤ ${n} уже вычеркнуты!` },
+        lines: [2, 3], lineCls: 'act-warn', explainCls: 'amber',
+        explain: `При i = ${i} имеем i² = ${i*i} > ${n}. Любое составное число ≤ ${n} имеет простой делитель ≤ √${n} < ${i}, значит все оставшиеся невычеркнутые числа — простые!`
+      }));
+      break;
+    }
+
+    if (!isP[i]) {
+      steps.push(snap({
+        curI: i, curJ: null, isDupNow: false, banner: null,
+        lines: [2, 4], lineCls: 'act-warn', explainCls: 'amber',
+        explain: `i = ${i}: уже вычеркнуто ранее (делителями: ${hitBy[i].join(', ')}). Все кратные ${i} уже вычеркнуты его простыми делителями — пропускаем!`
+      }));
+      continue;
+    }
+
+    confirmedPrimes.add(i);
+    steps.push(snap({
+      curI: i, curJ: null, isDupNow: false,
+      banner: { cls: 'green', text: `Найдено простое p = ${i}! Начинаем вычёркивать с p² = ${i*i} с шагом ${i}.` },
+      lines: [4, 5], lineCls: 'act-ok', explainCls: 'green',
+      explain: `i = ${i} не вычеркнуто ⇒ ${i} — простое число! Меньшие кратные ${i}·t (t < ${i}) уже вычеркнуты меньшими простыми, поэтому начинаем сразу с j = ${i}² = ${i*i}.`
+    }));
+
+    for (let j = i * i; j <= n; j += i) {
+      const wasFalse = !isP[j];
+      isP[j] = false;
+      hits[j]++;
+      hitBy[j].push(i);
+      totalMarks++;
+      if (wasFalse) dupMarks++;
+
+      steps.push(snap({
+        curI: i, curJ: j, isDupNow: wasFalse,
+        banner: wasFalse
+          ? { cls: 'rose', text: `ПОВТОРНОЕ ВЫЧЁРКИВАНИЕ! Число ${j} помечается уже в ${hits[j]}-й раз (делители: ${hitBy[j].join(', ')})` }
+          : null,
+        lines: [5, 6], lineCls: wasFalse ? 'act-stop' : 'act', explainCls: wasFalse ? 'rose' : '',
+        explain: wasFalse
+          ? `p = ${i}, j = ${j}: ЛИШНЯЯ ОПЕРАЦИЯ! Число ${j} уже было вычеркнуто раньше (${hitBy[j].slice(0, -1).join(', ')}), а теперь перезаписывается ${hits[j]}-й раз.`
+          : `p = ${i}, j = ${j}: вычёркиваем составное ${j} = ${i}·${j/i} (1-е вычёркивание).`
+      }));
+    }
+  }
+
+  const comps = n - 1 - confirmedPrimes.size;
+  steps.push(snap({
+    curI: null, curJ: null, isDupNow: false,
+    banner: { cls: 'green', text: `Итог (n = ${n}): ${confirmedPrimes.size} простых, ${comps} составных, но сделано ${totalMarks} вычёркиваний (${dupMarks} лишних повторов!).` },
+    lines: [7], lineCls: 'act-ok', explainCls: 'green',
+    explain: `Готово! Простые ≤ ${n}: [${[...confirmedPrimes].sort((a,b)=>a-b).join(', ')}]. На ${comps} составных чисел классическое решето потратило ${totalMarks} записей (из них ${dupMarks} повторных; число 30 вычеркнуто 3 раза — для p = 2, 3, 5). Переключитесь на вкладку 2, чтобы увидеть 0 повторов в линейном решете!`
+  }));
+
+  return steps;
+}
+
+function buildLinearSteps(n) {
+  const steps = [];
+  const lp = Array(n + 1).fill(0);
+  const src = Array(n + 1).fill('');
+  const primes = [];
+  let writes = 0;
+  let breaksLp = 0;
+
+  const snap = (extra) => ({
+    n,
+    lp: [...lp],
+    src: [...src],
+    primes: [...primes],
+    writes,
+    breaksLp,
+    ...extra
+  });
+
+  steps.push(snap({
+    curI: null, curP: null, writeX: null, forbidX: null, pChipState: '', banner: null,
+    lines: [0], lineCls: 'act', explainCls: '',
+    explain: `Старт линейного решета для n = ${n}. Массив lp[2..${n}] обнулён, список найденных простых primes = []. Каждое составное x получит свой наименьший простой делитель lp[x] ровно 1 раз.`
+  }));
+
+  const half = Math.floor(n / 2);
+
+  for (let i = 2; i <= half; i++) {
+    if (lp[i] === 0) {
+      lp[i] = i;
+      src[i] = 'простое';
+      primes.push(i);
+      steps.push(snap({
+        curI: i, curP: null, writeX: null, forbidX: null, pChipState: '',
+        banner: { cls: 'green', text: `i = ${i}: lp[${i}] == 0 ⇒ простое! Записываем lp[${i}] = ${i}, добавляем ${i} в primes.` },
+        lines: [1, 2, 3, 4], lineCls: 'act-ok', explainCls: 'green',
+        explain: `i = ${i}: ячейка lp[${i}] осталась 0, значит ${i} не имеет меньших простых делителей — это новое простое число. Полагаем lp[${i}] = ${i} и добавляем ${i} в конец primes.`
+      }));
+    }
+
+    for (let idx = 0; idx < primes.length; idx++) {
+      const p = primes[idx];
+      if (p > lp[i]) {
+        breaksLp++;
+        const prod = i * p;
+        const onBoard = prod <= n;
+        steps.push(snap({
+          curI: i, curP: p, writeX: null, forbidX: onBoard ? prod : null, pChipState: 'p-break',
+          banner: { cls: 'rose', text: `BREAK! p = ${p} > lp[${i}] = ${lp[i]} — немедленно прерываем внутренний цикл!` },
+          lines: [5, 6, 7], lineCls: 'act-stop', explainCls: 'rose',
+          explain: onBoard
+            ? `i = ${i} (lp[${i}] = ${lp[i]}), кандидат p = ${p}: срабатывает p > lp[i]! Если бы мы продолжили, то ошибочно записали бы lp[${prod}] = ${p}, хотя наименьший простой делитель ${prod} равен ${lp[i]} (${prod} будет корректно и единожды помечено позже как (${prod/lp[i]})·${lp[i]}!).`
+            : `i = ${i} (lp[${i}] = ${lp[i]}), кандидат p = ${p}: срабатывает p > lp[i] (и ${i}·${p} = ${prod} > ${n}). Выходим из внутреннего цикла!`
+        }));
+        break;
+      }
+      if (i * p > n) {
+        steps.push(snap({
+          curI: i, curP: p, writeX: null, forbidX: null, pChipState: 'p-bound',
+          banner: { cls: 'amber', text: `BREAK (граница): i·p = ${i}·${p} = ${i*p} > ${n}` },
+          lines: [5, 6, 7], lineCls: 'act-warn', explainCls: 'amber',
+          explain: `i = ${i} (lp[${i}] = ${lp[i]}), кандидат p = ${p} ≤ lp[${i}], но произведение ${i}·${p} = ${i*p} превышает n = ${n}. Все дальнейшие p ещё больше ⇒ break.`
+        }));
+        break;
+      }
+
+      const x = i * p;
+      lp[x] = p;
+      src[x] = `${i}×${p}`;
+      writes++;
+      const eqNote = (p === lp[i]) ? ` (p == lp[${i}]: это последний допустимый множитель для i = ${i}!)` : ` (p < lp[${i}])`;
+      steps.push(snap({
+        curI: i, curP: p, writeX: x, forbidX: null, pChipState: 'p-cur',
+        banner: null,
+        lines: [5, 6, 8], lineCls: 'act', explainCls: '',
+        explain: `i = ${i} (lp[${i}] = ${lp[i]}), p = ${p}: так как p ≤ lp[${i}], наименьший простой делитель произведения x = ${i}·${p} = ${x} равен именно ${p}! Записываем lp[${x}] = ${p} (1-й и единственный раз)${eqNote}.`
+      }));
+    }
+  }
+
+  // Sweep i = half + 1 .. n (where 2*i > n so inner loop breaks immediately)
+  const tailPrimes = [];
+  for (let i = half + 1; i <= n; i++) {
+    if (lp[i] === 0) {
+      lp[i] = i;
+      src[i] = 'простое';
+      primes.push(i);
+      tailPrimes.push(i);
+    }
+  }
+  steps.push(snap({
+    curI: null, curP: null, writeX: null, forbidX: null, pChipState: '',
+    banner: { cls: 'amber', text: `Финальный проход i = ${half + 1}..${n}: для всех этих i уже i·2 > ${n} ⇒ внутренний цикл сразу делает break!` },
+    lines: [1, 2, 3, 4, 6, 7], lineCls: 'act-warn', explainCls: 'amber',
+    explain: `Для i ∈ [${half + 1}..${n}] все составные числа уже имеют заполненный lp[i], а оставшиеся нули — это простые числа [${tailPrimes.join(', ')}]. Ставим им lp[i] = i и добавляем в primes; внутренний цикл для каждого i сразу прерывается на p = 2 (т. к. 2·i > ${n}).`
+  }));
+
+  const comps = n - 1 - primes.length;
+  steps.push(snap({
+    curI: null, curP: null, writeX: null, forbidX: null, pChipState: '',
+    banner: { cls: 'green', text: `Готово (n = ${n}): ${primes.length} простых, ${comps} составных, записей lp[i·p] = ${writes}, ПОВТОРОВ = 0!` },
+    lines: [9], lineCls: 'act-ok', explainCls: 'green',
+    explain: `Линейное решето завершено! Каждое из ${comps} составных чисел помечено ровно 1 раз своим наименьшим простым делителем lp[x] (условие p > lp[i] предотвратило дубликаты ${breaksLp} раз). Теперь любое x ≤ ${n} факторизуется за O(log x) делением на lp[x].`
+  }));
+
+  return steps;
+}
+
+const classicSteps = buildClassicSteps(30);
+const linearStepsMap = {
+  30: buildLinearSteps(30),
+  24: buildLinearSteps(24)
+};
+
+let activeTab = 0;
+let linearN = 30;
+let step = 0;
+
+function curSteps() {
+  return activeTab === 0 ? classicSteps : linearStepsMap[linearN];
+}
+
+function selectTab(idx) {
+  activeTab = idx;
+  step = 0;
+  document.getElementById('tab0').classList.toggle('active', idx === 0);
+  document.getElementById('tab1').classList.toggle('active', idx === 1);
+  document.getElementById('linToggle').style.display = idx === 1 ? 'flex' : 'none';
+  render();
+}
+
+function setLinearN(nVal) {
+  linearN = nVal;
+  step = 0;
+  document.getElementById('linN30').classList.toggle('active', nVal === 30);
+  document.getElementById('linN24').classList.toggle('active', nVal === 24);
+  render();
+}
+
+function go(s) {
+  const arr = curSteps();
+  step = Math.max(0, Math.min(arr.length - 1, s));
+  render();
+}
+
+function renderClassic(st) {
+  document.getElementById('stageTitle').textContent = `Классическое решето Эратосфена (n = ${st.n})`;
+  document.getElementById('stageSub').textContent = `√${st.n} ≈ ${Math.sqrt(st.n).toFixed(2)}`;
+  document.getElementById('primesBar').style.display = 'none';
+  document.getElementById('codeTitle').textContent = 'Псевдокод — ClassicSieve(n)';
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric ${st.curI ? 'ok' : ''}"><div class="k">Внешнее i (p)</div><div class="v">${st.curI ?? '—'}</div></div>
+    <div class="metric ${st.curJ ? (st.isDupNow ? 'bad' : 'ok') : ''}"><div class="k">Текущее j</div><div class="v">${st.curJ ?? '—'}</div></div>
+    <div class="metric"><div class="k">Всего вычёркиваний</div><div class="v">${st.totalMarks}</div></div>
+    <div class="metric ${st.dupMarks > 0 ? 'bad' : ''}"><div class="k">Повторных (лишних)</div><div class="v">${st.dupMarks}</div></div>
+  `;
+
+  let html = '';
+  for (let x = 1; x <= st.n; x++) {
+    let cls = 'cell';
+    let badge = '';
+    let sub = '';
+    if (x === 1) {
+      cls += ' one';
+      sub = 'не прост.';
+    } else if (x === st.curJ) {
+      cls += st.isDupNow ? ' hit-dup' : ' hit-now';
+      badge = `×${st.hits[x]}`;
+      sub = `p: ${st.hitBy[x].join(',')}`;
+    } else if (x === st.curI) {
+      cls += st.isP[x] ? ' prime-cur' : ' skip-cur';
+      sub = st.isP[x] ? 'акт. p' : 'пропуск';
+      if (st.hits[x] > 0) badge = `×${st.hits[x]}`;
+    } else if (!st.isP[x]) {
+      const h = st.hits[x];
+      cls += h >= 3 ? ' comp-3' : (h === 2 ? ' comp-2' : ' comp-1');
+      badge = `×${h}`;
+      sub = `p: ${st.hitBy[x].join(',')}`;
+    } else if (st.confirmedPrimes.has(x)) {
+      cls += ' prime-found';
+      sub = 'простое';
+    } else {
+      sub = 'true';
+    }
+    const bStyle = st.hits[x] >= 3 ? 'background:#be123c;color:#fff' : (st.hits[x] === 2 ? 'background:#b45309;color:#fef3c7' : 'background:#334155;color:#cbd5e1');
+    html += `<div class="${cls}">
+      ${badge ? `<span class="badge" style="${bStyle}">${badge}</span>` : ''}
+      <div class="num">${x}</div>
+      <div class="subtxt">${sub}</div>
+    </div>`;
+  }
+  document.getElementById('sieveGrid').innerHTML = html;
+
+  document.getElementById('legendBox').innerHTML = `
+    <span class="leg-item"><span class="dot" style="background:#064e3b;border-color:#34d399"></span>Простое</span>
+    <span class="leg-item"><span class="dot" style="background:#131d31;border-color:#475569"></span>Вычеркнуто ×1</span>
+    <span class="leg-item"><span class="dot" style="background:#3b2406;border-color:#fbbf24"></span>Повтор ×2</span>
+    <span class="leg-item"><span class="dot" style="background:#4c0519;border-color:#fb7185"></span>Повтор ×3</span>
+  `;
+
+  renderCode(CLASSIC_CODE, st.lines, st.lineCls);
+}
+
+function renderLinear(st) {
+  document.getElementById('stageTitle').textContent = `Линейное решето Эратосфена (n = ${st.n})`;
+  document.getElementById('stageSub').textContent = `массив lp[1..${st.n}]`;
+  document.getElementById('primesBar').style.display = 'block';
+  document.getElementById('codeTitle').textContent = 'Псевдокод — LinearSieve(n)';
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric ${st.curI ? 'vio' : ''}"><div class="k">Текущее i / lp[i]</div><div class="v">${st.curI ? `${st.curI} / ${st.lp[st.curI]}` : '—'}</div></div>
+    <div class="metric ${st.curP ? (st.pChipState === 'p-break' ? 'bad' : 'ok') : ''}"><div class="k">Текущее p</div><div class="v">${st.curP ?? '—'}</div></div>
+    <div class="metric ok"><div class="k">Записей lp[i·p]</div><div class="v">${st.writes}</div></div>
+    <div class="metric ok"><div class="k">Повторов</div><div class="v">0</div></div>
+  `;
+
+  let html = '';
+  for (let x = 1; x <= st.n; x++) {
+    let cls = 'cell';
+    let badge = '';
+    let sub = '';
+    if (x === 1) {
+      cls += ' one';
+      sub = '—';
+    } else {
+      if (x === st.forbidX) {
+        cls += ' lin-forbid';
+        sub = `${st.curI}×${st.curP} запрет!`;
+      } else if (x === st.writeX) {
+        cls += ' lin-write';
+        sub = `lp=${st.lp[x]} (${st.src[x]})`;
+        badge = '×1';
+      } else if (st.lp[x] === x) {
+        cls += ' lin-prime';
+        sub = `lp=${x}`;
+      } else if (st.lp[x] > 0) {
+        cls += ' lin-comp';
+        sub = `lp=${st.lp[x]} (${st.src[x]})`;
+        badge = '×1';
+      } else {
+        sub = 'lp=0';
+      }
+      if (x === st.curI) cls += ' lin-i';
+    }
+    html += `<div class="${cls}">
+      ${x === st.curI ? `<span class="badge" style="left:4px;right:auto;background:#7c3aed;color:#fff">i</span>` : ''}
+      ${badge ? `<span class="badge" style="background:#0369a1;color:#e0f2fe">${badge}</span>` : ''}
+      <div class="num">${x}</div>
+      <div class="subtxt">${sub}</div>
+    </div>`;
+  }
+  document.getElementById('sieveGrid').innerHTML = html;
+
+  document.getElementById('primesTitle').textContent = `Список primes[] (${st.primes.length} шт.) — перебираем p по возрастанию, пока p ≤ lp[i]`;
+  document.getElementById('primesList').innerHTML = st.primes.length === 0
+    ? `<span style="color:var(--muted);font-size:0.84rem">[] (пока пусто)</span>`
+    : st.primes.map(p => {
+        const extra = (p === st.curP) ? ` ${st.pChipState}` : '';
+        return `<span class="pchip${extra}">${p}</span>`;
+      }).join('');
+
+  document.getElementById('legendBox').innerHTML = `
+    <span class="leg-item"><span class="dot" style="background:#24104b;border-color:#a78bfa"></span>Текущее i</span>
+    <span class="leg-item"><span class="dot" style="background:#064e3b;border-color:#34d399"></span>Простое (lp[x]=x)</span>
+    <span class="leg-item"><span class="dot" style="background:#075985;border-color:#38bdf8"></span>Запись lp[i·p]=p</span>
+    <span class="leg-item"><span class="dot" style="background:#3b0a18;border-color:#fb7185;border-style:dashed"></span>Отсечено по p &gt; lp[i]</span>
+  `;
+
+  renderCode(LINEAR_CODE, st.lines, st.lineCls);
+}
+
+function renderCode(linesArr, activeIdxs, cls) {
+  document.getElementById('codeBlock').innerHTML = linesArr.map((line, idx) =>
+    `<div class="cl ${activeIdxs.includes(idx) ? cls : ''}">${line}</div>`
+  ).join('');
+}
+
+function render() {
+  const arr = curSteps();
+  const st = arr[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${arr.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === arr.length - 1;
+  document.getElementById('btnLast').disabled = step === arr.length - 1;
+
+  const ban = document.getElementById('banner');
+  if (st.banner) {
+    ban.className = `banner show ${st.banner.cls}`;
+    ban.textContent = st.banner.text;
+  } else {
+    ban.className = 'banner';
+    ban.textContent = '';
+  }
+
+  const exp = document.getElementById('explainBox');
+  exp.className = `explain ${st.explainCls || ''}`;
+  exp.textContent = st.explain;
+
+  if (activeTab === 0) renderClassic(st);
+  else renderLinear(st);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

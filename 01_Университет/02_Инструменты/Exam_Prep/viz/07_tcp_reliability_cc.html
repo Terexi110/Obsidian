@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>07. TCP: ACK, Fast Retransmit и cwnd</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--b:#334155;--t:#e2e8f0;--m:#94a3b8;--a:#38bdf8;--g:#34d399;--y:#fbbf24;--r:#fb7185}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);padding:20px;line-height:1.5}
+  .w{max-width:920px;margin:0 auto}h1{margin:0 0 6px;font-size:1.35rem}.sub{color:var(--m);margin:0 0 12px;font-size:.9rem}
+  .tabs,.ctrl{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .tab,button.c{background:var(--panel);border:1px solid var(--b);color:var(--t);padding:7px 12px;border-radius:7px;cursor:pointer;font-weight:600}
+  .tab.on{background:#0284c7;border-color:var(--a);color:#fff}button.c:disabled{opacity:.4}
+  .card{background:var(--panel);border:1px solid var(--b);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;background:#0b1220;border-radius:8px;border:1px solid var(--b)}
+  .exp{background:#0b1220;border-left:4px solid var(--a);padding:10px 12px;border-radius:6px;margin-top:12px}
+</style></head><body><div class="w">
+<h1>07. Надёжность TCP: 3 дубля ACK и управление перегрузкой (cwnd)</h1>
+<p class="sub">Вкладка 1: накопительный ACK и Fast Retransmit. Вкладка 2: Slow Start, ssthresh, Congestion Avoidance, 3 dup ACK vs RTO.</p>
+<div class="tabs"><button class="tab on" onclick="setM(0)">1. Накопительный ACK и 3 дубля</button><button class="tab" onclick="setM(1)">2. График cwnd (пила TCP)</button></div>
+<div class="ctrl">
+  <button class="c" id="b0" onclick="go(0)">⏮</button><button class="c" id="bp" onclick="go(st-1)">← Шаг назад</button>
+  <button class="c" id="bn" onclick="go(st+1)">Шаг вперёд →</button><button class="c" id="bl" onclick="go(len()-1)">⏭</button>
+  <span id="pr" style="margin-left:auto;color:#38bdf8;font-weight:700"></span>
+</div>
+<div class="card"><svg id="svg" viewBox="0 0 760 280"></svg><div class="exp" id="exp"></div></div>
+</div><script>
+const A=[
+  {segs:['1001–2000 ✓','2001–3000 ✗ (потерян!)','3001–4000 (ждёт)','4001–5000 (ждёт)','5001–6000 (ждёт)'],ack:'ack = 2001',t:'Шаг 1: Сегмент 1001–2000 доставлен (ACK=2001). Сегмент 2001–3000 потерялся в сети.'},
+  {segs:['1001–2000 ✓','2001–3000 ✗','3001–4000 (буфер)','4001–5000 (ждёт)','5001–6000 (ждёт)'],ack:'ack = 2001 (дубль #1)',t:'Шаг 2: Пришёл 3001–4000. Получатель кладёт его в буфер, но ACK накопительный — снова шлёт ack = 2001 (дубль #1).'},
+  {segs:['1001–2000 ✓','2001–3000 ✗','3001–4000 (буфер)','4001–5000 (буфер)','5001–6000 (ждёт)'],ack:'ack = 2001 (дубль #2)',t:'Шаг 3: Пришёл 4001–5000 → ack = 2001 (дубль #2). Пока может быть просто переупорядочивание пакетов.'},
+  {segs:['1001–2000 ✓','2001–3000 ✗','3001–4000 (буфер)','4001–5000 (буфер)','5001–6000 (буфер)'],ack:'ack = 2001 (дубль #3 → FAST RETRANSMIT!)',t:'Шаг 4: 3-й дубль ack = 2001! Отправитель уверен, что 2001–3000 потерян, и немедленно повторяет его, НЕ дожидаясь таймаута RTO!'},
+  {segs:['1001–2000 ✓','2001–3000 ✓ (повтор!)','3001–4000 ✓','4001–5000 ✓','5001–6000 ✓'],ack:'ack = 6001 (всё подтверждено!)',t:'Шаг 5: Повтор 2001–3000 закрыл «дыру». Одним накопительным ack = 6001 получатель подтверждает сразу все байты до 6000 включительно!'}
+];
+const PTS=[1,2,4,8,9,10,11,12,6,7,8,9,1,2,4];
+const C=[
+  {k:4,sst:8,t:'Slow Start (RTT 0–3): cwnd удваивается каждый RTT (1 → 2 → 4 → 8 MSS), пока не достигнет порога ssthresh = 8.'},
+  {k:8,sst:8,t:'Congestion Avoidance (RTT 4–7): после ssthresh окно растёт осторожно — линейно на +1 MSS за RTT (8 → 9 → 10 → 11 → 12).'},
+  {k:12,sst:6,t:'3 дубля ACK (RTT 7 → 8): сеть ещё пропускает пакеты (лёгкая перегрузка) → ssthresh = 12/2 = 6, cwnd режется вдвое (6) и снова растёт линейно (6 → 7 → 8 → 9).'},
+  {k:15,sst:4,t:'Таймаут RTO (RTT 11 → 12): тяжёлая перегрузка → ssthresh = 9/2 = 4, cwnd сбрасывается до 1 MSS, и цикл Slow Start начинается заново! Отправляется всегда min(cwnd, rwnd).'}
+];
+let m=0,st=0;const len=()=>m===0?A.length:C.length;
+function setM(x){m=x;st=0;document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',i===x));render();}
+function go(s){st=Math.max(0,Math.min(len()-1,s));render();}
+function render(){
+  document.getElementById('pr').textContent=`Шаг ${st+1} / ${len()}`;
+  document.getElementById('b0').disabled=st===0;document.getElementById('bp').disabled=st===0;
+  document.getElementById('bn').disabled=st===len()-1;document.getElementById('bl').disabled=st===len()-1;
+  const svg=document.getElementById('svg');
+  if(m===0){
+    const d=A[st];let g='';
+    d.segs.forEach((s,i)=>{
+      const col=s.includes('✓')?'#064e3b':s.includes('✗')?'#4c0519':s.includes('буфер')?'#422006':'#1e293b';
+      const br=s.includes('✓')?'#34d399':s.includes('✗')?'#fb7185':s.includes('буфер')?'#fbbf24':'#475569';
+      g+=`<rect x="${30+i*142}" y="70" width="132" height="68" rx="8" fill="${col}" stroke="${br}" stroke-width="2"/><text x="${96+i*142}" y="109" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="700">${s}</text>`;
+    });
+    g+=`<rect x="190" y="185" width="380" height="44" rx="8" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/><text x="380" y="212" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700">Ответ получателя: ${d.ack}</text>`;
+    svg.innerHTML=g;document.getElementById('exp').textContent=d.t;
+  } else {
+    const d=C[st],tx=i=>60+i*44,ty=v=>240-v*16;
+    let g=`<line x1="60" y1="240" x2="720" y2="240" stroke="#475569" stroke-width="2"/><line x1="60" y1="30" x2="60" y2="240" stroke="#475569" stroke-width="2"/>`;
+    g+=`<line x1="60" y1="${ty(d.sst)}" x2="720" y2="${ty(d.sst)}" stroke="#fbbf24" stroke-dasharray="6 4" stroke-width="1.5"/><text x="68" y="${ty(d.sst)-6}" fill="#fbbf24" font-size="11">ssthresh = ${d.sst}</text>`;
+    let p='';
+    for(let i=0;i<d.k;i++){p+=(i===0?'M':'L')+tx(i)+' '+ty(PTS[i])+' ';}
+    g+=`<path d="${p}" fill="none" stroke="#38bdf8" stroke-width="3"/>`;
+    for(let i=0;i<d.k;i++){
+      const c=(i===8)?'#fbbf24':(i===12)?'#fb7185':'#34d399';
+      g+=`<circle cx="${tx(i)}" cy="${ty(PTS[i])}" r="4.5" fill="${c}"/><text x="${tx(i)}" y="${ty(PTS[i])-8}" text-anchor="middle" fill="#cbd5e1" font-size="10">${PTS[i]}</text>`;
+      g+=`<text x="${tx(i)}" y="258" text-anchor="middle" fill="#94a3b8" font-size="10">${i}</text>`;
+    }
+    g+=`<text x="390" y="274" text-anchor="middle" fill="#94a3b8" font-size="11">Номер RTT</text>`;
+    svg.innerHTML=g;document.getElementById('exp').textContent=d.t;
+  }
+}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(st+1);if(e.key==='ArrowLeft')go(st-1);});
+render();
+</script></body></html>

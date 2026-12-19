@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04. Префиксные суммы, некоммутативная группа и 2D — визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .stage { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 10px 0; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.94rem; }
+  .mat-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: center; }
+  .mat-card { background: #0b1220; border: 2px solid var(--border); border-radius: 10px; padding: 10px 14px; text-align: center; transition: 0.25s; }
+  .mat-card.hi { border-color: var(--amber); background: #422006; transform: scale(1.05); }
+  .mat-card.ok { border-color: var(--green); background: #064e3b; }
+  .mat-card.bad { border-color: var(--rose); background: #4c0519; }
+  .mat-lbl { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+  .mat { display: inline-grid; grid-template-columns: repeat(2, 34px); gap: 4px; border-left: 2px solid var(--text); border-right: 2px solid var(--text); padding: 4px 8px; border-radius: 6px; font-family: ui-monospace, monospace; font-weight: 700; }
+  .grid2d { display: inline-grid; gap: 4px; }
+  .gcell { width: 52px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 7px; font-weight: 700; border: 2px solid var(--border); background: #0b1220; font-family: ui-monospace, monospace; position: relative; }
+  .gcell.c-plus { border-color: var(--accent); background: #0c4a6e; }
+  .gcell.c-sub1 { border-color: var(--rose); background: #4c0519; }
+  .gcell.c-sub2 { border-color: var(--amber); background: #422006; }
+  .gcell.c-add2 { border-color: var(--green); background: #064e3b; }
+  .gcell.c-target { border-color: var(--green); background: #065f46; box-shadow: 0 0 12px #34d39955; }
+  .badge { font-size: 0.68rem; position: absolute; top: 2px; right: 4px; opacity: 0.85; }
+  .two-col { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; align-items: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>04. Префиксные суммы: некоммутативная группа GL₂ и 2D включения-исключения</h1>
+  <p class="sub">Пошаговая демонстрация построения P[0..n], важности порядка P[l]⁻¹ ∘ P[r+1] и формулы 2D-прямоугольника.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setMode(0)">1. Некоммутативные матрицы GL₂(ℝ) — [1, 2]</button>
+    <button class="tab" onclick="setMode(1)">2. 2D Префиксные суммы — прямоугольник [1..2]×[1..2]</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="b0" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="bp" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="bn" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="bl" onclick="go(curLen() - 1)">⏭ В конец</button>
+    <span class="progress" id="prog"></span>
+  </div>
+
+  <div class="card">
+    <div id="stage" class="stage"></div>
+    <div id="explain" class="explain"></div>
+  </div>
+</div>
+
+<script>
+function matHtml(lbl, m, cls='') {
+  return `<div class="mat-card ${cls}"><div class="mat-lbl">${lbl}</div><div class="mat"><span>${m[0]}</span><span>${m[1]}</span><span>${m[2]}</span><span>${m[3]}</span></div></div>`;
+}
+
+const M_STEPS = [
+  {
+    html: () => `<div class="mat-row">${matHtml('A[0]',[1,1,0,1])}${matHtml('A[1]',[1,0,2,1])}${matHtml('A[2]',[1,3,0,1])}</div><div class="mat-row">${matHtml('P[0] = I',[1,0,0,1],'hi')}</div>`,
+    text: "Шаг 1 (инициализация): даны 3 матрицы из группы GL₂(ℝ). Полагаем пустой префикс P[0] = I (единичная матрица)."
+  },
+  {
+    html: () => `<div class="mat-row">${matHtml('A[0]',[1,1,0,1],'hi')}${matHtml('A[1]',[1,0,2,1])}${matHtml('A[2]',[1,3,0,1])}</div><div class="mat-row">${matHtml('P[0]',[1,0,0,1])}${matHtml('P[1] = P[0]·A[0]',[1,1,0,1],'hi')}</div>`,
+    text: "Шаг 2: P[1] = P[0] · A[0] = A[0]. Новый элемент всегда умножается СПРАВА."
+  },
+  {
+    html: () => `<div class="mat-row">${matHtml('A[0]',[1,1,0,1])}${matHtml('A[1]',[1,0,2,1],'hi')}${matHtml('A[2]',[1,3,0,1])}</div><div class="mat-row">${matHtml('P[0]',[1,0,0,1])}${matHtml('P[1]',[1,1,0,1])}${matHtml('P[2] = P[1]·A[1]',[3,1,2,1],'hi')}</div>`,
+    text: "Шаг 3: P[2] = P[1] · A[1] = [[1,1],[0,1]] · [[1,0],[2,1]] = [[3,1],[2,1]]."
+  },
+  {
+    html: () => `<div class="mat-row">${matHtml('A[0]',[1,1,0,1])}${matHtml('A[1]',[1,0,2,1])}${matHtml('A[2]',[1,3,0,1],'hi')}</div><div class="mat-row">${matHtml('P[0]',[1,0,0,1])}${matHtml('P[1]',[1,1,0,1])}${matHtml('P[2]',[3,1,2,1])}${matHtml('P[3] = P[2]·A[2]',[3,10,2,7],'hi')}</div>`,
+    text: "Шаг 4: P[3] = P[2] · A[2] = [[3,1],[2,1]] · [[1,3],[0,1]] = [[3,10],[2,7]]. Построение завершено за Θ(n)."
+  },
+  {
+    html: () => `<div class="mat-row">${matHtml('P[1]⁻¹ (СЛЕВА)',[1,-1,0,1],'ok')}<span style="font-size:1.5rem">·</span>${matHtml('P[3]',[3,10,2,7],'ok')}<span style="font-size:1.5rem">=</span>${matHtml('A[1]·A[2] ✓',[1,3,2,7],'ok')}</div>`,
+    text: "Шаг 5 (правильный запрос [1, 2]): P[3] = P[1]·(A[1]·A[2]), поэтому домножаем СЛЕВА на P[1]⁻¹ = [[1,−1],[0,1]]. Получаем [[1,3],[2,7]] — точное совпадение с A[1]·A[2]!"
+  },
+  {
+    html: () => `<div class="mat-row">${matHtml('P[3]',[3,10,2,7],'bad')}<span style="font-size:1.5rem">·</span>${matHtml('P[1]⁻¹ (СПРАВА)',[1,-1,0,1],'bad')}<span style="font-size:1.5rem">=</span>${matHtml('НЕВЕРНО ✗',[3,7,2,5],'bad')}</div>`,
+    text: "Шаг 6 (ловушка некоммутативности!): если по привычке умножить СПРАВА P[3]·P[1]⁻¹, получим [[3,7],[2,5]] ≠ [[1,3],[2,7]]. В некоммутативной группе порядок строго P[l]⁻¹ ∘ P[r+1]!"
+  }
+];
+
+const A2 = [[2,1,3],[4,5,2],[1,6,3]];
+const P2 = [[0,0,0,0],[0,2,3,6],[0,6,12,17],[0,7,19,27]];
+
+function renderGrid2D(weights, pHi) {
+  let aHtml = '<div><div class="mat-lbl" style="text-align:center">Матрица A (3×3) — кратность учёта</div><div class="grid2d" style="grid-template-columns:repeat(3,52px)">';
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const w = weights[i][j];
+    let cls = '';
+    if (w === 1 && pHi.done) cls = 'c-target';
+    else if (w === 1) cls = 'c-plus';
+    else if (w === 2) cls = 'c-add2';
+    else if (w === -1) cls = 'c-sub1';
+    else if (w === 0 && pHi.sub) cls = '';
+    aHtml += `<div class="gcell ${cls}">${A2[i][j]}<span class="badge">${w > 0 ? '+'+w : (w < 0 ? w : '0')}</span></div>`;
+  }
+  aHtml += '</div></div>';
+
+  let pHtml = '<div><div class="mat-lbl" style="text-align:center">Префиксы P (4×4)</div><div class="grid2d" style="grid-template-columns:repeat(4,52px)">';
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const tag = pHi.cells[`${i},${j}`] || '';
+    const cls = tag === '+' ? 'c-plus' : (tag === '-1' ? 'c-sub1' : (tag === '-2' ? 'c-sub2' : (tag === '+2' ? 'c-add2' : '')));
+    const b = tag ? (tag.startsWith('+') ? '+' : '−') : '';
+    pHtml += `<div class="gcell ${cls}">${P2[i][j]}<span class="badge">${b}</span></div>`;
+  }
+  pHtml += '</div></div>';
+  return `<div class="two-col">${aHtml}${pHtml}</div>`;
+}
+
+const G2_STEPS = [
+  {
+    w: [[1,1,1],[1,1,1],[1,1,1]], pHi: { cells: {'3,3':'+'} },
+    text: "Шаг 1: берём большой префикс +P[3][3] = 27. Все 9 ячеек матрицы учтены по +1 разу. Цель: оставить только [1..2]×[1..2] (сумма 5+2+6+3 = 16)."
+  },
+  {
+    w: [[0,0,0],[1,1,1],[1,1,1]], pHi: { cells: {'3,3':'+','1,3':'-1'}, sub: true },
+    text: "Шаг 2: вычитаем верхнюю полосу −P[1][3] = −6. Верхняя строка обнулилась (27 − 6 = 21)."
+  },
+  {
+    w: [[-1,0,0],[0,1,1],[0,1,1]], pHi: { cells: {'3,3':'+','1,3':'-1','3,1':'-2'}, sub: true },
+    text: "Шаг 3: вычитаем левую полосу −P[3][1] = −7. Левый столбец обнулился, НО угол (0,0) вычли ДВАЖДЫ — его кратность стала −1! Текущая сумма: 27 − 6 − 7 = 14."
+  },
+  {
+    w: [[0,0,0],[0,1,1],[0,1,1]], pHi: { cells: {'3,3':'+','1,3':'-1','3,1':'-2','1,1':'+2'}, done: true },
+    text: "Шаг 4 (включения-исключения): возвращаем дважды вычтенный угол +P[1][1] = +2. Кратности стали ровно 1 внутри [1..2]×[1..2] и 0 снаружи! Итог: 27 − 6 − 7 + 2 = 16 ✓."
+  }
+];
+
+let mode = 0, step = 0;
+const curLen = () => mode === 0 ? M_STEPS.length : G2_STEPS.length;
+function setMode(m) {
+  mode = m; step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === m));
+  render();
+}
+function go(s) { step = Math.max(0, Math.min(curLen() - 1, s)); render(); }
+
+function render() {
+  const n = curLen();
+  document.getElementById('prog').textContent = `Шаг ${step + 1} / ${n}`;
+  document.getElementById('b0').disabled = step === 0;
+  document.getElementById('bp').disabled = step === 0;
+  document.getElementById('bn').disabled = step === n - 1;
+  document.getElementById('bl').disabled = step === n - 1;
+
+  if (mode === 0) {
+    document.getElementById('stage').innerHTML = M_STEPS[step].html();
+    document.getElementById('explain').textContent = M_STEPS[step].text;
+  } else {
+    const g = G2_STEPS[step];
+    document.getElementById('stage').innerHTML = renderGrid2D(g.w, g.pHi);
+    document.getElementById('explain').textContent = g.text;
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curLen() - 1);
+});
+render();
+</script>
+</body>
+</html>

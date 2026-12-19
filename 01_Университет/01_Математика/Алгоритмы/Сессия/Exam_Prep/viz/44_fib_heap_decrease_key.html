@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>44. Фибоначчиева куча: DecreaseKey, Cut, CascadingCut и Лемма Фибоначчи</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1220px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.36rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.89rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: var(--accent); }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 940px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; background: var(--panel2); border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: var(--panel2); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain b { color: #f8fafc; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+  .metric { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .pay-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.79rem; }
+  .pay-table th, .pay-table td { border: 1px solid var(--border); padding: 5px 6px; text-align: center; }
+  .pay-table th { background: var(--panel2); color: var(--muted); font-weight: 600; }
+  .pay-table td.left { text-align: left; }
+  .pay-table tr.cur td { background: rgba(56, 189, 248, 0.16); color: #fff; font-weight: 600; }
+  .pay-table tr.paid td { background: rgba(52, 211, 153, 0.14); }
+  .pay-table tr.dim td { opacity: 0.35; }
+  .callout { background: rgba(251, 191, 36, 0.1); border: 1px solid #d97706; border-radius: 8px; padding: 9px 11px; margin-top: 10px; font-size: 0.82rem; color: #fde68a; }
+  .code-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.77rem; margin-top: 10px; overflow-x: auto; }
+  .code-line { padding: 1.5px 6px; border-radius: 4px; white-space: pre; color: #cbd5e1; }
+  .code-line.hl { background: rgba(56, 189, 248, 0.22); color: #fff; border-left: 3px solid var(--accent); font-weight: 600; }
+  .code-line.hl-rose { background: rgba(251, 113, 133, 0.22); color: #fff1f2; border-left: 3px solid var(--rose); font-weight: 600; }
+  .code-line.hl-green { background: rgba(52, 211, 153, 0.2); color: #ecfdf5; border-left: 3px solid var(--green); font-weight: 600; }
+  .code-line.hl-amber { background: rgba(251, 191, 36, 0.2); color: #fffbeb; border-left: 3px solid var(--amber); font-weight: 600; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; margin-top: 10px; font-size: 0.79rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>44. Фибоначчиева куча: DecreaseKey, Cut, CascadingCut и Лемма Фибоначчи</h1>
+  <p class="sub">Отрезание поддеревьев, каскадные срезы по помеченным предкам, живая таблица оплаты потенциалом Φ = t + 2m (почему коэффициент 2!) и минимальные деревья s<sub>k</sub> ≥ F<sub>k+2</sub> ≥ φ<sup>k</sup>.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Сценарий A: DecreaseKey без среза — O(1)</button>
+    <button class="tab" onclick="selectTab(1)">2. Сценарий B: Cut + CascadingCut + оплата Φ = t + 2m</button>
+    <button class="tab" onclick="selectTab(2)">3. Лемма Фибоначчи: s<sub>k</sub> ≥ F<sub>k+2</sub> ≥ φ<sup>k</sup></button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 3</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="sceneTitle">Сценарий</h2>
+      <svg id="canvas" viewBox="0 0 700 390"></svg>
+      <div class="legend" id="legendBox">
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span>H.min / новый корень (mark=false)</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span>mark = true (★ — 2 монетки)</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span>Нарушение кучи / разрыв Cut</span>
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span>Список корней / текущий узел</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Потенциал и оплата работы</h2>
+      <div class="metric-grid" id="metricsBox"></div>
+      <div id="sidePanel"></div>
+      <p class="hint">Управление: кнопки сверху или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const SVG_DEFS = `
+<defs>
+  <marker id="arr-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+  </marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+  </marker>
+</defs>`;
+
+function drawNode(x, y, label, opts = {}) {
+  const r = opts.r || 20;
+  const marked = !!opts.marked;
+  const fill = opts.fill || (marked ? '#451a03' : (opts.state === 'min' ? '#064e3b' : (opts.state === 'danger' ? '#4c0519' : (opts.state === 'active' ? '#0c4a6e' : '#1e293b'))));
+  const stroke = opts.stroke || (opts.state === 'danger' ? '#fb7185' : (opts.state === 'min' ? '#34d399' : (marked ? '#fbbf24' : (opts.state === 'active' ? '#38bdf8' : '#64748b'))));
+  const sw = (opts.state || marked || opts.stroke) ? 2.6 : 1.7;
+  let s = `<g>`;
+  if (opts.state === 'min') {
+    s += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="#34d399" stroke-width="1.3" stroke-dasharray="4 3"/>`;
+  }
+  s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  s += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="${opts.fs || 13.5}" font-weight="700">${label}</text>`;
+  if (marked) {
+    s += `<circle cx="${x + r - 2}" cy="${y - r + 2}" r="8" fill="#d97706" stroke="#fef3c7" stroke-width="1"/>`;
+    s += `<text x="${x + r - 2}" y="${y - r + 5.5}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">★</text>`;
+  }
+  if (opts.sub) {
+    s += `<text x="${x}" y="${y + r + 13}" text-anchor="middle" fill="${opts.subColor || '#94a3b8'}" font-size="10" font-weight="600">${opts.sub}</text>`;
+  }
+  if (opts.badge) {
+    const bw = Math.max(54, opts.badge.length * 6.4 + 12);
+    s += `<rect x="${x - bw / 2}" y="${y - r - 23}" width="${bw}" height="17" rx="5" fill="${opts.badgeBg || '#0284c7'}"/>`;
+    s += `<text x="${x}" y="${y - r - 11}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">${opts.badge}</text>`;
+  }
+  s += `</g>`;
+  return s;
+}
+
+function drawEdge(x1, y1, x2, y2, color = '#a78bfa', dashed = false, sw = 2) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${sw}" ${dashed ? 'stroke-dasharray="5 3"' : ''}/>`;
+}
+
+function drawRootBar(xs, y) {
+  if (xs.length < 2) return '';
+  let s = '';
+  for (let i = 0; i < xs.length - 1; i++) {
+    s += `<line x1="${xs[i] + 22}" y1="${y}" x2="${xs[i + 1] - 22}" y2="${y}" stroke="#38bdf8" stroke-width="1.9" opacity="0.75"/>`;
+  }
+  const mx = (xs[0] + xs[xs.length - 1]) / 2;
+  s += `<path d="M ${xs[0]} ${y - 23} Q ${mx} ${y - 58} ${xs[xs.length - 1]} ${y - 23}" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.55"/>`;
+  return s;
+}
+
+const DK_CODE = [
+  'DecreaseKey(H, x, k):',
+  '  x.key = k;  y = x.parent',
+  '  if y != nullptr и x.key < y.key:   // нарушение кучи?',
+  '    Cut(H, x, y)                     // x -> корень, x.mark=false',
+  '    CascadingCut(H, y)',
+  '  if x.key < H.min.key: H.min = x',
+  'CascadingCut(H, y):',
+  '  z = y.parent;  if z == nullptr: return',
+  '  if y.mark == false: y.mark = true  // 1-я потеря -> СТОП',
+  '  else: Cut(H, y, z); CascadingCut(H, z) // 2-я -> КАСКАД!'
+];
+
+function renderCode(hl = {}) {
+  return `<div class="code-box">${DK_CODE.map((ln, i) =>
+    `<div class="code-line ${hl[i] || ''}">${ln.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('')}</div>`;
+}
+
+// ======================= TAB 0: SCENARIO A (NO CUT) =======================
+const TAB0 = [
+  {
+    title: 'Сценарий A, шаг 0: Исходная куча перед DecreaseKey(H, x = 40, k = 28)',
+    t: 2, m: 2, phi0: 6, work: 0,
+    hl: { 0: 'hl' },
+    explain: 'В куче два корня: <code>H.min = 3</code> и дерево с корнем <code>7</code>. По пути к узлу <code>x = 40</code> два предка (<code>18★</code> и <code>24★</code>) уже имеют <code>mark = true</code>. Вызываем <b>DecreaseKey(H, x = 40, k = 28)</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([95, 290], 68);
+      // Tree 7: children 21 (left), 12 (right)
+      s += drawEdge(276, 84, 195, 130);
+      s += drawEdge(304, 84, 375, 130);
+      // 12 -> 31 (left), 18* (right)
+      s += drawEdge(361, 148, 295, 200);
+      s += drawEdge(389, 148, 455, 200);
+      // 18* -> 24*
+      s += drawEdge(455, 224, 455, 266);
+      // 24* -> 40 -> 55
+      s += drawEdge(471, 292, 550, 326);
+      s += drawEdge(570, 338, 628, 338);
+      // Nodes
+      s += drawNode(95, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(290, 68, 7, { sub: 'корень' });
+      s += drawNode(195, 142, 21, { r: 18 });
+      s += drawNode(375, 142, 12, { r: 19 });
+      s += drawNode(295, 212, 31, { r: 18 });
+      s += drawNode(455, 212, 18, { r: 19, marked: true });
+      s += drawNode(455, 286, 24, { r: 19, marked: true });
+      s += drawNode(560, 338, 40, { r: 19, state: 'active', badge: 'x → 28', badgeBg: '#0284c7' });
+      s += drawNode(646, 338, 55, { r: 17 });
+      return s;
+    }
+  },
+  {
+    title: 'Сценарий A, шаг 1: Меняем 40 → 28 и проверяем родителя y = 24★',
+    t: 2, m: 2, phi0: 6, work: 1,
+    hl: { 1: 'hl', 2: 'hl-green' },
+    explain: 'Присваиваем <code>x.key = 28</code>. Проверяем условие min-кучи с родителем <code>y = 24★</code>: <b>28 ≥ 24 — свойство кучи НЕ нарушено!</b> Значит ни <code>Cut</code>, ни <code>CascadingCut</code> не вызываются!',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([95, 290], 68);
+      s += drawEdge(276, 84, 195, 130);
+      s += drawEdge(304, 84, 375, 130);
+      s += drawEdge(361, 148, 295, 200);
+      s += drawEdge(389, 148, 455, 200);
+      s += drawEdge(455, 224, 455, 266);
+      s += drawEdge(471, 292, 550, 326, '#34d399', false, 3);
+      s += drawEdge(570, 338, 628, 338);
+      s += drawNode(95, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(290, 68, 7, { sub: 'корень' });
+      s += drawNode(195, 142, 21, { r: 18 });
+      s += drawNode(375, 142, 12, { r: 19 });
+      s += drawNode(295, 212, 31, { r: 18 });
+      s += drawNode(455, 212, 18, { r: 19, marked: true });
+      s += drawNode(455, 286, 24, { r: 19, marked: true, stroke: '#34d399' });
+      s += drawNode(560, 338, 28, { r: 19, state: 'min', badge: '28 ≥ 24 ✓', badgeBg: '#059669' });
+      s += drawNode(646, 338, 55, { r: 17 });
+      return s;
+    }
+  },
+  {
+    title: 'Сценарий A, шаг 2: Итог — ΔΦ = 0, реальное и учётное время Θ(1)',
+    t: 2, m: 2, phi0: 6, work: 1,
+    hl: { 5: 'hl-green' },
+    explain: 'Проверяем <code>28 &lt; H.min (3)</code> — ложно, <code>H.min</code> остаётся на <code>3</code>. Топология дерева, <code>t = 2</code> и <code>m = 2</code> не изменились: <b>ΔΦ = 0</b>, время работы строго <b>Θ(1)</b> (случай <code>c = 0</code>).',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([95, 290], 68);
+      s += drawEdge(276, 84, 195, 130);
+      s += drawEdge(304, 84, 375, 130);
+      s += drawEdge(361, 148, 295, 200);
+      s += drawEdge(389, 148, 455, 200);
+      s += drawEdge(455, 224, 455, 266);
+      s += drawEdge(471, 292, 550, 326, '#34d399', false, 2.5);
+      s += drawEdge(570, 338, 628, 338);
+      s += drawNode(95, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(290, 68, 7, { sub: 'корень' });
+      s += drawNode(195, 142, 21, { r: 18 });
+      s += drawNode(375, 142, 12, { r: 19 });
+      s += drawNode(295, 212, 31, { r: 18 });
+      s += drawNode(455, 212, 18, { r: 19, marked: true });
+      s += drawNode(455, 286, 24, { r: 19, marked: true });
+      s += drawNode(560, 338, 28, { r: 19, state: 'min' });
+      s += drawNode(646, 338, 55, { r: 17 });
+      s += `<rect x="42" y="295" width="350" height="62" rx="8" fill="#064e3b" stroke="#34d399"/>`;
+      s += `<text x="217" y="321" text-anchor="middle" fill="#6ee7b7" font-size="13" font-weight="700">Случай c = 0: Cut не вызван!</text>`;
+      s += `<text x="217" y="343" text-anchor="middle" fill="#e2e8f0" font-size="12">t = 2, m = 2, Φ = 6, ΔΦ = 0 ⇒ a = Θ(1)</text>`;
+      return s;
+    }
+  }
+];
+
+// ======================= TAB 1: SCENARIO B (CUT + CASCADING CUT) =======================
+const PAY_ROWS = [
+  { stepIdx: 2, op: '1. Cut(5, 24★)', dt: '+1', d2m: '0', dphi: '+1', work: '+1', amort: '+2', paid: false },
+  { stepIdx: 3, op: '2. CascCut(24★) → Cut', dt: '+1', d2m: '−2', dphi: '−1', work: '+1', amort: '0 ✓', paid: true },
+  { stepIdx: 4, op: '3. CascCut(18★) → Cut', dt: '+1', d2m: '−2', dphi: '−1', work: '+1', amort: '0 ✓', paid: true },
+  { stepIdx: 5, op: '4. CascCut(12) → 12★', dt: '0', d2m: '+2', dphi: '+2', work: '0*', amort: '+2', paid: false }
+];
+
+const TAB1 = [
+  {
+    title: 'Сценарий B, шаг 0: Дерево с 2 помеченными предками (18★, 24★)',
+    t: 2, m: 2, phi0: 6, work: 0, c: 0,
+    hl: { 0: 'hl' },
+    explain: 'То же дерево (<code>t = 2, m = 2, Φ = 2 + 2·2 = 6</code>), но теперь уменьшаем ключ <code>40</code> сразу до <b>5</b>: <b>DecreaseKey(H, x = 40, k = 5)</b>. На пути вверх стоят два уже помеченных узла <code>24★</code> и <code>18★</code> — запустится <b>каскад из 3 срезов (c = 3)</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([80, 240], 68);
+      s += drawEdge(226, 84, 155, 130);
+      s += drawEdge(254, 84, 325, 130);
+      s += drawEdge(311, 148, 250, 200);
+      s += drawEdge(339, 148, 400, 200);
+      s += drawEdge(400, 224, 400, 266);
+      s += drawEdge(416, 292, 495, 326);
+      s += drawEdge(515, 338, 585, 338);
+      s += drawNode(80, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(240, 68, 7, { sub: 'корень' });
+      s += drawNode(155, 142, 21, { r: 18 });
+      s += drawNode(325, 142, 12, { r: 19, sub: 'mark=false' });
+      s += drawNode(250, 212, 31, { r: 18 });
+      s += drawNode(400, 212, 18, { r: 19, marked: true, sub: '+2 Φ', subColor: '#fbbf24' });
+      s += drawNode(400, 286, 24, { r: 19, marked: true, sub: '+2 Φ', subColor: '#fbbf24' });
+      s += drawNode(505, 338, 40, { r: 19, state: 'active', badge: 'x → 5!', badgeBg: '#be123c' });
+      s += drawNode(600, 338, 55, { r: 17 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 1: 40 → 5 — НАРУШЕНИЕ min-кучи (5 < 24)! Готовим Cut(5, 24★)',
+    t: 2, m: 2, phi0: 6, work: 0, c: 0,
+    hl: { 1: 'hl', 2: 'hl-rose' },
+    explain: 'После <code>x.key = 5</code> нарушилось свойство min-кучи: <b>5 &lt; 24</b>! Мы не просеиваем <code>5</code> вверх, а немедленно разрываем ребро <code>(24★ → 5)</code> и переносим всё поддерево <code>5 (→ 55)</code> в список корней.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([80, 240], 68);
+      s += drawEdge(226, 84, 155, 130);
+      s += drawEdge(254, 84, 325, 130);
+      s += drawEdge(311, 148, 250, 200);
+      s += drawEdge(339, 148, 400, 200);
+      s += drawEdge(400, 224, 400, 266);
+      s += drawEdge(416, 292, 495, 326, '#fb7185', true, 3);
+      s += drawEdge(515, 338, 585, 338);
+      s += `<text x="478" y="294" fill="#fb7185" font-size="11.5" font-weight="700">✕ 5 &lt; 24!</text>`;
+      s += drawNode(80, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(240, 68, 7, { sub: 'корень' });
+      s += drawNode(155, 142, 21, { r: 18 });
+      s += drawNode(325, 142, 12, { r: 19 });
+      s += drawNode(250, 212, 31, { r: 18 });
+      s += drawNode(400, 212, 18, { r: 19, marked: true });
+      s += drawNode(400, 286, 24, { r: 19, marked: true, stroke: '#fb7185' });
+      s += drawNode(505, 338, 5, { r: 19, state: 'danger', badge: 'Cut(5, 24)', badgeBg: '#be123c' });
+      s += drawNode(600, 338, 55, { r: 17 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 2: Cut(5, 24★) — поддерево 5→55 стало корнем! Вызов CascadingCut(24★)',
+    t: 3, m: 2, phi0: 6, work: 1, c: 1,
+    hl: { 3: 'hl-green', 4: 'hl-amber' },
+    explain: '<b>Срез #1:</b> узел <code>5</code> (вместе со своим ребёнком <code>55</code>!) перенесён в список корней (<code>parent = null, mark = false</code>). Число деревьев выросло <code>t: 2 → 3</code> (<code>ΔΦ_шаг = +1</code>). Теперь проверяем родителя <code>y = 24★</code> в <code>CascadingCut(24★)</code>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([80, 230, 565], 68);
+      // Tree 7
+      s += drawEdge(216, 84, 145, 130);
+      s += drawEdge(244, 84, 315, 130);
+      s += drawEdge(301, 148, 240, 200);
+      s += drawEdge(329, 148, 390, 200);
+      s += drawEdge(390, 224, 390, 266, '#fb7185', true, 2.8);
+      // New root tree 5 -> 55
+      s += drawEdge(565, 90, 565, 146, '#34d399', false, 2.2);
+      s += drawNode(80, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(230, 68, 7);
+      s += drawNode(145, 142, 21, { r: 18 });
+      s += drawNode(315, 142, 12, { r: 19 });
+      s += drawNode(240, 212, 31, { r: 18 });
+      s += drawNode(390, 212, 18, { r: 19, marked: true });
+      s += drawNode(390, 286, 24, { r: 19, marked: true, stroke: '#fb7185', badge: '2-я потеря!', badgeBg: '#d97706' });
+      s += drawNode(565, 68, 5, { state: 'active', badge: 'новый корень', badgeBg: '#0284c7' });
+      s += drawNode(565, 162, 55, { r: 18 });
+      s += `<text x="530" y="290" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">24★ уже помечен (mark=true)!</text>`;
+      s += `<text x="530" y="310" text-anchor="middle" fill="#fb7185" font-size="11.5">Следующий шаг: Cut(24, 18★)</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 3: КАСКАД #1 — Cut(24, 18★), 24.mark: true → false (ΔΦ = +1 − 2 = −1!)',
+    t: 4, m: 1, phi0: 6, work: 2, c: 2,
+    hl: { 6: 'hl', 9: 'hl-amber' },
+    explain: '<b>Магия оплаты потенциалом!</b> Узел <code>24★</code> потерял 2-го ребёнка → вырезаем его от <code>18★</code> в список корней и <b>снимаем <code>24.mark = false</code></b>. Число корней выросло <code>t: 3 → 4 (+1)</code>, но число помеченных упало <code>m: 2 → 1 (−2 в Φ)</code>! Итого <b>ΔΦ_шаг = +1 − 2 = −1</b>, что <b>полностью оплачивает</b> работу <code>+1</code> этого среза! Рекурсия к <code>18★</code>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([70, 210, 480, 600], 68);
+      // Tree 7
+      s += drawEdge(196, 84, 130, 130);
+      s += drawEdge(224, 84, 295, 130);
+      s += drawEdge(281, 148, 225, 200);
+      s += drawEdge(309, 148, 370, 200, '#fb7185', true, 2.8);
+      // Tree 5 -> 55
+      s += drawEdge(600, 90, 600, 146);
+      s += drawNode(70, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(210, 68, 7);
+      s += drawNode(130, 142, 21, { r: 18 });
+      s += drawNode(295, 142, 12, { r: 19 });
+      s += drawNode(225, 212, 31, { r: 18 });
+      s += drawNode(370, 212, 18, { r: 19, marked: true, stroke: '#fb7185', badge: '2-я потеря!', badgeBg: '#d97706' });
+      s += drawNode(480, 68, 24, { state: 'active', badge: 'mark→false (-1 Φ!)', badgeBg: '#059669' });
+      s += drawNode(600, 68, 5);
+      s += drawNode(600, 162, 55, { r: 18 });
+      s += `<rect x="330" y="295" width="335" height="62" rx="8" fill="#064e3b" stroke="#34d399"/>`;
+      s += `<text x="497" y="320" text-anchor="middle" fill="#6ee7b7" font-size="12.5" font-weight="700">Каскадный срез 24★ самоокупился!</text>`;
+      s += `<text x="497" y="341" text-anchor="middle" fill="#e2e8f0" font-size="11.5">работа (+1) + Δt (+1) + 2Δm (−2) = 0!</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 4: КАСКАД #2 — Cut(18, 12), 18.mark: true → false (ΔΦ = −1 снова!)',
+    t: 5, m: 0, phi0: 6, work: 3, c: 3,
+    hl: { 6: 'hl', 9: 'hl-amber' },
+    explain: 'Узел <code>18★</code> тоже имел <code>mark = true</code> → вырезаем его от <code>12</code> в список корней со сбросом <b><code>18.mark = false</code></b>! Снова <code>t: 4 → 5 (+1)</code> и <code>m: 1 → 0 (−2 в Φ)</code> ⇒ <b>ΔΦ_шаг = −1</b>, шаг опять стоит <b>0 амортизированно</b>! Поднимаемся к родителю <code>12</code>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([65, 195, 380, 500, 615], 68);
+      // Tree 7
+      s += drawEdge(181, 84, 120, 130);
+      s += drawEdge(209, 84, 270, 130);
+      s += drawEdge(258, 148, 210, 200);
+      // Tree 5 -> 55
+      s += drawEdge(615, 90, 615, 146);
+      s += drawNode(65, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(195, 68, 7);
+      s += drawNode(120, 142, 21, { r: 18 });
+      s += drawNode(270, 142, 12, { r: 19, stroke: '#fbbf24', badge: 'mark=false?', badgeBg: '#0284c7' });
+      s += drawNode(210, 212, 31, { r: 18 });
+      s += drawNode(380, 68, 18, { state: 'active', badge: 'mark→false (-1 Φ!)', badgeBg: '#059669' });
+      s += drawNode(500, 68, 24);
+      s += drawNode(615, 68, 5);
+      s += drawNode(615, 162, 55, { r: 18 });
+      s += `<rect x="330" y="295" width="335" height="62" rx="8" fill="#064e3b" stroke="#34d399"/>`;
+      s += `<text x="497" y="320" text-anchor="middle" fill="#6ee7b7" font-size="12.5" font-weight="700">Каскадный срез 18★ тоже самоокупился!</text>`;
+      s += `<text x="497" y="341" text-anchor="middle" fill="#e2e8f0" font-size="11.5">m упало до 0; теперь проверяем 12 (mark = false)</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 5: СТОП каскада — ставим 12.mark = true (12★), итог a ≤ 4 = O*(1)!',
+    t: 5, m: 1, phi0: 6, work: 3, c: 3,
+    hl: { 8: 'hl-green', 5: 'hl-green' },
+    explain: 'Узел <code>12</code> не корень (<code>12.parent = 7</code>), и <code>12.mark == false</code> (первая потеря ребёнка) → ставим <b>12.mark = true (12★)</b> и <b>ОСТАНАВЛИВАЕМ</b> каскад! Проверяем <code>5 &lt; H.min (3)</code> (ложь). Итог: при <code>c = 3</code> имеем <code>t\' = 5 = t + c</code>, <code>m\' = 1 = m − c + 2</code>, <b>ΔΦ = 7 − 6 = +1 = 4 − c</b> ⇒ <b>a = c + (4 − c) = 4 = O*(1)</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawRootBar([65, 195, 380, 500, 615], 68);
+      s += drawEdge(181, 84, 120, 130);
+      s += drawEdge(209, 84, 270, 130);
+      s += drawEdge(258, 148, 210, 200);
+      s += drawEdge(615, 90, 615, 146);
+      s += drawNode(65, 68, 3, { state: 'min', badge: 'H.min', badgeBg: '#059669' });
+      s += drawNode(195, 68, 7);
+      s += drawNode(120, 142, 21, { r: 18 });
+      s += drawNode(270, 142, 12, { r: 19, marked: true, stroke: '#fbbf24', badge: 'mark=true! СТОП', badgeBg: '#d97706' });
+      s += drawNode(210, 212, 31, { r: 18 });
+      s += drawNode(380, 68, 18);
+      s += drawNode(500, 68, 24);
+      s += drawNode(615, 68, 5);
+      s += drawNode(615, 162, 55, { r: 18 });
+      s += `<rect x="40" y="285" width="620" height="74" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>`;
+      s += `<text x="350" y="311" text-anchor="middle" fill="#6ee7b7" font-size="13.5" font-weight="700">Итог при c = 3:  ΔΦ = (5 + 2·1) − (2 + 2·2) = +1 = 4 − c</text>`;
+      s += `<text x="350" y="333" text-anchor="middle" fill="#e2e8f0" font-size="12">Амортизированная стоимость:  a = c + ΔΦ ≤ c + (4 − c) = 4 = O*(1)  (c сократилось!)</text>`;
+      s += `<text x="350" y="350" text-anchor="middle" fill="#fde68a" font-size="11">Коэффициент 2 при m(H) обязателен: при 1·m каждый каскад давал бы ΔΦ = +1−1 = 0 (работа не оплачена!)</text>`;
+      return s;
+    }
+  }
+];
+
+// ======================= TAB 2: FIBONACCI LEMMA s_k >= F_{k+2} =======================
+const FIB_PHI = (1 + Math.sqrt(5)) / 2;
+const FIB_ROWS = [
+  { k: 0, Fk2: 1, phiK: '1.00', bin: 1, childrenDesc: 'нет детей (лист)' },
+  { k: 1, Fk2: 2, phiK: '1.62', bin: 2, childrenDesc: 'y₁ (d≥0, sz≥1)' },
+  { k: 2, Fk2: 3, phiK: '2.62', bin: 4, childrenDesc: 'y₁(0), y₂(0★)' },
+  { k: 3, Fk2: 5, phiK: '4.24', bin: 8, childrenDesc: 'y₁(0), y₂(0★), y₃(1★)' },
+  { k: 4, Fk2: 8, phiK: '6.85', bin: 16, childrenDesc: 'y₁(0), y₂(0★), y₃(1★), y₄(2★)' },
+  { k: 5, Fk2: 13, phiK: '11.09', bin: 32, childrenDesc: 'y₁(0), y₂(0★), y₃(1★), y₄(2★), y₅(3★)' }
+];
+
+// Recursive minimal Fibonacci tree T_k layout generator
+function buildFibTree(k) {
+  // T_0: 1 node; T_1: root + T_0; T_k: root + children [T_0, T_0, T_1, ..., T_{k-2}]
+  const children = [];
+  if (k >= 1) children.push({ tree: buildFibTree(0), label: 'y₁', minDeg: 0, cutMark: false });
+  for (let i = 2; i <= k; i++) {
+    children.push({ tree: buildFibTree(i - 2), label: `y${i}`, minDeg: i - 2, cutMark: true });
+  }
+  return { k, children };
+}
+
+function subtreeWidth(node) {
+  if (node.children.length === 0) return 44;
+  return node.children.reduce((acc, ch) => acc + subtreeWidth(ch.tree), 0) + (node.children.length - 1) * 8;
+}
+
+function drawFibSubtree(node, cx, y, isRoot = false, childMeta = null) {
+  let s = '';
+  const chs = node.children;
+  if (chs.length > 0) {
+    const widths = chs.map(c => subtreeWidth(c.tree));
+    const totalW = widths.reduce((a, b) => a + b, 0) + (chs.length - 1) * 8;
+    let curX = cx - totalW / 2;
+    chs.forEach((ch, idx) => {
+      const childX = curX + widths[idx] / 2;
+      const childY = y + 72;
+      s += drawEdge(cx, y + 17, childX, childY - 17, isRoot ? '#38bdf8' : '#a78bfa', false, isRoot ? 2.2 : 1.7);
+      s += drawFibSubtree(ch.tree, childX, childY, false, isRoot ? ch : null);
+      curX += widths[idx] + 8;
+    });
+  }
+  const sz = FIB_ROWS[node.k].Fk2;
+  const label = isRoot ? `x` : `T${node.k}`;
+  const sub = isRoot
+    ? `deg=${node.k}, sz=${sz}`
+    : (childMeta ? `${childMeta.label}: d≥${childMeta.minDeg}` : '');
+  s += drawNode(cx, y, label, {
+    r: isRoot ? 22 : 16,
+    fs: isRoot ? 14 : 11,
+    state: isRoot ? 'min' : '',
+    marked: childMeta ? childMeta.cutMark : false,
+    sub: sub,
+    subColor: isRoot ? '#34d399' : '#38bdf8',
+    badge: isRoot ? `size ≥ F_${node.k + 2} = ${sz}` : null,
+    badgeBg: '#059669'
+  });
+  return s;
+}
+
+const TAB2 = FIB_ROWS.map((row, k) => {
+  const sumParts = [];
+  for (let i = 0; i <= k; i++) {
+    const fi = i === 0 ? 0 : (i === 1 ? 1 : FIB_ROWS[i - 2].Fk2);
+    sumParts.push(`F_${i}(${fi})`);
+  }
+  const explMap = [
+    '<b>База k = 0:</b> лист без детей. Минимальный размер поддерева <code>s₀ = 1 = F₂ ≥ φ⁰ = 1</code>.',
+    '<b>База k = 1:</b> корень <code>x</code> и 1 ребёнок <code>y₁</code> (<code>deg(y₁) ≥ 0</code>, размер ≥ 1). Итого <code>s₁ = 1 + 1 = 2 = F₃ ≥ φ¹ ≈ 1.62</code>.',
+    '<b>k = 2:</b> в момент подвешивания <code>y₂</code> уже был <code>y₁</code>, значит <code>deg(y₂) ≥ 1</code>; после потери не более 1 ребёнка (отсюда пометка ★) остаётся <code>deg(y₂) ≥ 0</code>. Итого <code>s₂ = 1 + s₀ + s₀ = 3 = F₄ ≥ φ² ≈ 2.62</code>.',
+    '<b>k = 3:</b> хронологические дети <code>y₁, y₂, y₃</code> имеют степени <code>≥ 0, 0, 1</code> (по Лемме 1: <code>deg(yᵢ) ≥ i − 2</code>). Размеры поддеревьев: <code>1 + 1 + 1 + 2 = 5 = F₅ ≥ φ³ ≈ 4.24</code>!',
+    '<b>k = 4:</b> дети <code>y₁..y₄</code> имеют степени <code>≥ 0, 0, 1, 2</code>, их минимальные размеры суть <code>T₀(1), T₀(1), T₁(2), T₂(3)</code>. Сумма: <code>1 + (1 + 1 + 2 + 3) = 8 = F₆ ≥ φ⁴ ≈ 6.85</code>!',
+    '<b>k = 5:</b> дети <code>y₁..y₅</code> имеют степени <code>≥ 0, 0, 1, 2, 3</code> ⇒ минимальный размер <code>1 + 1 + 1 + 2 + 3 + 5 = 13 = F₇ ≥ φ⁵ ≈ 11.09</code>! Отсюда для любого узла в куче размера n: <b>n ≥ φ^k ⇒ D(n) ≤ ⌊log_φ n⌋ ≈ 1.44 log₂ n</b>!'
+  ];
+  return {
+    k,
+    title: `Лемма Фибоначчи: минимальное дерево степени k = ${k} (size = F_${k + 2} = ${row.Fk2})`,
+    explain: explMap[k],
+    sumStr: `1 + Σ_{i=0..${k}} F_i = ${row.Fk2} = F_${k + 2}`,
+    draw: () => {
+      let s = SVG_DEFS;
+      const tree = buildFibTree(k);
+      s += drawFibSubtree(tree, 350, 62, true, null);
+      s += `<rect x="35" y="325" width="630" height="50" rx="8" fill="#1e293b" stroke="#38bdf8"/>`;
+      s += `<text x="350" y="347" text-anchor="middle" fill="#38bdf8" font-size="12.5" font-weight="700">s_${k} ≥ F_${k + 2} = ${row.Fk2}   ≥   φ^${k} ≈ ${row.phiK}   (ср. биномиальное B_${k}: 2^${k} = ${row.bin})</text>`;
+      s += `<text x="350" y="366" text-anchor="middle" fill="#94a3b8" font-size="11">По Лемме 1: deg(y₁) ≥ 0, deg(yᵢ) ≥ i − 2 (у каждого yᵢ★ отрезано не более 1 ребёнка!)</text>`;
+      return s;
+    }
+  };
+});
+
+const TABS = [TAB0, TAB1, TAB2];
+let curTab = 0;
+let step = 0;
+
+function maxStep() {
+  return TABS[curTab].length - 1;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function render() {
+  const arr = TABS[curTab];
+  const st = arr[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${arr.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === arr.length - 1;
+  document.getElementById('btnLast').disabled = step === arr.length - 1;
+
+  document.getElementById('sceneTitle').textContent = st.title;
+  document.getElementById('canvas').innerHTML = st.draw();
+  document.getElementById('explainBox').innerHTML = st.explain;
+
+  if (curTab === 0 || curTab === 1) {
+    const phi = st.t + 2 * st.m;
+    const dPhi = phi - st.phi0;
+    const dPhiStr = dPhi > 0 ? `+${dPhi}` : `${dPhi}`;
+    document.getElementById('sideTitle').textContent = curTab === 1
+      ? 'Живая таблица оплаты потенциалом Φ = t + 2m'
+      : 'Потенциал Φ = t + 2m и псевдокод';
+
+    document.getElementById('metricsBox').innerHTML = `
+      <div class="metric"><div class="k">Деревьев t / Помечено m</div><div class="v" style="color:#38bdf8">t = ${st.t},  m = ${st.m}</div></div>
+      <div class="metric"><div class="k">Потенциал Φ = t + 2m</div><div class="v" style="color:#fbbf24">${phi} (было ${st.phi0})</div></div>
+      <div class="metric"><div class="k">Суммарный ΔΦ</div><div class="v" style="color:${dPhi <= 0 ? '#34d399' : '#fbbf24'}">${dPhiStr}</div></div>
+      <div class="metric"><div class="k">Учётная a = c + ΔΦ</div><div class="v" style="color:#34d399">${st.work + dPhi} ≤ 4 = O*(1)</div></div>
+    `;
+
+    let sideHtml = '';
+    if (curTab === 1) {
+      sideHtml += `
+        <table class="pay-table">
+          <thead>
+            <tr><th class="left">Шаг каскада</th><th>Δt</th><th>2·Δm</th><th>ΔΦ</th><th>Раб.</th><th>a_шаг</th></tr>
+          </thead>
+          <tbody>
+            ${PAY_ROWS.map(r => {
+              const cls = step === r.stepIdx ? 'cur' : (step > r.stepIdx ? (r.paid ? 'paid' : '') : 'dim');
+              return `<tr class="${cls}"><td class="left">${r.op}</td><td>${r.dt}</td><td>${r.d2m}</td><td><b>${r.dphi}</b></td><td>${r.work}</td><td><b>${r.amort}</b></td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        <div class="callout">
+          <b>Почему именно 2·m(H), а не 1·m(H)?</b><br/>
+          При <code>1·m</code> каскадный срез даёт <code>Δt=+1, Δm=−1 ⇒ ΔΦ = 0</code>: реальная работа <code>+1</code> остаётся <b>неоплаченной</b> (<code>a = c + 2 = Θ(n)</code>)! С двойкой <code>+1 − 2 = −1</code> полностью гасит работу каскада!
+        </div>
+      `;
+    }
+    sideHtml += renderCode(st.hl);
+    document.getElementById('sidePanel').innerHTML = sideHtml;
+  } else {
+    // Tab 2: Fibonacci Lemma
+    const row = FIB_ROWS[st.k];
+    document.getElementById('sideTitle').textContent = 'Таблица роста F_{k+2} ≥ φ^k и оценка D(n)';
+    document.getElementById('metricsBox').innerHTML = `
+      <div class="metric"><div class="k">Степень k = deg(x)</div><div class="v" style="color:#38bdf8">${st.k}</div></div>
+      <div class="metric"><div class="k">Мин. размер s_k = F_{k+2}</div><div class="v" style="color:#34d399">${row.Fk2}</div></div>
+      <div class="metric"><div class="k">Нижняя граница φ^k</div><div class="v" style="color:#fbbf24">${row.phiK} (≤ ${row.Fk2})</div></div>
+      <div class="metric"><div class="k">Оценка D(n)</div><div class="v" style="color:#a78bfa">⌊log_φ n⌋ ≈ 1.44 log₂ n</div></div>
+    `;
+    document.getElementById('sidePanel').innerHTML = `
+      <table class="pay-table">
+        <thead>
+          <tr><th>k</th><th>F_{k+2}</th><th>φ^k</th><th>2^k (B_k)</th><th class="left">Минимальные дети y₁..y_k</th></tr>
+        </thead>
+        <tbody>
+          ${FIB_ROWS.map((r, i) => `
+            <tr class="${i === st.k ? 'cur' : (i < st.k ? 'paid' : 'dim')}">
+              <td><b>${r.k}</b></td><td><b>${r.Fk2}</b></td><td>${r.phiK}</td><td>${r.bin}</td><td class="left">${r.childrenDesc}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="callout">
+        <b>Индукция без формулы Бине (φ² = φ + 1):</b><br/>
+        База: <code>F₂ = 1 = φ⁰</code>, <code>F₃ = 2 > φ¹ ≈ 1.618</code>.<br/>
+        Шаг: <code>F_{k+2} = F_{k+1} + F_k ≥ φ^{k-1} + φ^{k-2} = φ^{k-2}(φ + 1) = φ^k</code>!<br/>
+        Итог: <code>n ≥ size(x) ≥ F_{k+2} ≥ φ^k ⇒ k ≤ ⌊log_φ n⌋ = O(log n)</code>.
+      </div>
+    `;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

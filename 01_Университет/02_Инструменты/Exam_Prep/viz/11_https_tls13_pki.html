@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11. Рукопожатие TLS 1.3 и цепочка доверия PKI</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .scen-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .scen { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 6px 11px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 600; }
+  .scen.active { color: #fff; border-color: var(--amber); background: #451a03; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .check-row { display: flex; justify-content: space-between; align-items: center; background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; margin-bottom: 7px; font-size: 0.88rem; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .codebox { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; color: #e2e8f0; white-space: pre-wrap; margin-top: 8px; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>11. HTTPS: рукопожатие TLS 1.3 (1-RTT) и цепочка доверия PKI</h1>
+  <p class="sub">Как стороны за 1 круг вырабатывают общий секрет (ECDHE, PFS) без его передачи по сети и как браузер проверяет сертификат X.509.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Рукопожатие TLS 1.3 (1-RTT)</button>
+    <button class="tab" onclick="selectTab(1)">2. Цепочка доверия PKI</button>
+  </div>
+
+  <div class="scen-bar" id="scenBar" style="display:none">
+    <button class="scen active" onclick="selectScen(0)">Валидный сайт</button>
+    <button class="scen" onclick="selectScen(1)">Поддельный (MITM)</button>
+    <button class="scen" onclick="selectScen(2)">Самоподписанный</button>
+    <button class="scen" onclick="selectScen(3)">Подброшенный корень</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="leftTitle">Диаграмма</h2>
+      <svg id="mainSvg" viewBox="0 0 620 360"></svg>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="rightTitle">Детали шага</h2>
+      <div id="rightContent"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const HS_STEPS = [
+  {
+    dir: "R", enc: false, label: "1. ClientHello + key_share + SNI", color: "#fbbf24",
+    explain: "Клиент предлагает список AEAD-шифров, указывает имя сайта в SNI и СРАЗУ отправляет свою открытую часть ключа ECDHE (key_share). Отсюда 1-RTT — без лишнего круга!",
+    see: "Провайдер ВИДИТ: SNI (example.com), список шифров, открытую часть key_share.\n(ECH шифрует SNI, но поддерживается не везде.)",
+    wire: "TLSv1.3 ClientHello\n  Cipher Suites: AES_256_GCM, CHACHA20_POLY1305\n  Extension: server_name (SNI) = example.com\n  Extension: key_share = [x25519 pub_C]",
+    tags: ["Открыто", "SNI виден", "Старт 1-RTT"]
+  },
+  {
+    dir: "L", enc: false, label: "2. ServerHello + key_share", color: "#38bdf8",
+    explain: "Сервер выбирает шифр и отправляет свою открытую часть ключа ECDHE (key_share). Начиная с этого момента ОБЕ стороны независимо вычисляют общий секрет — по сети он НЕ передаётся!",
+    see: "Атакующий видит pub_C и pub_S, но НЕ может вычислить общий секрет ECDHE.",
+    wire: "TLSv1.3 ServerHello\n  Selected Cipher: TLS_AES_256_GCM_SHA384\n  Extension: key_share = [x25519 pub_S]\n  [+ метка защиты от downgrade в server random]",
+    tags: ["Открыто", "ECDHE обмен", "PFS"]
+  },
+  {
+    dir: "L", enc: true, label: "3. {Certificate, CertificateVerify, Finished}", color: "#34d399",
+    explain: "После ServerHello ВСЁ уже зашифровано (включая сертификат — в TLS 1.2 он шёл открыто!). Сервер присылает сертификат, подпись CertificateVerify (доказывает владение закрытым ключом) и Finished.",
+    see: "Атакующий видит ТОЛЬКО шифртекст (Application Data). Сертификат и подпись скрыты!",
+    wire: "🔒 Encrypted Extensions\n🔒 Certificate (X.509 цепочка сервера)\n🔒 CertificateVerify (подпись закрытым ключом)\n🔒 Finished (MAC всего рукопожатия)",
+    tags: ["Зашифровано", "Аутентичность", "Проверка 4 условий"]
+  },
+  {
+    dir: "R", enc: true, label: "4. {Finished}", color: "#34d399",
+    explain: "Клиент проверил сертификат (4 проверки) и подпись CertificateVerify. Отправляет зашифрованный Finished — подтверждение, что обе стороны видели одно и то же рукопожатие без подмены.",
+    see: "Атакующий видит только шифртекст. Подмена прошлых сообщений сразу сломала бы Finished.",
+    wire: "🔒 Finished (MAC хэша транскрипта)\n[Одноразовые ключи ECDHE → Perfect Forward Secrecy!]",
+    tags: ["Зашифровано", "1-RTT завершён", "Канал готов"]
+  },
+  {
+    dir: "B", enc: true, label: "5. Зашифрованный HTTP (Application Data)", color: "#a78bfa",
+    explain: "Рукопожатие завершено! Теперь идёт обычный HTTP (GET/POST, cookies, пароли, HTML), быстро зашифрованный симметричным AEAD-ключом. За 0-RTT можно слать данные сразу в шаге 1 при возобновлении сессии, но это уязвимо к replay.",
+    see: "Атакующий видит только IP-адреса, размер пакетов и тайминги. Пути страниц и содержимое скрыты.",
+    wire: "🔒 GET /account HTTP/1.1\n🔒 Cookie: session=...\n← 🔒 HTTP/1.1 200 OK (HTML)",
+    tags: ["Симметричный AEAD", "Гибридная схема", "Замок в браузере"]
+  }
+];
+
+const PKI_SCENS = [
+  {
+    name: "Валидный сайт",
+    rootLabel: "Root CA (DigiCert / ISRG)",
+    rootSub: "В хранилище ОС, ключ ОФЛАЙН",
+    rootColor: "#34d399",
+    interLabel: "Intermediate CA",
+    interSub: "Подписан Root CA",
+    interColor: "#38bdf8",
+    srvLabel: "example.com (X.509)",
+    srvSub: "SAN: example.com, www.example.com",
+    srvColor: "#34d399",
+    checks: [
+      { t: "1. Подпись доходит до Root CA", ok: true, msg: "OK" },
+      { t: "2. Срок действия актуален", ok: true, msg: "OK" },
+      { t: "3. Домен совпадает с SAN", ok: true, msg: "OK" },
+      { t: "4. Не отозван (CRL / OCSP)", ok: true, msg: "OK" }
+    ],
+    verdict: "Verify return code: 0 (ok). Браузер показывает замок — канал защищён (но замок ≠ честный сайт!).",
+    vColor: "#34d399"
+  },
+  {
+    name: "Поддельный (MITM)",
+    rootLabel: "Root CA (в ОС)",
+    rootSub: "Не подписывал злоумышленника!",
+    rootColor: "#64748b",
+    interLabel: "Fake CA (атакующий)",
+    interSub: "Нет доверенной подписи!",
+    interColor: "#fb7185",
+    srvLabel: "example.com (подделка)",
+    srvSub: "Подписан Fake CA",
+    srvColor: "#fb7185",
+    checks: [
+      { t: "1. Подпись доходит до Root CA", ok: false, msg: "ОШИБКА" },
+      { t: "2. Срок действия актуален", ok: true, msg: "OK" },
+      { t: "3. Домен совпадает с SAN", ok: true, msg: "OK" },
+      { t: "4. Не отозван (CRL / OCSP)", ok: true, msg: "OK" }
+    ],
+    verdict: "ПРЕДУПРЕЖДЕНИЕ БРАУЗЕРА! Атака удастся, только если пользователь нажмёт «Всё равно перейти».",
+    vColor: "#fb7185"
+  },
+  {
+    name: "Самоподписанный",
+    rootLabel: "Root CA (не участвует)",
+    rootSub: "Цепочка отсутствует",
+    rootColor: "#64748b",
+    interLabel: "— нет —",
+    interSub: "Подписан сам собой",
+    interColor: "#fbbf24",
+    srvLabel: "lab.local (self-signed)",
+    srvSub: "Issuer = Subject",
+    srvColor: "#fbbf24",
+    checks: [
+      { t: "1. Подпись доходит до Root CA", ok: false, msg: "ОШИБКА" },
+      { t: "2. Срок действия актуален", ok: true, msg: "OK" },
+      { t: "3. Домен совпадает с SAN", ok: true, msg: "OK" },
+      { t: "4. Не отозван (CRL / OCSP)", ok: true, msg: "OK" }
+    ],
+    verdict: "Шифровать будет, но подлинность не подтверждена! Нормально для лабораторных стендов, нельзя для публичных сайтов.",
+    vColor: "#fbbf24"
+  },
+  {
+    name: "Подброшенный корень",
+    rootLabel: "Корневой CA (корп. / малварь!)",
+    rootSub: "ДОБАВЛЕН в хранилище ОС!",
+    rootColor: "#a78bfa",
+    interLabel: "Прокси-инспектор TLS",
+    interSub: "Выпускает сертификаты на лету",
+    interColor: "#a78bfa",
+    srvLabel: "example.com (подменён)",
+    srvSub: "SAN: example.com",
+    srvColor: "#fbbf24",
+    checks: [
+      { t: "1. Подпись доходит до Root CA", ok: true, msg: "OK (!)" },
+      { t: "2. Срок действия актуален", ok: true, msg: "OK" },
+      { t: "3. Домен совпадает с SAN", ok: true, msg: "OK" },
+      { t: "4. Не отозван (CRL / OCSP)", ok: true, msg: "OK" }
+    ],
+    verdict: "Браузер НЕ выдаст предупреждение! Так работает легальная корпоративная инспекция TLS — и точно так же работает вредоносное ПО.",
+    vColor: "#a78bfa"
+  }
+];
+
+const PKI_EXPLAIN = [
+  "Уровень 1: Root CA уже предустановлен в хранилище ОС или браузера. Его закрытый ключ хранят ОФЛАЙН ради безопасности.",
+  "Уровень 2: Intermediate CA — промежуточный УЦ, подписанный корнем. Именно он выполняет повседневную выдачу сертификатов.",
+  "Уровень 3: Сертификат сервера X.509 содержит открытый ключ сервера, издателя (Issuer), срок действия и поле SAN (имя домена).",
+  "Финал: Браузер выполняет 4 обязательные проверки. Если хоть одна не пройдёт — появляется предупреждение безопасности."
+];
+
+let tab = 0;
+let step = 0;
+let scen = 0;
+
+function maxStep() { return tab === 0 ? HS_STEPS.length - 1 : 3; }
+
+function selectTab(idx) {
+  tab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.getElementById('scenBar').style.display = idx === 1 ? 'flex' : 'none';
+  render();
+}
+
+function selectScen(idx) {
+  scen = idx;
+  document.querySelectorAll('.scen').forEach((s, i) => s.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function renderHandshakeSvg() {
+  const svg = document.getElementById('mainSvg');
+  let html = '';
+  const cx = 120, sx = 500;
+
+  // Lifelines
+  html += `<rect x="${cx-68}" y="14" width="136" height="36" rx="8" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>`;
+  html += `<text x="${cx}" y="37" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Клиент (браузер)</text>`;
+  html += `<rect x="${sx-68}" y="14" width="136" height="36" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="2"/>`;
+  html += `<text x="${sx}" y="37" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Сервер (443)</text>`;
+  html += `<line x1="${cx}" y1="50" x2="${cx}" y2="345" stroke="#475569" stroke-width="2" stroke-dasharray="5 5"/>`;
+  html += `<line x1="${sx}" y1="50" x2="${sx}" y2="345" stroke="#475569" stroke-width="2" stroke-dasharray="5 5"/>`;
+
+  // Shaded encrypted zone after step 1
+  if (step >= 2) {
+    html += `<rect x="135" y="170" width="350" height="162" rx="10" fill="#064e3b22" stroke="#34d39955" stroke-dasharray="4 4"/>`;
+    html += `<text x="310" y="186" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">🔒 Зашифрованный канал (общий секрет ECDHE)</text>`;
+  }
+
+  const ys = [92, 148, 220, 268, 314];
+  for (let i = 0; i <= step; i++) {
+    const st = HS_STEPS[i];
+    const y = ys[i];
+    const active = i === step;
+    const sw = active ? 3 : 1.8;
+    const op = active ? 1 : 0.72;
+    html += `<g opacity="${op}" style="cursor:pointer" onclick="go(${i})">`;
+    if (st.dir === 'R') {
+      html += `<line x1="${cx+4}" y1="${y}" x2="${sx-10}" y2="${y}" stroke="${st.color}" stroke-width="${sw}"/>`;
+      html += `<polygon points="${sx-4},${y} ${sx-13},${y-6} ${sx-13},${y+6}" fill="${st.color}"/>`;
+    } else if (st.dir === 'L') {
+      html += `<line x1="${sx-4}" y1="${y}" x2="${cx+10}" y2="${y}" stroke="${st.color}" stroke-width="${sw}"/>`;
+      html += `<polygon points="${cx+4},${y} ${cx+13},${y-6} ${cx+13},${y+6}" fill="${st.color}"/>`;
+    } else {
+      html += `<line x1="${cx+10}" y1="${y}" x2="${sx-10}" y2="${y}" stroke="${st.color}" stroke-width="${sw}"/>`;
+      html += `<polygon points="${sx-4},${y} ${sx-13},${y-5} ${sx-13},${y+5}" fill="${st.color}"/>`;
+      html += `<polygon points="${cx+4},${y} ${cx+13},${y-5} ${cx+13},${y+5}" fill="${st.color}"/>`;
+    }
+    html += `<text x="310" y="${y - 9}" text-anchor="middle" fill="${active ? '#f8fafc' : '#cbd5e1'}" font-size="${active ? 12.5 : 11.5}" font-weight="${active ? 700 : 600}">${st.label}</text>`;
+    html += `</g>`;
+  }
+
+  // ECDHE note badge
+  if (step >= 1) {
+    html += `<rect x="20" y="132" width="84" height="32" rx="6" fill="#0b1220" stroke="#38bdf8"/>`;
+    html += `<text x="62" y="152" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700">Ключ готов</text>`;
+    html += `<rect x="516" y="132" width="84" height="32" rx="6" fill="#0b1220" stroke="#38bdf8"/>`;
+    html += `<text x="558" y="152" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700">Ключ готов</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderPkiSvg(sc) {
+  const svg = document.getElementById('mainSvg');
+  let html = '';
+  const nodes = [
+    { y: 26, title: sc.rootLabel, sub: sc.rootSub, c: sc.rootColor, badge: "Хранилище ОС" },
+    { y: 126, title: sc.interLabel, sub: sc.interSub, c: sc.interColor, badge: "Промежуточный УЦ" },
+    { y: 226, title: sc.srvLabel, sub: sc.srvSub, c: sc.srvColor, badge: "Сервер" }
+  ];
+
+  nodes.forEach((n, i) => {
+    const shown = i <= step;
+    const active = i === step || (step === 3 && i === 2);
+    const op = shown ? 1 : 0.3;
+    if (i < 2) {
+      const broken = (scen === 1 && i === 0) || (scen === 2);
+      const col = broken ? '#fb7185' : (i < step ? '#38bdf8' : '#475569');
+      html += `<line x1="310" y1="${n.y+66}" x2="310" y2="${nodes[i+1].y-8}" stroke="${col}" stroke-width="2.6" stroke-dasharray="${broken ? '5 4' : ''}"/>`;
+      html += `<text x="322" y="${n.y+88}" fill="${col}" font-size="11" font-weight="700">${broken ? '✗ нет подписи' : '↓ подписывает'}</text>`;
+    }
+    html += `<g opacity="${op}" style="cursor:pointer" onclick="go(${i})">`;
+    html += `<rect x="110" y="${n.y}" width="400" height="66" rx="12" fill="#0b1220" stroke="${n.c}" stroke-width="${active ? 2.8 : 1.5}"/>`;
+    html += `<text x="130" y="${n.y+26}" fill="#f8fafc" font-size="13.5" font-weight="700">${n.title}</text>`;
+    html += `<text x="130" y="${n.y+48}" fill="#94a3b8" font-size="11.5">${n.sub}</text>`;
+    html += `<text x="492" y="${n.y+24}" text-anchor="end" fill="${n.c}" font-size="10.5" font-weight="700">${n.badge}</text>`;
+    html += `</g>`;
+  });
+
+  if (step === 3) {
+    html += `<rect x="110" y="308" width="400" height="38" rx="8" fill="${sc.vColor}22" stroke="${sc.vColor}" stroke-width="2"/>`;
+    html += `<text x="310" y="332" text-anchor="middle" fill="${sc.vColor}" font-size="12.5" font-weight="700">${sc.checks.every(c => c.ok) ? '✓ Проверка пройдена (замoк)' : '⚠ Проверка НЕ пройдена (предупреждение)'}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const m = maxStep();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${m + 1}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === m;
+  document.getElementById('btnLast').disabled = step === m;
+
+  if (tab === 0) {
+    const st = HS_STEPS[step];
+    document.getElementById('leftTitle').textContent = "Рукопожатие TLS 1.3 (1-RTT)";
+    document.getElementById('explainBox').textContent = st.explain;
+    document.getElementById('rightTitle').textContent = "Содержимое сообщения и видимость";
+    renderHandshakeSvg();
+    document.getElementById('rightContent').innerHTML = `
+      <div style="margin-bottom:8px">
+        ${st.tags.map(t => `<span class="badge" style="background:${st.color}22;color:${st.color};margin-right:5px">${t}</span>`).join('')}
+      </div>
+      <div class="codebox">${st.wire}</div>
+      <div class="explain" style="border-left-color:${st.color};margin-top:10px">
+        <strong>Что видит наблюдатель (Wireshark):</strong><br>${st.see.replace(/\n/g, '<br>')}
+      </div>
+    `;
+  } else {
+    const sc = PKI_SCENS[scen];
+    document.getElementById('leftTitle').textContent = `Цепочка доверия: ${sc.name}`;
+    document.getElementById('explainBox').textContent = PKI_EXPLAIN[step];
+    document.getElementById('rightTitle').textContent = "4 проверки браузера";
+    renderPkiSvg(sc);
+    document.getElementById('rightContent').innerHTML = `
+      ${sc.checks.map(c => {
+        const revealed = step === 3;
+        const col = !revealed ? '#64748b' : (c.ok ? '#34d399' : '#fb7185');
+        return `<div class="check-row">
+          <span>${c.t}</span>
+          <span class="badge" style="background:${col}22;color:${col}">${revealed ? c.msg : 'ожидание'}</span>
+        </div>`;
+      }).join('')}
+      <div class="explain" style="border-left-color:${step === 3 ? sc.vColor : '#475569'};margin-top:10px">
+        <strong>Итог:</strong> ${step === 3 ? sc.verdict : 'Дойдите до шага 4, чтобы увидеть результат всех 4 проверок браузера.'}
+      </div>
+    `;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

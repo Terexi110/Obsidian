@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>34. Разреженная таблица (Sparse Table) — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .op-switch { display: inline-flex; gap: 4px; margin-left: 8px; }
+  .op-btn { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 700; }
+  .op-btn.active { border-color: var(--amber); color: var(--amber); background: #fbbf241a; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.98rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.81rem; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  table.lg { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
+  table.lg th, table.lg td { border: 1px solid var(--border); padding: 4px 5px; text-align: center; }
+  table.lg th { background: #0b1220; color: var(--muted); }
+  table.lg td.hl { background: #fbbf2428; color: #fbbf24; font-weight: 700; }
+  .warn { background: #fb718518; border-left: 4px solid var(--rose); padding: 10px 12px; border-radius: 6px; margin-top: 10px; font-size: 0.84rem; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>34. Разреженная таблица (Sparse Table): построение и два режима ответа</h1>
+  <p class="sub">Массив A = [5, 2, 7, 1, 8, 3, 6, 4] (n = 8). Послойное ДП ST[k][i] и сравнение запроса на [1, 6] за O(1) с перекрытием (min) и за O(log n) без перекрытия (сумма).</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Построение ST[k][i] (k = 0..3)</button>
+    <button class="tab" onclick="selectTab(1)">2. Запрос [1, 6] за O(1) с перекрытием (min)</button>
+    <button class="tab" onclick="selectTab(2)">3. Запрос [1, 6] за O(log n) без перекрытия (+)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="op-switch" id="opSwitch">
+      <button class="op-btn active" onclick="selectBuildOp(0)">Операция: min</button>
+      <button class="op-btn" onclick="selectBuildOp(1)">Операция: +</button>
+    </span>
+    <span class="progress" id="stepLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Таблица ST[k][i]</h2>
+      <svg id="mainSvg" viewBox="0 0 680 395"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="sideTitle">Детали и предподсчёт lg[]</h2>
+      <div id="sideContent"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const A = [5, 2, 7, 1, 8, 3, 6, 4];
+const N = A.length;
+const LG = [0, 0, 1, 1, 2, 2, 2, 2, 3]; // lg[1..8]
+
+// Build tables for min and sum
+function buildTable(fn) {
+  const st = [A.slice()];
+  for (let k = 1; k <= 3; k++) {
+    const row = [];
+    const half = 1 << (k - 1);
+    const len = 1 << k;
+    for (let i = 0; i <= N - len; i++) {
+      row.push(fn(st[k - 1][i], st[k - 1][i + half]));
+    }
+    st.push(row);
+  }
+  return st;
+}
+const ST_MIN = buildTable((a, b) => Math.min(a, b));
+const ST_SUM = buildTable((a, b) => a + b);
+
+const BUILD_STEPS = [
+  {
+    maxK: -1, dpDemo: null,
+    title: "Шаг 1: Исходный массив A[0..7] и таблица логарифмов lg[1..8]",
+    note: "Сначала за Θ(n) предподсчитываем целые двоичные логарифмы lg[1]=0, lg[i]=lg[i>>1]+1 без вещественной log2. Для n=8 максимальный слой K = lg[8] = 3 (длины 1, 2, 4, 8)."
+  },
+  {
+    maxK: 0, dpDemo: null,
+    title: "Шаг 2: Слой k = 0 (отрезки длины 2⁰ = 1) — база ДП",
+    note: "Заполняем нулевую строку: ST[0][i] = A[i] для всех i = 0..7. Каждый элемент — отрезок длины 1."
+  },
+  {
+    maxK: 1, dpDemo: { k: 1, i: 1 },
+    title: "Шаг 3: Слой k = 1 (отрезки длины 2¹ = 2)",
+    note: "Склеиваем два НЕПЕРЕСЕКАЮЩИХСЯ элемента слоя k=0: ST[1][i] = op(ST[0][i], ST[0][i+1]). Например, для i=1 (выделено стрелками): ST[1][1] = op(ST[0][1], ST[0][2]). Заполняются i = 0..6 (7 ячеек)."
+  },
+  {
+    maxK: 2, dpDemo: { k: 2, i: 1 },
+    title: "Шаг 4: Слой k = 2 (отрезки длины 2² = 4)",
+    note: "Склеиваем две НЕПЕРЕСЕКАЮЩИЕСЯ пары из слоя k=1: ST[2][i] = op(ST[1][i], ST[1][i+2]). Например, ST[2][1] = op(ST[1][1], ST[1][3]) — это [1..2] ⊔ [3..4] = [1..4]! Заполняются i = 0..4 (5 ячеек)."
+  },
+  {
+    maxK: 3, dpDemo: { k: 3, i: 0 },
+    title: "Шаг 5: Слой k = 3 (отрезок длины 2³ = 8) — таблица готова!",
+    note: "Последний слой k=3: ST[3][0] = op(ST[2][0], ST[2][4]) ([0..3] ⊔ [4..7]). Всего заполнено 8 + 7 + 5 + 1 = 21 ячейка = Θ(n log n). При построении перекрытий нет, поэтому ДП работает для ЛЮБОЙ ассоциативной операции!"
+  }
+];
+
+const QO1_STEPS = [
+  {
+    showLeft: false, showRight: false, showOverlap: false, showFinal: false, hlLg: false,
+    title: "Шаг 1: Запрос RMQ(1, 6) на A = [5, 2, 7, 1, 8, 3, 6, 4]",
+    note: "Хотим найти min на отрезке [l=1, r=6] = [2, 7, 1, 8, 3, 6] за строго Θ(1). Вычисляем длину отрезка: len = 6 − 1 + 1 = 6."
+  },
+  {
+    showLeft: false, showRight: false, showOverlap: false, showFinal: false, hlLg: true,
+    title: "Шаг 2: Находим максимальную степень двойки k = lg[6] = 2",
+    note: "Из предподсчитанной таблицы за O(1) берём k = lg[6] = 2, откуда 2^k = 4. Выполняется 4 ≤ 6 < 8, значит двух блоков длины 4 гарантированно хватит для полного покрытия [1, 6] без дырки!"
+  },
+  {
+    showLeft: true, showRight: false, showOverlap: false, showFinal: false, hlLg: true,
+    title: "Шаг 3: Левый блок ST[2][1] = min(A[1..4]) = 1",
+    note: "Берём левый покрывающий отрезок [l, l + 2^k − 1] = [1, 4] (элементы [2, 7, 1, 8]). Его значение уже готово в ячейке ST[2][1] = 1!"
+  },
+  {
+    showLeft: true, showRight: true, showOverlap: true, showFinal: false, hlLg: true,
+    title: "Шаг 4: Правый блок ST[2][3] = min(A[3..6]) = 1 — перекрытие [3..4]!",
+    note: "Начало правого блока: r − 2^k + 1 = 6 − 4 + 1 = 3 → отрезок [3, 6] = [1, 8, 3, 6], ячейка ST[2][3] = 1. Заметьте: участок M = [3, 4] = [1, 8] (выделен янтарным) вошёл в ОБА блока!"
+  },
+  {
+    showLeft: true, showRight: true, showOverlap: true, showFinal: true, hlLg: true,
+    title: "Шаг 5: Ответ min(ST[2][1], ST[2][3]) = min(1, 1) = 1 за Θ(1)!",
+    note: "Разбиение: L=[1,2], M=[3,4], R=[5,6]. Получаем (A_L ∘ A_M) ∘ (A_M ∘ A_R) = A_L ∘ (A_M ∘ A_M) ∘ A_R = A_L ∘ A_M ∘ A_R (идемпотентность min, без коммутативности!). А вот для суммы вышло бы 18 + 18 = 36 ≠ 27 (пересечение [1,8] суммой 9 учлось дважды!)."
+  }
+];
+
+const QLOG_STEPS = [
+  {
+    curK: -1, curPos: 1, ans: 0, chosen: [], tested: null, status: "Старт: cur = 1, r = 6, len = 6 = (110)₂",
+    title: "Шаг 1: Старт QueryLog(1, 6) для неидемпотентной суммы (+)",
+    note: "Сумма НЕ идемпотентна (x + x ≠ x), поэтому перекрытие запрещено! Разбиваем [1, 6] длины 6 = 4 + 2 = (110)₂ на НЕПЕРЕСЕКАЮЩИЕСЯ степени двойки, перебирая k от K=3 вниз к 0."
+  },
+  {
+    curK: 3, curPos: 1, ans: 0, chosen: [], tested: { k: 3, i: 1, ok: false }, status: "k=3 (2³=8): 1 + 8 − 1 = 8 > 6 → пропуск",
+    title: "Шаг 2: Проверяем k = 3 (длина 2³ = 8) — не помещается",
+    note: "Пытаемся приложить блок длины 8 от cur=1: он закончился бы в 1 + 8 − 1 = 8 > r = 6. Блок слишком велик — пропускаем k=3."
+  },
+  {
+    curK: 2, curPos: 5, ans: 18, chosen: [{ k: 2, i: 1, len: 4, val: 18 }], tested: { k: 2, i: 1, ok: true }, status: "k=2 (2²=4): 1+4−1 = 4 ≤ 6 → БЕРЁМ ST[2][1]=18, cur:=5",
+    title: "Шаг 3: Проверяем k = 2 (длина 4) — берём ST[2][1] = 18 ([1..4])!",
+    note: "1 + 4 − 1 = 4 ≤ 6! Прибавляем ST[2][1] = 2 + 7 + 1 + 8 = 18 к ответу (ans = 18) и сдвигаем левую границу вплотную без перекрытия: cur = 1 + 4 = 5."
+  },
+  {
+    curK: 1, curPos: 7, ans: 27, chosen: [{ k: 2, i: 1, len: 4, val: 18 }, { k: 1, i: 5, len: 2, val: 9 }], tested: { k: 1, i: 5, ok: true }, status: "k=1 (2¹=2): 5+2−1 = 6 ≤ 6 → БЕРЁМ ST[1][5]=9, cur:=7",
+    title: "Шаг 4: Проверяем k = 1 (длина 2) — берём ST[1][5] = 9 ([5..6])!",
+    note: "5 + 2 − 1 = 6 ≤ 6! Прибавляем ST[1][5] = 3 + 6 = 9 к ответу: ans = 18 + 9 = 27. Сдвигаем cur = 5 + 2 = 7 (> r)."
+  },
+  {
+    curK: 0, curPos: 7, ans: 27, chosen: [{ k: 2, i: 1, len: 4, val: 18 }, { k: 1, i: 5, len: 2, val: 9 }], tested: { k: 0, i: 7, ok: false }, status: "k=0 (2⁰=1): 7+1−1 = 7 > 6 → готово! Ответ = 27",
+    title: "Шаг 5: k = 0 — конец! Точный ответ RSQ(1, 6) = 27 за O(log n)",
+    note: "Остаток длины 0 (cur = 7 = r + 1). Отрезок [1, 6] разбит на дизъюнктные блоки [1..4] ⊔ [5..6]: 18 + 9 = 27! Работает для любой ассоциативной операции (сумма, матрицы, (min, cnt)) за O(log n)."
+  }
+];
+
+let curTab = 0;
+let buildOp = 0; // 0 = min, 1 = sum
+let step = 0;
+
+function maxStep() {
+  if (curTab === 0) return BUILD_STEPS.length - 1;
+  if (curTab === 1) return QO1_STEPS.length - 1;
+  return QLOG_STEPS.length - 1;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.getElementById('opSwitch').style.display = idx === 0 ? 'inline-flex' : 'none';
+  render();
+}
+
+function selectBuildOp(idx) {
+  buildOp = idx;
+  document.querySelectorAll('.op-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function drawGridBase(table, opts) {
+  // opts: maxVisibleK, hlCells (Map "k-i" -> color), dpArrows ({k, i}), segBars ([{l, r, y, color, label}])
+  const colX = (i) => 112 + i * 68;
+  const rowY = (k) => 104 + k * 66;
+  let html = `
+    <defs>
+      <marker id="arr-dp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+      </marker>
+    </defs>
+  `;
+
+  // Top array A[0..7]
+  html += `<text x="14" y="34" fill="#94a3b8" font-size="12" font-weight="700">Массив A:</text>`;
+  A.forEach((v, i) => {
+    const x = colX(i);
+    let fill = "#0b1220", stroke = "#334155", sw = 1.4;
+    if (opts.querySeg && i >= opts.querySeg[0] && i <= opts.querySeg[1]) {
+      fill = "#38bdf81c"; stroke = "#38bdf8"; sw = 2;
+    }
+    if (opts.overlapSeg && i >= opts.overlapSeg[0] && i <= opts.overlapSeg[1]) {
+      fill = "#fbbf242c"; stroke = "#fbbf24"; sw = 2.4;
+    }
+    if (opts.chosenRanges) {
+      opts.chosenRanges.forEach((rng, idx) => {
+        if (i >= rng[0] && i <= rng[1]) {
+          fill = idx === 0 ? "#34d39926" : "#a78bfa26";
+          stroke = idx === 0 ? "#34d399" : "#a78bfa";
+          sw = 2.2;
+        }
+      });
+    }
+    html += `<rect x="${x}" y="12" width="58" height="38" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${x + 29}" y="25" text-anchor="middle" fill="#94a3b8" font-size="9.5">i=${i}</text>`;
+    html += `<text x="${x + 29}" y="42" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${v}</text>`;
+  });
+
+  // Coverage bracket bars between A and ST table (y = 58..92)
+  if (opts.bars && opts.bars.length) {
+    opts.bars.forEach(b => {
+      const x1 = colX(b.l);
+      const x2 = colX(b.r) + 58;
+      html += `<rect x="${x1}" y="${b.y}" width="${x2 - x1}" height="15" rx="4" fill="${b.color}30" stroke="${b.color}" stroke-width="1.5"/>`;
+      html += `<text x="${(x1 + x2)/2}" y="${b.y + 11}" text-anchor="middle" fill="${b.color}" font-size="10" font-weight="700">${b.label}</text>`;
+    });
+  }
+
+  // Table rows k = 0..3
+  for (let k = 0; k <= 3; k++) {
+    const y = rowY(k);
+    const len = 1 << k;
+    const isRowActive = (opts.activeRow === k);
+    html += `<text x="14" y="${y + 21}" fill="${isRowActive ? '#38bdf8' : '#94a3b8'}" font-size="12" font-weight="700">k=${k}</text>`;
+    html += `<text x="14" y="${y + 36}" fill="#64748b" font-size="10">(2^${k}=${len})</text>`;
+
+    for (let i = 0; i < N; i++) {
+      const x = colX(i);
+      const valid = (i + len <= N);
+      if (!valid) {
+        html += `<rect x="${x}" y="${y}" width="58" height="44" rx="7" fill="#0b1220" stroke="#1e293b" stroke-dasharray="3 3" opacity="0.45"/>`;
+        html += `<text x="${x + 29}" y="${y + 26}" text-anchor="middle" fill="#334155" font-size="12">—</text>`;
+        continue;
+      }
+      const visible = k <= opts.maxVisibleK;
+      const key = `${k}-${i}`;
+      const hlColor = opts.hlCells && opts.hlCells[key];
+      let fill = visible ? "#0f172a" : "#0b1220";
+      let stroke = visible ? (isRowActive ? "#38bdf8" : "#475569") : "#1e293b";
+      let sw = visible ? (isRowActive ? 2 : 1.3) : 1;
+      if (hlColor) {
+        fill = `${hlColor}2c`;
+        stroke = hlColor;
+        sw = 2.6;
+      }
+      html += `<rect x="${x}" y="${y}" width="58" height="44" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      html += `<text x="${x + 29}" y="${y + 15}" text-anchor="middle" fill="#64748b" font-size="9">[${i}..${i + len - 1}]</text>`;
+      if (visible) {
+        html += `<text x="${x + 29}" y="${y + 34}" text-anchor="middle" fill="${hlColor || '#f8fafc'}" font-size="15" font-weight="700">${table[k][i]}</text>`;
+      } else {
+        html += `<text x="${x + 29}" y="${y + 34}" text-anchor="middle" fill="#334155" font-size="13">?</text>`;
+      }
+    }
+  }
+
+  // DP arrows for build demo
+  if (opts.dpDemo) {
+    const { k, i } = opts.dpDemo;
+    const half = 1 << (k - 1);
+    const tx = colX(i) + 29, ty = rowY(k);
+    const sx1 = colX(i) + 29, sy1 = rowY(k - 1) + 44;
+    const sx2 = colX(i + half) + 29, sy2 = rowY(k - 1) + 44;
+    html += `<line x1="${sx1}" y1="${sy1 + 2}" x2="${tx - 4}" y2="${ty - 3}" stroke="#fbbf24" stroke-width="2.2" marker-end="url(#arr-dp)"/>`;
+    html += `<line x1="${sx2}" y1="${sy2 + 2}" x2="${tx + 6}" y2="${ty - 3}" stroke="#fbbf24" stroke-width="2.2" marker-end="url(#arr-dp)"/>`;
+  }
+
+  // Footer note inside SVG
+  if (opts.footerText) {
+    html += `<rect x="14" y="362" width="652" height="28" rx="6" fill="#0b1220" stroke="${opts.footerColor || '#334155'}"/>`;
+    html += `<text x="340" y="380" text-anchor="middle" fill="${opts.footerColor || '#e2e8f0'}" font-size="12" font-weight="700">${opts.footerText}</text>`;
+  }
+
+  return html;
+}
+
+function renderLgTable(hlIdx) {
+  return `
+    <div style="font-size:0.82rem;color:#94a3b8;font-weight:700;margin-top:10px">Предподсчитанные логарифмы lg[len] = ⌊log₂ len⌋:</div>
+    <table class="lg">
+      <thead><tr><th>len</th>${[1,2,3,4,5,6,7,8].map(x => `<th>${x}</th>`).join('')}</tr></thead>
+      <tbody><tr><td><b>lg</b></td>${[1,2,3,4,5,6,7,8].map(x => `<td class="${hlIdx === x ? 'hl' : ''}">${LG[x]}</td>`).join('')}</tr></tbody>
+    </table>
+  `;
+}
+
+function renderTab0() {
+  const st = BUILD_STEPS[step];
+  const table = buildOp === 0 ? ST_MIN : ST_SUM;
+  const opSym = buildOp === 0 ? "min" : "+";
+  const hlCells = {};
+  if (st.dpDemo) {
+    const { k, i } = st.dpDemo;
+    const half = 1 << (k - 1);
+    hlCells[`${k}-${i}`] = "#34d399";
+    hlCells[`${k - 1}-${i}`] = "#fbbf24";
+    hlCells[`${k - 1}-${i + half}`] = "#fbbf24";
+  }
+
+  let footerText = "Рекуррента ДП: ST[k][i] = op( ST[k−1][i], ST[k−1][i + 2^(k−1)] ) — половины НЕ перекрываются!";
+  if (st.dpDemo) {
+    const { k, i } = st.dpDemo;
+    const half = 1 << (k - 1);
+    const v1 = table[k - 1][i], v2 = table[k - 1][i + half], vr = table[k][i];
+    footerText = `Пример ДП: ST[${k}][${i}] = ${opSym}(ST[${k-1}][${i}]=${v1}, ST[${k-1}][${i+half}]=${v2}) = ${vr}`;
+  }
+
+  document.getElementById('mainTitle').textContent = st.title;
+  document.getElementById('mainSvg').innerHTML = drawGridBase(table, {
+    maxVisibleK: st.maxK,
+    activeRow: st.maxK,
+    hlCells,
+    dpDemo: st.dpDemo,
+    footerText,
+    footerColor: st.dpDemo ? "#34d399" : "#38bdf8"
+  });
+  document.getElementById('explainBox').textContent = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#38bdf8"></span>Текущий заполняемый слой k</span>
+    <span><span class="dot" style="background:#fbbf24"></span>Две непересекающиеся половины из слоя k−1</span>
+    <span><span class="dot" style="background:#34d399"></span>Вычисляемая ячейка ST[k][i]</span>
+  `;
+
+  const counts = [0, 8, 15, 20, 21];
+  document.getElementById('sideTitle').textContent = `Построение (${opSym}) и таблица lg[]`;
+  document.getElementById('sideContent').innerHTML = `
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Текущий слой k</div><div class="v">${st.maxK < 0 ? 'до базы' : `k = ${st.maxK} (2^k = ${1 << st.maxK})`}</div></div>
+      <div class="metric"><div class="k">Заполнено ячеек</div><div class="v" style="color:#34d399">${counts[step]} / 21</div></div>
+      <div class="metric"><div class="k">Время построения</div><div class="v">Θ(n log n)</div></div>
+      <div class="metric"><div class="k">Память</div><div class="v">Θ(n log n)</div></div>
+    </div>
+    ${renderLgTable(step === 0 ? 8 : -1)}
+    <div class="explain" style="border-left-color:#34d399;font-size:0.84rem">
+      <b>Кэш-оптимизация:</b> храним <code>ST[k][i]</code> (сначала k, потом i), чтобы при заполнении слоя k и при запросе O(1) оба чтения шли из одного непрерывного массива!
+    </div>
+  `;
+}
+
+function renderTab1() {
+  const st = QO1_STEPS[step];
+  const hlCells = {};
+  const bars = [];
+  if (st.showLeft) {
+    hlCells["2-1"] = "#34d399";
+    bars.push({ l: 1, r: 4, y: 56, color: "#34d399", label: "ST[2][1] = [1..4] → min = 1" });
+  }
+  if (st.showRight) {
+    hlCells["2-3"] = "#a78bfa";
+    bars.push({ l: 3, r: 6, y: 76, color: "#a78bfa", label: "ST[2][3] = [3..6] → min = 1" });
+  }
+
+  let footerText = "Запрос RMQ(1, 6): len = 6 − 1 + 1 = 6";
+  let footerColor = "#38bdf8";
+  if (st.showFinal) {
+    footerText = "Ответ O(1): min(ST[2][1], ST[2][3]) = min(1, 1) = 1  (пересечение M = [3..4] учтено дважды — безопасно для min!)";
+    footerColor = "#34d399";
+  } else if (st.showOverlap) {
+    footerText = "Пересечение M = [3..4] (длина 2³ − 6 = 2 ≥ 1): блоки ПОЛНОСТЬЮ покрывают [1, 6] без дырки!";
+    footerColor = "#fbbf24";
+  } else if (st.showLeft) {
+    footerText = "Левый блок: ST[k][l] = ST[2][1] покрывает [1..4]";
+    footerColor = "#34d399";
+  } else if (st.hlLg) {
+    footerText = "k = lg[6] = 2 → длина блоков 2² = 4 (4 ≤ 6 < 8)";
+    footerColor = "#fbbf24";
+  }
+
+  document.getElementById('mainTitle').textContent = st.title;
+  document.getElementById('mainSvg').innerHTML = drawGridBase(ST_MIN, {
+    maxVisibleK: 3,
+    activeRow: st.hlLg ? 2 : -1,
+    querySeg: [1, 6],
+    overlapSeg: st.showOverlap ? [3, 4] : null,
+    bars,
+    hlCells,
+    footerText,
+    footerColor
+  });
+  document.getElementById('explainBox').textContent = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#38bdf8"></span>Отрезок запроса [1, 6]</span>
+    <span><span class="dot" style="background:#34d399"></span>Левый блок ST[2][1] ([1..4])</span>
+    <span><span class="dot" style="background:#a78bfa"></span>Правый блок ST[2][3] ([3..6])</span>
+    <span><span class="dot" style="background:#fbbf24"></span>Пересечение M = [3..4]</span>
+  `;
+
+  document.getElementById('sideTitle').textContent = "Параметры O(1)-запроса RMQ(1, 6)";
+  document.getElementById('sideContent').innerHTML = `
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Запрос [l, r]</div><div class="v">[1, 6] (len = 6)</div></div>
+      <div class="metric"><div class="k">k = lg[6], 2^k</div><div class="v" style="color:#fbbf24">${st.hlLg ? 'k = 2, 2² = 4' : '—'}</div></div>
+      <div class="metric"><div class="k">Левый ST[2][1]</div><div class="v" style="color:#34d399">${st.showLeft ? '1 ([1..4])' : '—'}</div></div>
+      <div class="metric"><div class="k">Правый ST[2][3]</div><div class="v" style="color:#a78bfa">${st.showRight ? '1 ([3..6])' : '—'}</div></div>
+    </div>
+    ${renderLgTable(st.hlLg ? 6 : -1)}
+    <div class="warn">
+      <b>Почему это НЕ работает для суммы (+)?</b><br>
+      В таблице сумм <code>ST[2][1] = 18</code> и <code>ST[2][3] = 18</code>.<br>
+      Сложение с перекрытием дало бы <code>18 + 18 = 36</code> вместо истинной суммы <b>27</b> — элементы пересечения <code>[3..4] = [1, 8]</code> (сумма 9) сложились дважды!
+    </div>
+  `;
+}
+
+function renderTab2() {
+  const st = QLOG_STEPS[step];
+  const hlCells = {};
+  const bars = [];
+  const chosenRanges = [];
+  const cols = ["#34d399", "#a78bfa"];
+
+  st.chosen.forEach((c, idx) => {
+    hlCells[`${c.k}-${c.i}`] = cols[idx];
+    bars.push({
+      l: c.i, r: c.i + c.len - 1, y: 64, color: cols[idx],
+      label: `ST[${c.k}][${c.i}] = ${c.val} ([${c.i}..${c.i + c.len - 1}])`
+    });
+    chosenRanges.push([c.i, c.i + c.len - 1]);
+  });
+
+  document.getElementById('mainTitle').textContent = st.title;
+  document.getElementById('mainSvg').innerHTML = drawGridBase(ST_SUM, {
+    maxVisibleK: 3,
+    activeRow: st.curK,
+    querySeg: [1, 6],
+    chosenRanges,
+    bars,
+    hlCells,
+    footerText: st.status,
+    footerColor: st.tested ? (st.tested.ok ? "#34d399" : "#fb7185") : "#38bdf8"
+  });
+  document.getElementById('explainBox').textContent = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#38bdf8"></span>Запрос [1, 6] (len = 6 = 4 + 2)</span>
+    <span><span class="dot" style="background:#34d399"></span>Блок 1: ST[2][1] ([1..4], sum=18)</span>
+    <span><span class="dot" style="background:#a78bfa"></span>Блок 2: ST[1][5] ([5..6], sum=9)</span>
+  `;
+
+  document.getElementById('sideTitle').textContent = "Разложение длины 6 = (110)₂ без перекрытия";
+  document.getElementById('sideContent').innerHTML = `
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Текущая позиция cur</div><div class="v" style="color:#fbbf24">${st.curPos} ${st.curPos > 6 ? '(конец)' : '(r = 6)'}</div></div>
+      <div class="metric"><div class="k">Накопленный ans</div><div class="v" style="color:#34d399">${st.ans}</div></div>
+      <div class="metric"><div class="k">Проверяемый слой k</div><div class="v">${st.curK < 0 ? '—' : `k = ${st.curK} (2^k = ${1 << st.curK})`}</div></div>
+      <div class="metric"><div class="k">Взято блоков</div><div class="v">${st.chosen.length} (popcount(6) = 2)</div></div>
+    </div>
+    <div class="explain" style="border-left-color:#34d399;margin-top:12px;font-size:0.85rem">
+      <b>Проверка двоичного разложения:</b><br>
+      len = 6 = <b>1</b>·2² + <b>1</b>·2¹ + <b>0</b>·2⁰ = 4 + 2.<br>
+      • [1..4] (длина 4) → ST[2][1] = 18<br>
+      • [5..6] (длина 2) → ST[1][5] = 9<br>
+      • Сумма без перекрытий: 18 + 9 = <b>27</b>!
+    </div>
+    <div class="explain" style="border-left-color:#a78bfa;margin-top:10px;font-size:0.83rem">
+      <b>Применимость:</b> работает для <i>любой</i> ассоциативной операции — суммы, умножения матриц, а также пары <code>(min, cnt)</code> из семинара! Время ответа — O(log n).
+    </div>
+  `;
+}
+
+function render() {
+  const total = maxStep() + 1;
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === maxStep();
+  document.getElementById('btnLast').disabled = step === maxStep();
+  if (curTab === 0) renderTab0();
+  else if (curTab === 1) renderTab1();
+  else renderTab2();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

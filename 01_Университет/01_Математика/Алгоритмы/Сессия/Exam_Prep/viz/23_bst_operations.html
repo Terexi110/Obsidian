@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>23. BST — Find, Insert и все 3 случая Erase</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.91rem; }
+  .tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 13px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.84rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: #64748b; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.87rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.91rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 11px 14px; border-radius: 6px; margin-top: 11px; font-size: 0.89rem; }
+  .inorder-strip { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px 11px; margin-top: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .inorder-lbl { color: var(--muted); font-weight: 700; margin-right: 4px; }
+  .pill { padding: 2px 7px; border-radius: 5px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; font-weight: 700; }
+  .pill.target { background: #4c0519; border-color: var(--rose); color: #fda4af; }
+  .pill.succ { background: #2e1065; border-color: var(--violet); color: #ddd6fe; }
+  .pill.ok { background: #064e3b; border-color: var(--green); color: #a7f3d0; }
+  .pill.relink { background: #451a03; border-color: var(--amber); color: #fde68a; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.79rem; color: #94a3b8; margin-top: 6px; line-height: 1.5; overflow-x: auto; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; }
+  .code-line.active { background: #0c4a6e; color: #f8fafc; font-weight: 700; border-left: 3px solid var(--accent); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.79rem; color: var(--muted); margin-top: 9px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .formula-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; margin-top: 9px; font-size: 0.83rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; }
+  .hint { color: var(--muted); font-size: 0.79rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>23. Бинарное дерево поиска (BST): Find, Insert и все 3 случая Erase</h1>
+  <p class="sub">Глобальный инвариант: для каждой вершины <code>v</code> все ключи в <code>T<sub>v.left</sub></code> строго <code>&lt; v.key</code>, а в <code>T<sub>v.right</sub></code> строго <code>&gt; v.key</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Find(65)</button>
+    <button class="tab" onclick="selectTab(1)">2. Insert(58)</button>
+    <button class="tab" onclick="selectTab(2)">3. Erase: лист (40)</button>
+    <button class="tab" onclick="selectTab(3)">4. Erase: 1 ребёнок (30)</button>
+    <button class="tab" onclick="selectTab(4)">5. Erase: 2 ребёнка (30, s.right ≠ ∅)</button>
+    <button class="tab" onclick="selectTab(5)">6. Erase: корень (50, s.right ≠ ∅)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentTab().steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Дерево BST</h2>
+      <svg id="bstSvg" viewBox="0 0 680 390"></svg>
+      <div class="legend">
+        <span><span class="dot" style="background:#38bdf8"></span>Текущий узел / путь</span>
+        <span><span class="dot" style="background:#fb7185"></span>Удаляемый узел v</span>
+        <span><span class="dot" style="background:#a78bfa"></span>Преемник s = min(v.right)</span>
+        <span><span class="dot" style="background:#fbbf24"></span>Переподвешиваемый узел</span>
+        <span><span class="dot" style="background:#34d399"></span>Готово / вставлен / найден</span>
+      </div>
+      <div class="inorder-strip" id="inorderStrip"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Трассировка алгоритма</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="formula-bar" id="formulaBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// Helper to clone node specs cleanly
+function treeA(extraNodes, removeIds) {
+  const base = [
+    { id: 50, key: 50, x: 340, y: 48,  l: 30, r: 70 },
+    { id: 30, key: 30, x: 175, y: 122, l: 20, r: 40 },
+    { id: 70, key: 70, x: 505, y: 122, l: 60, r: 80 },
+    { id: 20, key: 20, x: 95,  y: 198, l: null, r: null },
+    { id: 40, key: 40, x: 255, y: 198, l: null, r: null },
+    { id: 60, key: 60, x: 425, y: 198, l: 55, r: 65 },
+    { id: 80, key: 80, x: 585, y: 198, l: null, r: null },
+    { id: 55, key: 55, x: 365, y: 274, l: null, r: null },
+    { id: 65, key: 65, x: 485, y: 274, l: null, r: null }
+  ];
+  const rm = new Set(removeIds || []);
+  const nodes = base.filter(n => !rm.has(n.id)).map(n => ({
+    ...n,
+    l: rm.has(n.l) ? null : n.l,
+    r: rm.has(n.r) ? null : n.r
+  }));
+  if (extraNodes) {
+    extraNodes.forEach(en => {
+      if (en.patchParent) {
+        const p = nodes.find(x => x.id === en.patchParent.id);
+        if (p) p[en.patchParent.side] = en.id;
+      }
+      nodes.push({ id: en.id, key: en.key, x: en.x, y: en.y, l: en.l || null, r: en.r || null, ghost: !!en.ghost });
+    });
+  }
+  return nodes;
+}
+
+function treeB(lifted) {
+  if (!lifted) {
+    return [
+      { id: 50, key: 50, x: 360, y: 52,  l: 30, r: 70 },
+      { id: 30, key: 30, x: 195, y: 130, l: 20, r: null },
+      { id: 70, key: 70, x: 525, y: 130, l: 60, r: 80 },
+      { id: 20, key: 20, x: 135, y: 212, l: 10, r: 25 },
+      { id: 60, key: 60, x: 455, y: 212, l: null, r: null },
+      { id: 80, key: 80, x: 595, y: 212, l: null, r: null },
+      { id: 10, key: 10, x: 80,  y: 294, l: null, r: null },
+      { id: 25, key: 25, x: 190, y: 294, l: null, r: null }
+    ];
+  }
+  return [
+    { id: 50, key: 50, x: 360, y: 52,  l: 20, r: 70 },
+    { id: 20, key: 20, x: 195, y: 130, l: 10, r: 25 },
+    { id: 70, key: 70, x: 525, y: 130, l: 60, r: 80 },
+    { id: 10, key: 10, x: 125, y: 212, l: null, r: null },
+    { id: 25, key: 25, x: 265, y: 212, l: null, r: null },
+    { id: 60, key: 60, x: 455, y: 212, l: null, r: null },
+    { id: 80, key: 80, x: 595, y: 212, l: null, r: null }
+  ];
+}
+
+function treeC(phase) {
+  if (phase === 'before') {
+    return [
+      { id: 50, key: 50, x: 370, y: 48,  l: 30, r: 70 },
+      { id: 30, key: 30, x: 200, y: 122, l: 20, r: 45 },
+      { id: 70, key: 70, x: 540, y: 122, l: 60, r: 80 },
+      { id: 20, key: 20, x: 105, y: 198, l: 10, r: 25 },
+      { id: 45, key: 45, x: 305, y: 198, l: 35, r: 48 },
+      { id: 60, key: 60, x: 480, y: 198, l: null, r: null },
+      { id: 80, key: 80, x: 605, y: 198, l: null, r: null },
+      { id: 10, key: 10, x: 60,  y: 274, l: null, r: null },
+      { id: 25, key: 25, x: 150, y: 274, l: null, r: null },
+      { id: 35, key: 35, x: 250, y: 274, l: null, r: 38 },
+      { id: 48, key: 48, x: 360, y: 274, l: null, r: null },
+      { id: 38, key: 38, x: 295, y: 344, l: null, r: null }
+    ];
+  }
+  return [
+    { id: 50, key: 50, x: 370, y: 48,  l: 35, r: 70 },
+    { id: 35, key: 35, x: 200, y: 122, l: 20, r: 45 },
+    { id: 70, key: 70, x: 540, y: 122, l: 60, r: 80 },
+    { id: 20, key: 20, x: 105, y: 198, l: 10, r: 25 },
+    { id: 45, key: 45, x: 305, y: 198, l: 38, r: 48 },
+    { id: 60, key: 60, x: 480, y: 198, l: null, r: null },
+    { id: 80, key: 80, x: 605, y: 198, l: null, r: null },
+    { id: 10, key: 10, x: 60,  y: 274, l: null, r: null },
+    { id: 25, key: 25, x: 150, y: 274, l: null, r: null },
+    { id: 38, key: 38, x: 250, y: 274, l: null, r: null },
+    { id: 48, key: 48, x: 360, y: 274, l: null, r: null }
+  ];
+}
+
+function treeD(phase) {
+  if (phase === 'before') {
+    return [
+      { id: 50, key: 50, x: 340, y: 48,  l: 30, r: 70 },
+      { id: 30, key: 30, x: 175, y: 122, l: 20, r: 40 },
+      { id: 70, key: 70, x: 505, y: 122, l: 60, r: 80 },
+      { id: 20, key: 20, x: 95,  y: 198, l: null, r: null },
+      { id: 40, key: 40, x: 255, y: 198, l: null, r: null },
+      { id: 60, key: 60, x: 425, y: 198, l: 55, r: 65 },
+      { id: 80, key: 80, x: 585, y: 198, l: null, r: null },
+      { id: 55, key: 55, x: 365, y: 274, l: null, r: 58 },
+      { id: 65, key: 65, x: 485, y: 274, l: null, r: null },
+      { id: 58, key: 58, x: 412, y: 344, l: null, r: null }
+    ];
+  }
+  return [
+    { id: 55, key: 55, x: 340, y: 48,  l: 30, r: 70 },
+    { id: 30, key: 30, x: 175, y: 122, l: 20, r: 40 },
+    { id: 70, key: 70, x: 505, y: 122, l: 60, r: 80 },
+    { id: 20, key: 20, x: 95,  y: 198, l: null, r: null },
+    { id: 40, key: 40, x: 255, y: 198, l: null, r: null },
+    { id: 60, key: 60, x: 425, y: 198, l: 58, r: 65 },
+    { id: 80, key: 80, x: 585, y: 198, l: null, r: null },
+    { id: 58, key: 58, x: 365, y: 274, l: null, r: null },
+    { id: 65, key: 65, x: 485, y: 274, l: null, r: null }
+  ];
+}
+
+const TABS = [
+  {
+    name: "Find(root, 65)",
+    code: [
+      "Node* Find(Node* root, int x) {",
+      "  Node* cur = root;",
+      "  while (cur != nullptr) {",
+      "    if (x == cur->key) return cur;",
+      "    if (x < cur->key) cur = cur->left;",
+      "    else              cur = cur->right;",
+      "  }",
+      "  return nullptr;",
+      "}"
+    ],
+    steps: [
+      {
+        title: "Find(65): старт в корне 50",
+        badge: "65 > 50 → вправо",
+        badgeColor: "#38bdf8",
+        nodes: treeA(),
+        cur: 50, path: [50], dimmed: [],
+        activeLines: [1, 2, 5],
+        formula: "x = 65 > 50 ⇒ всё левое поддерево T₃₀ ({20, 30, 40}) исключено",
+        metrics: [["cur", "50 (корень)"], ["Интервал (L, R)", "(-∞, +∞)"], ["Сравнений", "1"], ["Статус", "Идём вправо"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "Начинаем в корне 50. Ключ 65 > 50, поэтому по глобальному свойству BST 65 не может лежать ни в 50, ни в его левом поддереве T₃₀. Переходим в правого сына cur = 70."
+      },
+      {
+        title: "Find(65): узел 70",
+        badge: "65 < 70 → влево",
+        badgeColor: "#38bdf8",
+        nodes: treeA(),
+        cur: 70, path: [50, 70], dimmed: [30, 20, 40],
+        activeLines: [2, 4],
+        formula: "x = 65 < 70 ⇒ правое поддерево T₈₀ ({80}) исключено; x ∈ (50, 70)",
+        metrics: [["cur", "70"], ["Интервал (L, R)", "(50, +∞)"], ["Сравнений", "2"], ["Статус", "Идём влево"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "В узле 70 сравниваем 65 < 70. Всё правое поддерево T₈₀ строго больше 70, отбрасываем его. Переходим влево к cur = 60."
+      },
+      {
+        title: "Find(65): узел 60",
+        badge: "65 > 60 → вправо",
+        badgeColor: "#38bdf8",
+        nodes: treeA(),
+        cur: 60, path: [50, 70, 60], dimmed: [30, 20, 40, 80],
+        activeLines: [2, 5],
+        formula: "x = 65 > 60 ⇒ левое поддерево T₅₅ ({55}) исключено; x ∈ (60, 70)",
+        metrics: [["cur", "60"], ["Интервал (L, R)", "(50, 70)"], ["Сравнений", "3"], ["Статус", "Идём вправо"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "В узле 60 видим 65 > 60. Отбрасываем левое поддерево T₅₅ и переходим в правого сына cur = 65."
+      },
+      {
+        title: "Find(65): ключ найден!",
+        badge: "65 == 65 ✓",
+        badgeColor: "#34d399",
+        nodes: treeA(),
+        cur: null, okNodes: [65], path: [50, 70, 60, 65], dimmed: [30, 20, 40, 80, 55],
+        activeLines: [3],
+        formula: "x == cur->key (65 == 65) → возвращаем указатель на узел 65 за 4 ≤ h+1 шага",
+        metrics: [["cur", "65 (найден!)"], ["Интервал (L, R)", "(60, 70)"], ["Сравнений", "4"], ["Сложность", "O(h) = O(3)"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: { 65: "ok" },
+        explain: "В узле 65 совпадение 65 == 65! Возвращаем указатель на найденный узел. За 4 сравнения (глубина 3) проверен единственный путь от корня, остальные поддеревья не посещались."
+      }
+    ]
+  },
+  {
+    name: "Insert(root, 58)",
+    code: [
+      "Node* Insert(Node* v, int x) {",
+      "  if (v == nullptr) return new Node(x);",
+      "  if (x < v->key)",
+      "    v->left  = Insert(v->left, x);",
+      "  else if (x > v->key)",
+      "    v->right = Insert(v->right, x);",
+      "  return v;",
+      "}"
+    ],
+    steps: [
+      {
+        title: "Insert(58): старт в корне 50",
+        badge: "58 > 50 → вправо",
+        badgeColor: "#38bdf8",
+        nodes: treeA(),
+        cur: 50, path: [50], dimmed: [],
+        activeLines: [4, 5],
+        formula: "Допустимый интервал для 58 сужается: (-∞, +∞) → (50, +∞)",
+        metrics: [["v", "50"], ["Интервал (L, R)", "(-∞, +∞)"], ["Глубина", "0"], ["Действие", "v->right"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "Ищем место для нового листа 58 так же, как в Find. Так как 58 > 50, рекурсивно спускаемся в правое поддерево 70."
+      },
+      {
+        title: "Insert(58): узлы 70 → 60",
+        badge: "58 < 70, 58 < 60 → влево",
+        badgeColor: "#38bdf8",
+        nodes: treeA(),
+        cur: 60, path: [50, 70, 60], dimmed: [30, 20, 40, 80],
+        activeLines: [2, 3],
+        formula: "58 < 70 ⇒ влево; 58 < 60 ⇒ влево к 55; интервал (50, 60)",
+        metrics: [["v", "60"], ["Интервал (L, R)", "(50, 70)"], ["Глубина", "2"], ["Действие", "v->left"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "В узле 70: 58 < 70 (влево). В узле 60: 58 < 60 (влево к 55). Все предки на пути уже задают строгие границы: 50 < 58 < 60 < 70."
+      },
+      {
+        title: "Insert(58): узел 55 → пустой правый указатель",
+        badge: "58 > 55 → null",
+        badgeColor: "#fbbf24",
+        nodes: treeA([{ id: 58, key: "58?", x: 412, y: 344, ghost: true, patchParent: { id: 55, side: "r" } }]),
+        cur: 55, path: [50, 70, 60, 55], dimmed: [30, 20, 40, 80, 65],
+        activeLines: [4, 5],
+        formula: "58 > 55, но 55->right == nullptr ⇒ нашли пустой слот в (55, 60)!",
+        metrics: [["v", "55 (родитель)"], ["Интервал (L, R)", "(55, 60)"], ["Глубина слота", "4"], ["Действие", "new Node(58)"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "В узле 55 имеем 58 > 55, поэтому переходим в 55->right, который равен nullptr. Сюда и подвесим новый лист 58 — его ключ строго лежит в допустимом интервале (55, 60)."
+      },
+      {
+        title: "Insert(58): новый лист 58 создан!",
+        badge: "BST-инвариант ✓",
+        badgeColor: "#34d399",
+        nodes: treeA([{ id: 58, key: 58, x: 412, y: 344, patchParent: { id: 55, side: "r" } }]),
+        cur: null, okNodes: [58], path: [50, 70, 60, 55, 58], dimmed: [],
+        activeLines: [1, 6],
+        formula: "50 < 55 < 58 < 60 < 70 — неравенства со всеми предками выполнены!",
+        metrics: [["Новый лист", "58 (55->right)"], ["Размер n", "9 → 10"], ["Высота h", "3 → 4"], ["Время", "O(h)"]],
+        inorder: [20, 30, 40, 50, 55, 58, 60, 65, 70, 80],
+        inorderMark: { 58: "ok" },
+        explain: "Лист 58 подвешен к 55->right. На обратном ходе рекурсии ссылки 55->right, 60->left, 70->left, 50->right зафиксированы. Обратите внимание: теперь у 55 появился правый ребёнок 58 — пригодится во вкладке 6!"
+      }
+    ]
+  },
+  {
+    name: "Erase(root, 40) — Случай 1: лист",
+    code: [
+      "Node* Erase(Node* v, int x) {",
+      "  if (!v) return nullptr;",
+      "  if (x < v->key) { v->left  = Erase(v->left, x);  return v; }",
+      "  if (x > v->key) { v->right = Erase(v->right, x); return v; }",
+      "  // Случай 1: лист (v->left == null && v->right == null)",
+      "  if (v->left == nullptr) {",
+      "    Node* res = v->right; // res == nullptr",
+      "    delete v; return res;",
+      "  }",
+      "  ..."
+    ],
+    steps: [
+      {
+        title: "Erase(40): поиск узла 40",
+        badge: "50 → 30 → 40",
+        badgeColor: "#38bdf8",
+        nodes: treeA(),
+        cur: 30, path: [50, 30], dimmed: [70, 60, 80, 55, 65],
+        activeLines: [2, 3],
+        formula: "40 < 50 (влево) → 40 > 30 (вправо к 40)",
+        metrics: [["Ищем x", "40"], ["Текущий узел", "30"], ["Путь", "50 → 30"], ["Случай", "Поиск..."]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "Спускаемся к удаляемому ключу 40: в корне 40 < 50 (влево), в узле 30 имеем 40 > 30 (вправо)."
+      },
+      {
+        title: "Erase(40): нашли лист v = 40",
+        badge: "Случай 1: лист",
+        badgeColor: "#fb7185",
+        nodes: treeA(),
+        target: 40, path: [50, 30, 40], cutEdges: [[30, 40]], dimmed: [],
+        activeLines: [4, 5, 6],
+        formula: "v->left == nullptr && v->right == nullptr ⇒ возвращаем nullptr родителю 30",
+        metrics: [["Удаляем v", "40"], ["Дети v", "нет (лист)"], ["Родитель", "30 (right)"], ["Случай", "Случай 1"]],
+        inorder: [20, 30, 40, 50, 55, 60, 65, 70, 80],
+        inorderMark: { 40: "target" },
+        explain: "Узел 40 не имеет ни левого, ни правого ребёнка. Удаляем его из памяти и возвращаем nullptr в присваивание 30->right = nullptr."
+      },
+      {
+        title: "Erase(40): лист 40 удалён!",
+        badge: "Готово ✓",
+        badgeColor: "#34d399",
+        nodes: treeA(null, [40]),
+        okNodes: [30], path: [50, 30], dimmed: [],
+        activeLines: [7],
+        formula: "30->right = nullptr; все оставшиеся поддеревья лишь сузились ⇒ BST-инвариант ✓",
+        metrics: [["Удалён", "40"], ["30->right", "nullptr"], ["Размер n", "9 → 8"], ["Время", "O(h)"]],
+        inorder: [20, 30, 50, 55, 60, 65, 70, 80],
+        inorderMark: {},
+        explain: "Узел 40 вырезан, 30->right стал nullptr. Ни один оставшийся ключ не поменял сторону относительно предков, глобальный инвариант BST сохранён."
+      }
+    ]
+  },
+  {
+    name: "Erase(root, 30) — Случай 2: один ребёнок",
+    code: [
+      "Node* Erase(Node* v, int x) {",
+      "  if (!v) return nullptr;",
+      "  if (x < v->key) { v->left  = Erase(v->left, x);  return v; }",
+      "  if (x > v->key) { v->right = Erase(v->right, x); return v; }",
+      "  if (v->left == nullptr)  { res = v->right; delete v; return res; }",
+      "  // Случай 2: только левый ребёнок (v->right == nullptr)",
+      "  if (v->right == nullptr) {",
+      "    Node* res = v->left; // целое поддерево T₂₀!",
+      "    delete v; return res;",
+      "  }",
+      "}"
+    ],
+    steps: [
+      {
+        title: "Erase(30): спуск от корня 50 к 30",
+        badge: "30 < 50 → влево",
+        badgeColor: "#38bdf8",
+        nodes: treeB(false),
+        cur: 50, path: [50], dimmed: [],
+        activeLines: [2],
+        formula: "30 < 50 ⇒ переходим в v->left (узел 30)",
+        metrics: [["Ищем x", "30"], ["Текущий узел", "50"], ["Путь", "50"], ["Случай", "Поиск..."]],
+        inorder: [10, 20, 25, 30, 50, 60, 70, 80],
+        inorderMark: {},
+        explain: "В этом дереве у узла 30 есть только один (левый) ребёнок — корень поддерева T₂₀ = {10, 20, 25}. Начинаем поиск 30 с корня 50."
+      },
+      {
+        title: "Erase(30): нашли v = 30 с одним ребёнком 20",
+        badge: "Случай 2: 1 ребёнок",
+        badgeColor: "#fb7185",
+        nodes: treeB(false),
+        target: 30, relinkNodes: [20], path: [50, 30], cutEdges: [[50, 30], [30, 20]],
+        dashedArrows: [{ from: 50, to: 20, color: "#fbbf24", label: "50->left = 20" }],
+        activeLines: [5, 6, 7],
+        formula: "v->right == nullptr ⇒ возвращаем v->left = 20 родителю 50 (обход узла 30)",
+        metrics: [["Удаляем v", "30"], ["Единств. сын", "20 (T₂₀)"], ["Перепривязка", "50->left = 20"], ["Случай", "Случай 2"]],
+        inorder: [10, 20, 25, 30, 50, 60, 70, 80],
+        inorderMark: { 30: "target", 20: "relink" },
+        explain: "У узла 30 правый сын пуст, а левый — узел 20. Мы «перешагиваем» через 30: возвращаем указатель 20 в присваивание 50->left = 20 и освобождаем узел 30."
+      },
+      {
+        title: "Erase(30): поддерево T₂₀ поднято на место 30!",
+        badge: "Готово ✓",
+        badgeColor: "#34d399",
+        nodes: treeB(true),
+        okNodes: [20], path: [50, 20], dimmed: [],
+        activeLines: [8],
+        formula: "T₂₀ = {10, 20, 25} ⊂ T₃₀ < 50 ⇒ глобальный инвариант BST сохранён!",
+        metrics: [["Новый 50->left", "20"], ["Поднято узлов", "3 ({10,20,25})"], ["Размер n", "8 → 7"], ["Время", "O(h)"]],
+        inorder: [10, 20, 25, 50, 60, 70, 80],
+        inorderMark: { 20: "ok" },
+        explain: "Всё поддерево T₂₀ целиком переехало на место 30 за O(1) перепривязок указателей! Поскольку все ключи T₂₀ уже лежали в T₃₀ ⊂ T₅₀.left, все они по-прежнему строго меньше 50."
+      }
+    ]
+  },
+  {
+    name: "Erase(30) — Случай 3: 2 ребёнка, у преемника 35 есть правый сын 38!",
+    code: [
+      "// Случай 3 (EraseRelink): оба ребёнка v непусты",
+      "Node* p_s = v;",
+      "Node* s = v->right;            // 1 шаг вправо (45)",
+      "while (s->left != nullptr) {   // до упора влево (35)",
+      "  p_s = s; s = s->left;",
+      "}",
+      "// ВНИМАНИЕ: s->left == null, но s->right (38) != null!",
+      "if (p_s != v) {",
+      "  p_s->left = s->right;        // 45->left = 38 (НЕ теряем 38!)",
+      "  s->right  = v->right;        // 35->right = 45",
+      "}",
+      "s->left = v->left;             // 35->left = 20",
+      "delete v; return s;            // 50->left = 35"
+    ],
+    steps: [
+      {
+        title: "Erase(30): нашли v = 30 с двумя детьми (20 и 45)",
+        badge: "Случай 3: 2 ребёнка",
+        badgeColor: "#fb7185",
+        nodes: treeC('before'),
+        target: 30, path: [50, 30], dimmed: [70, 60, 80],
+        activeLines: [0],
+        formula: "v = 30: v->left = 20 ≠ null и v->right = 45 ≠ null ⇒ ищем преемника s = min(T₄₅)",
+        metrics: [["Удаляем v", "30"], ["v->left / right", "20 / 45"], ["Преемник s", "ищем..."], ["Случай", "Случай 3"]],
+        inorder: [10, 20, 25, 30, 35, 38, 45, 48, 50, 60, 70, 80],
+        inorderMark: { 30: "target" },
+        explain: "Спустились 50 → 30. У 30 есть оба ребёнка (20 и 45). Чтобы сохранить инвариант BST, заменим 30 на его преемника s — минимальный ключ в правом поддереве T₄₅."
+      },
+      {
+        title: "Поиск преемника: шаг вправо в 45",
+        badge: "p_s = 30, s = 45",
+        badgeColor: "#a78bfa",
+        nodes: treeC('before'),
+        target: 30, succ: 45, path: [50, 30, 45], dimmed: [70, 60, 80],
+        activeLines: [1, 2, 3],
+        formula: "s = v->right = 45; проверяем s->left: 45->left = 35 ≠ nullptr ⇒ идём влево!",
+        metrics: [["Удаляем v", "30"], ["p_s", "30"], ["Текущий s", "45"], ["s->left", "35 (≠ null)"]],
+        inorder: [10, 20, 25, 30, 35, 38, 45, 48, 50, 60, 70, 80],
+        inorderMark: { 30: "target", 45: "succ" },
+        explain: "Делаем один шаг вправо от 30 в 45. Поскольку у 45 есть левый сын 35, 45 ещё не минимален в T₄₅ — заходим в цикл спуска влево."
+      },
+      {
+        title: "Преемник найден: s = 35 — и он НЕ лист (s->right = 38)!",
+        badge: "Ловушка: s->right = 38!",
+        badgeColor: "#fbbf24",
+        nodes: treeC('before'),
+        target: 30, succ: 35, relinkNodes: [38], path: [50, 30, 45, 35], dimmed: [70, 60, 80],
+        activeLines: [3, 4, 6],
+        formula: "35->left == nullptr ⇒ STOP! s = 35 (p_s = 45), но 35->right = 38 ≠ nullptr!",
+        metrics: [["Удаляем v", "30"], ["Преемник s", "35 (p_s = 45)"], ["s->left", "nullptr ✓"], ["s->right", "38 (НЕ ЛИСТ!)"]],
+        inorder: [10, 20, 25, 30, 35, 38, 45, 48, 50, 60, 70, 80],
+        inorderMark: { 30: "target", 35: "succ", 38: "relink" },
+        explain: "КРИТИЧЕСКИЙ МОМЕНТ: 35->left == null, значит s = 35 — строгий минимум T₄₅. Но у 35 есть правый ребёнок 38! Вырезание s сводится к Случаю 2 (нельзя просто обнулить 45->left — иначе 38 потеряется!)."
+      },
+      {
+        title: "Перепривязка указателей (Подслучай 3б: p_s ≠ v)",
+        badge: "45->left = 38; 35 → место 30",
+        badgeColor: "#fbbf24",
+        nodes: treeC('before'),
+        target: 30, succ: 35, relinkNodes: [38],
+        cutEdges: [[45, 35], [35, 38], [50, 30]],
+        dashedArrows: [
+          { from: 45, to: 38, color: "#fbbf24", label: "45->left = 38" },
+          { from: 35, to: 30, color: "#a78bfa", label: "s → на место v" }
+        ],
+        path: [50, 30], dimmed: [70, 60, 80],
+        activeLines: [7, 8, 9, 11],
+        formula: "p_s(45)->left = s->right(38); s(35)->left = 20; s(35)->right = 45",
+        metrics: [["45->left", "35 → 38"], ["35->left", "20"], ["35->right", "45"], ["50->left", "30 → 35"]],
+        inorder: [10, 20, 25, 30, 35, 38, 45, 48, 50, 60, 70, 80],
+        inorderMark: { 30: "target", 35: "succ", 38: "relink" },
+        explain: "Поскольку p_s = 45 ≠ 30: (1) подвешиваем правого сына преемника 38 на освободившееся место 45->left; (2) отдаём узлу 35 детей удаляемого узла: 35->left = 20, 35->right = 45; (3) удаляем 30 и возвращаем 35 родителю 50."
+      },
+      {
+        title: "Erase(30) завершён: 35 на месте 30, 38 сохранён в 45->left!",
+        badge: "Глобальный BST ✓",
+        badgeColor: "#34d399",
+        nodes: treeC('after'),
+        okNodes: [35], relinkNodes: [38], path: [50, 35], dimmed: [],
+        activeLines: [12],
+        formula: "{10, 20, 25} < 35 < {38, 45, 48} < 50 — инвариант BST выполнен во всех узлах!",
+        metrics: [["На месте 30", "35 (бывший s)"], ["45->left", "38 (сохранён!)"], ["Размер n", "12 → 11"], ["Время", "O(h)"]],
+        inorder: [10, 20, 25, 35, 38, 45, 48, 50, 60, 70, 80],
+        inorderMark: { 35: "ok", 38: "relink" },
+        explain: "Проверяем глобальный инвариант: в новом узле 35 слева {10, 20, 25} < 35, справа {38, 45, 48} > 35; в узле 45 слева 38 < 45 < 48; всё поддерево < 50. Inorder ровно тот же без 30!"
+      }
+    ]
+  },
+  {
+    name: "Erase(50) — Удаление КОРНЯ с 2 детьми (у преемника 55 есть сын 58)",
+    code: [
+      "// Вызов снаружи: root = EraseRelink(root, 50);",
+      "// В корне v == 50: оба сына (30 и 70) непусты!",
+      "Node* p_s = v;           // p_s = 50",
+      "Node* s = v->right;      // s = 70",
+      "while (s->left != nullptr) {",
+      "  p_s = s; s = s->left;  // 70 → 60 → 55",
+      "}",
+      "if (p_s != v) {          // p_s = 60 != 50",
+      "  p_s->left = s->right;  // 60->left = 58",
+      "  s->right  = v->right;  // 55->right = 70",
+      "}",
+      "s->left = v->left;       // 55->left = 30",
+      "delete v; return s;      // НОВЫЙ КОРЕНЬ root = 55!"
+    ],
+    steps: [
+      {
+        title: "Erase(50): удаляемый ключ — сам КОРЕНЬ 50!",
+        badge: "Корень, Случай 3",
+        badgeColor: "#fb7185",
+        nodes: treeD('before'),
+        target: 50, path: [50], dimmed: [],
+        activeLines: [0, 1],
+        formula: "v = root = 50; оба поддерева T₃₀ и T₇₀ непусты ⇒ ищем s = min(T₇₀)",
+        metrics: [["Удаляем", "50 (КОРЕНЬ!)"], ["Дети корня", "30 и 70"], ["Преемник s", "ищем..."], ["Важно", "обновить root!"]],
+        inorder: [20, 30, 40, 50, 55, 58, 60, 65, 70, 80],
+        inorderMark: { 50: "target" },
+        explain: "Удаление корня дерева — важный краевой случай: внешний указатель root обязан перезаписаться возвращённым значением! У корня 50 два ребёнка, запускаем поиск преемника в правом поддереве T₇₀."
+      },
+      {
+        title: "Поиск преемника: 70 → 60",
+        badge: "Спуск влево",
+        badgeColor: "#a78bfa",
+        nodes: treeD('before'),
+        target: 50, succ: 60, path: [50, 70, 60], dimmed: [30, 20, 40, 80],
+        activeLines: [2, 3, 4, 5],
+        formula: "50 → right 70 → left 60; 60->left = 55 ≠ nullptr ⇒ спускаемся дальше",
+        metrics: [["v (корень)", "50"], ["p_s", "70"], ["Текущий s", "60"], ["s->left", "55 (≠ null)"]],
+        inorder: [20, 30, 40, 50, 55, 58, 60, 65, 70, 80],
+        inorderMark: { 50: "target", 60: "succ" },
+        explain: "Сделали шаг вправо в 70 и влево в 60. Так как у 60 есть левый сын 55, продолжаем движение влево."
+      },
+      {
+        title: "Преемник найден: s = 55 (p_s = 60), есть правый сын 58!",
+        badge: "s = 55, s->right = 58",
+        badgeColor: "#fbbf24",
+        nodes: treeD('before'),
+        target: 50, succ: 55, relinkNodes: [58], path: [50, 70, 60, 55], dimmed: [30, 20, 40, 80, 65],
+        activeLines: [4, 5, 7],
+        formula: "55->left == nullptr ⇒ STOP! s = 55, p_s = 60 ≠ 50, s->right = 58",
+        metrics: [["v (корень)", "50"], ["Преемник s", "55 (p_s = 60)"], ["s->left", "nullptr ✓"], ["s->right", "58 (сохранить!)"]],
+        inorder: [20, 30, 40, 50, 55, 58, 60, 65, 70, 80],
+        inorderMark: { 50: "target", 55: "succ", 58: "relink" },
+        explain: "Дошли до s = 55: его левый сын пуст, значит 55 — наименьший ключ в T₇₀. Как и в предыдущем примере, 55 не является листом — его правый сын 58 должен занять место 60->left."
+      },
+      {
+        title: "Перепривязка: 60->left = 58, узел 55 становится новым корнем",
+        badge: "root ← 55",
+        badgeColor: "#fbbf24",
+        nodes: treeD('before'),
+        target: 50, succ: 55, relinkNodes: [58],
+        cutEdges: [[60, 55], [55, 58]],
+        dashedArrows: [
+          { from: 60, to: 58, color: "#fbbf24", label: "60->left = 58" },
+          { from: 55, to: 50, color: "#a78bfa", label: "55 → новый root" }
+        ],
+        path: [50], dimmed: [],
+        activeLines: [7, 8, 9, 11],
+        formula: "60->left = 58; 55->left = 30; 55->right = 70; delete 50; return 55",
+        metrics: [["60->left", "55 → 58"], ["55->left", "30"], ["55->right", "70"], ["Новый root", "55"]],
+        inorder: [20, 30, 40, 50, 55, 58, 60, 65, 70, 80],
+        inorderMark: { 50: "target", 55: "succ", 58: "relink" },
+        explain: "Вырезаем 55 из 60->left (подвешивая туда 58), переносим левое (30) и правое (70) поддеревья старого корня в 55, освобождаем узел 50 и возвращаем 55 как новый root."
+      },
+      {
+        title: "Корень 50 удалён: новый корень — 55, высота снизилась с 4 до 3!",
+        badge: "Новый корень 55 ✓",
+        badgeColor: "#34d399",
+        nodes: treeD('after'),
+        okNodes: [55], relinkNodes: [58], path: [55], dimmed: [],
+        activeLines: [12],
+        formula: "{20, 30, 40} < 55 < {58, 60, 65, 70, 80}; Inorder без 50 сохранён!",
+        metrics: [["Новый корень", "55"], ["60->left", "58"], ["Размер n", "10 → 9"], ["Высота h", "4 → 3"]],
+        inorder: [20, 30, 40, 55, 58, 60, 65, 70, 80],
+        inorderMark: { 55: "ok", 58: "relink" },
+        explain: "Внешний указатель root теперь указывает на 55. Все ключи в T₃₀ строго меньше 55, все ключи в T₇₀ строго больше 55 (наименьший из них — переподвешенный 58). Дерево полностью валидно!"
+      }
+    ]
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function currentTab() { return TABS[curTab]; }
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  const maxS = currentTab().steps.length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function renderSvg(st) {
+  const svg = document.getElementById('bstSvg');
+  const map = new Map();
+  st.nodes.forEach(n => map.set(n.id, n));
+
+  const pathSet = new Set(st.path || []);
+  const dimSet = new Set(st.dimmed || []);
+  const okSet = new Set(st.okNodes || []);
+  const relinkSet = new Set(st.relinkNodes || []);
+  const cutSet = new Set((st.cutEdges || []).map(e => `${e[0]}-${e[1]}`));
+
+  let html = `<defs>
+    <marker id="arrAmber" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrViolet" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#a78bfa"/>
+    </marker>
+  </defs>`;
+
+  // Draw tree edges
+  st.nodes.forEach(n => {
+    [n.l, n.r].forEach(cid => {
+      if (cid === null || cid === undefined || !map.has(cid)) return;
+      const c = map.get(cid);
+      const isCut = cutSet.has(`${n.id}-${cid}`);
+      const isPath = pathSet.has(n.id) && pathSet.has(cid);
+      const isDim = dimSet.has(n.id) || dimSet.has(cid);
+      const isGhost = !!c.ghost;
+
+      let stroke = '#475569';
+      let sw = 2;
+      let dash = '';
+      if (isGhost) { stroke = '#fbbf24'; sw = 2; dash = '5 4'; }
+      else if (isCut) { stroke = '#fb7185'; sw = 2.2; dash = '5 4'; }
+      else if (isPath) { stroke = '#38bdf8'; sw = 3; }
+
+      const op = isDim ? 0.25 : 1;
+      html += `<line x1="${n.x}" y1="${n.y}" x2="${c.x}" y2="${c.y}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}" opacity="${op}"/>`;
+      if (isCut) {
+        const mx = (n.x + c.x) / 2;
+        const my = (n.y + c.y) / 2;
+        html += `<text x="${mx}" y="${my + 4}" text-anchor="middle" fill="#fb7185" font-size="14" font-weight="800">✕</text>`;
+      }
+    });
+  });
+
+  // Draw dashed curved relink/move arrows
+  (st.dashedArrows || []).forEach(a => {
+    const u = map.get(a.from);
+    const v = map.get(a.to);
+    if (!u || !v) return;
+    const dx = v.x - u.x;
+    const dy = v.y - u.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const sx = u.x + (dx / dist) * 23;
+    const sy = u.y + (dy / dist) * 23;
+    const ex = v.x - (dx / dist) * 25;
+    const ey = v.y - (dy / dist) * 25;
+    const cx = (sx + ex) / 2 + (a.color === '#a78bfa' ? -52 : 34);
+    const cy = (sy + ey) / 2 - 14;
+    const marker = a.color === '#a78bfa' ? 'url(#arrViolet)' : 'url(#arrAmber)';
+    html += `<path d="M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}" fill="none" stroke="${a.color}" stroke-width="2.4" stroke-dasharray="6 4" marker-end="${marker}"/>`;
+    if (a.label) {
+      const lx = (sx + 2 * cx + ex) / 4;
+      const ly = (sy + 2 * cy + ey) / 4 - 6;
+      html += `<rect x="${lx - 46}" y="${ly - 12}" width="92" height="17" rx="4" fill="#0b1220" stroke="${a.color}" stroke-width="1"/>`;
+      html += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="${a.color}" font-size="10.5" font-weight="700" font-family="ui-monospace,monospace">${a.label}</text>`;
+    }
+  });
+
+  // Draw nodes
+  st.nodes.forEach(n => {
+    const isDim = dimSet.has(n.id);
+    const op = isDim ? 0.28 : 1;
+    let fill = '#1e293b';
+    let stroke = '#64748b';
+    let sw = 2;
+    let dash = '';
+    let textCol = '#f8fafc';
+    let tag = null;
+    let tagCol = '#38bdf8';
+
+    if (n.ghost) {
+      fill = '#0b1220'; stroke = '#fbbf24'; sw = 2.4; dash = '4 3'; textCol = '#fde68a';
+      tag = 'новый лист'; tagCol = '#fbbf24';
+    } else if (okSet.has(n.id)) {
+      fill = '#064e3b'; stroke = '#34d399'; sw = 3; textCol = '#ecfdf5';
+      tag = 'OK ✓'; tagCol = '#34d399';
+    } else if (st.target === n.id) {
+      fill = '#4c0519'; stroke = '#fb7185'; sw = 3; textCol = '#fff1f2';
+      tag = 'v (удаляем)'; tagCol = '#fb7185';
+    } else if (st.succ === n.id) {
+      fill = '#2e1065'; stroke = '#a78bfa'; sw = 3; textCol = '#f5f3ff';
+      tag = 's = min(right)'; tagCol = '#a78bfa';
+    } else if (relinkSet.has(n.id)) {
+      fill = '#451a03'; stroke = '#fbbf24'; sw = 2.8; textCol = '#fef3c7';
+      tag = 'переподвешен'; tagCol = '#fbbf24';
+    } else if (st.cur === n.id) {
+      fill = '#0c4a6e'; stroke = '#38bdf8'; sw = 3; textCol = '#f0f9ff';
+      tag = 'cur'; tagCol = '#38bdf8';
+    } else if (pathSet.has(n.id)) {
+      fill = '#172554'; stroke = '#38bdf8'; sw = 2.2;
+    }
+
+    html += `<g opacity="${op}">`;
+    html += `<circle cx="${n.x}" cy="${n.y}" r="21" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}"/>`;
+    html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="${textCol}" font-size="14" font-weight="800" font-family="ui-monospace,monospace">${n.key}</text>`;
+    if (tag) {
+      const ty = n.y < 70 ? n.y - 28 : n.y + 34;
+      html += `<text x="${n.x}" y="${ty}" text-anchor="middle" fill="${tagCol}" font-size="10.5" font-weight="700">${tag}</text>`;
+    }
+    html += `</g>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const tab = currentTab();
+  const st = tab.steps[step];
+  const total = tab.steps.length;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === total - 1;
+  document.getElementById('btnLast').disabled = step === total - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  document.getElementById('sideTitle').textContent = tab.name;
+  document.getElementById('explainBox').textContent = st.explain;
+  document.getElementById('formulaBox').textContent = st.formula;
+
+  renderSvg(st);
+
+  // Inorder strip
+  const marks = st.inorderMark || {};
+  const pills = st.inorder.map(k => `<span class="pill ${marks[k] || ''}">${k}</span>`).join('');
+  document.getElementById('inorderStrip').innerHTML = `<span class="inorder-lbl">Inorder:</span>${pills}`;
+
+  // Code box
+  const activeSet = new Set(st.activeLines || []);
+  document.getElementById('codeBox').innerHTML = tab.code.map((line, i) =>
+    `<div class="code-line ${activeSet.has(i) ? 'active' : ''}">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('');
+
+  // Metrics
+  document.getElementById('metricsBox').innerHTML = st.metrics.map(([k, v]) =>
+    `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
+  ).join('');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentTab().steps.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>35. Дерево отрезков (точечные обновления) — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa; --gray: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: 0.12s; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.0rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  table.mini { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table.mini th, table.mini td { padding: 6px 7px; border-bottom: 1px solid var(--border); text-align: center; }
+  table.mini th { color: var(--muted); font-weight: 600; background: #0b1220; }
+  table.mini tr.hl { background: #0c4a6e66; color: #f8fafc; font-weight: 700; }
+  .arr-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .cell { background: #0b1220; border: 1px solid var(--border); border-radius: 6px; padding: 5px 4px; text-align: center; font-size: 0.78rem; transition: 0.15s; }
+  .cell .idx { color: var(--muted); font-size: 0.68rem; }
+  .cell .val { font-weight: 700; font-size: 0.9rem; color: #f8fafc; }
+  .cell.gap { opacity: 0.38; border-style: dashed; }
+  .cell.done { border-color: var(--green); background: #064e3b44; }
+  .cell.active { border-color: var(--accent); background: #0c4a6e99; box-shadow: 0 0 0 1px var(--accent); }
+  .cell.updated { border-color: var(--rose); background: #88133766; }
+  .formula-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.83rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; line-height: 1.55; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>35. Дерево отрезков (без групповых обновлений) — n = 6, полуинтервалы [tl, tr)</h1>
+  <p class="sub">Массив <code>A = [3, 1, 4, 1, 5, 9]</code> (не степень двойки!), 1-индексация (дети <code>2v, 2v+1</code>), моноид <code>(ℤ, +, 0)</code>. Макс. индекс <code>v = 15 &lt; 4n = 24</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. Build (снизу вверх)</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. Query(1, 5) — 3 типа узлов</button>
+    <button class="tab" id="tab2" onclick="selectTab(2)">3. PointUpdate(pos=3, val=7)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 12</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Дерево отрезков</h2>
+      <svg id="treeSvg" viewBox="0 0 680 426"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Состояние памяти и метрики</h2>
+      <div id="sideMain"></div>
+      <div class="formula-bar" id="formulaBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE_ARR = [3, 1, 4, 1, 5, 9];
+
+// Топология рекурсивного ДО для n = 6 в полуинтервалах [tl, tr), tm = floor((tl+tr)/2)
+const NODES = [
+  { v: 1,  tl: 0, tr: 6, d: 0, p: null, leaf: false, baseVal: 23 },
+  { v: 2,  tl: 0, tr: 3, d: 1, p: 1,    leaf: false, baseVal: 8  },
+  { v: 3,  tl: 3, tr: 6, d: 1, p: 1,    leaf: false, baseVal: 15 },
+  { v: 4,  tl: 0, tr: 1, d: 2, p: 2,    leaf: true,  baseVal: 3  },
+  { v: 5,  tl: 1, tr: 3, d: 2, p: 2,    leaf: false, baseVal: 5  },
+  { v: 6,  tl: 3, tr: 4, d: 2, p: 3,    leaf: true,  baseVal: 1  },
+  { v: 7,  tl: 4, tr: 6, d: 2, p: 3,    leaf: false, baseVal: 14 },
+  { v: 10, tl: 1, tr: 2, d: 3, p: 5,    leaf: true,  baseVal: 1  },
+  { v: 11, tl: 2, tr: 3, d: 3, p: 5,    leaf: true,  baseVal: 4  },
+  { v: 14, tl: 4, tr: 5, d: 3, p: 7,    leaf: true,  baseVal: 5  },
+  { v: 15, tl: 5, tr: 6, d: 3, p: 7,    leaf: true,  baseVal: 9  }
+];
+const NODE_BY_V = Object.fromEntries(NODES.map(nd => [nd.v, nd]));
+const LEVEL_Y = [46, 134, 224, 314];
+
+function nodeX(tl, tr) {
+  return 55 + ((tl + tr) / 2) * 95;
+}
+
+// ============================================================
+// ВКЛАДКА 0: Build (post-order снизу вверх)
+// ============================================================
+function makeBuildSteps() {
+  const order = [
+    { v: 4,  kind: 'leaf',  text: 'Лист v=4 [0,1) на глубине d=2: T[4] = A[0] = 3. Поскольку n=6 не степень двойки, лист лежит уже на уровне d=2 (индексы 8 и 9 останутся пустыми дырками!).' },
+    { v: 10, kind: 'leaf',  text: 'Лист v=10 [1,2) на глубине d=3: T[10] = A[1] = 1.' },
+    { v: 11, kind: 'leaf',  text: 'Лист v=11 [2,3) на глубине d=3: T[11] = A[2] = 4.' },
+    { v: 5,  kind: 'merge', text: 'Подъём в v=5 [1,3): T[5] = T[10] + T[11] = 1 + 4 = 5 (вызов combine №1).' },
+    { v: 2,  kind: 'merge', text: 'Подъём в v=2 [0,3): T[2] = T[4] + T[5] = 3 + 5 = 8 (вызов combine №2). Левое поддерево корня готово!' },
+    { v: 6,  kind: 'leaf',  text: 'Лист v=6 [3,4) на глубине d=2: T[6] = A[3] = 1 (индексы 12 и 13 также остаются неиспользуемыми дырками).' },
+    { v: 14, kind: 'leaf',  text: 'Лист v=14 [4,5) на глубине d=3: T[14] = A[4] = 5.' },
+    { v: 15, kind: 'leaf',  text: 'Лист v=15 [5,6) на глубине d=3: T[15] = A[5] = 9. Заметьте: индекс v=15 = 2^(⌈log₂ 6⌉ + 1) − 1 — самый правый лист!' },
+    { v: 7,  kind: 'merge', text: 'Подъём в v=7 [4,6): T[7] = T[14] + T[15] = 5 + 9 = 14 (вызов combine №3).' },
+    { v: 3,  kind: 'merge', text: 'Подъём в v=3 [3,6): T[3] = T[6] + T[7] = 1 + 14 = 15 (вызов combine №4). Правое поддерево готово!' },
+    { v: 1,  kind: 'merge', text: 'Корень v=1 [0,6): T[1] = T[2] + T[3] = 8 + 15 = 23 (вызов combine №5 = n−1). Build завершён за Θ(n): 11 = 2n−1 вершин, 5 = n−1 слияний!' }
+  ];
+
+  const steps = [{
+    activeV: null,
+    vals: {},
+    combines: 0,
+    visited: 0,
+    note: 'Старт Build(1, 0, 6): выделен массив T[1..23] (4n = 24 ячейки). Запускаем рекурсию post-order — сначала заполняются листья, затем внутренние узлы пересчитываются снизу вверх.'
+  }];
+
+  const vals = {};
+  let combines = 0;
+  order.forEach((item, idx) => {
+    vals[item.v] = NODE_BY_V[item.v].baseVal;
+    if (item.kind === 'merge') combines++;
+    steps.push({
+      activeV: item.v,
+      activeKind: item.kind,
+      vals: { ...vals },
+      combines,
+      visited: idx + 1,
+      note: item.text
+    });
+  });
+  return steps;
+}
+
+// ============================================================
+// ВКЛАДКА 1: Query(1, 5) — 3 типа узлов (серый / зелёный / жёлтый)
+// ============================================================
+function makeQuerySteps() {
+  const events = [
+    { v: 1,  type: 'yellow', ret: null, note: 'Посещаем корень v=1 [0,6): частично пересекается с [1,5) (содержит обе границы ql=1 и qr=5) → ЖЁЛТЫЙ. Рекурсивно вызываем детей v=2 и v=3.' },
+    { v: 2,  type: 'yellow', ret: null, note: 'Посещаем v=2 [0,3): частично пересекается с [1,5) (строго содержит левую границу ql=1) → ЖЁЛТЫЙ. Вызываем детей v=4 и v=5.' },
+    { v: 4,  type: 'gray',   ret: 0,    note: 'Посещаем v=4 [0,1): [0,1) ∩ [1,5) = ∅ (tr=1 ≤ ql=1) → СЕРЫЙ. Рекурсия стоп! Возвращаем нейтральный элемент e = 0.' },
+    { v: 5,  type: 'green',  ret: 5,    note: 'Посещаем v=5 [1,3): [1,3) ⊆ [1,5) (1 ≤ 1 и 3 ≤ 5) → ЗЕЛЁНЫЙ! Рекурсия стоп! Берём T[5] = 5 целиком — в детей v=10 и v=11 НЕ заходим!' },
+    { v: 3,  type: 'yellow', ret: null, note: 'Левая ветка v=2 вернула 0 + 5 = 5. Переходим в v=3 [3,6): частично пересекается с [1,5) (строго содержит правую границу qr=5) → ЖЁЛТЫЙ. Вызываем детей v=6 и v=7.' },
+    { v: 6,  type: 'green',  ret: 1,    note: 'Посещаем v=6 [3,4): [3,4) ⊆ [1,5) → ЗЕЛЁНЫЙ! Возвращаем T[6] = 1.' },
+    { v: 7,  type: 'yellow', ret: null, note: 'Посещаем v=7 [4,6): частично пересекается с [1,5) (строго содержит правую границу qr=5) → ЖЁЛТЫЙ. Обратите внимание на уровень d=2: ровно 4 посещённых узла (1 серый, 2 зелёных, 1 жёлтый)!' },
+    { v: 14, type: 'green',  ret: 5,    note: 'Посещаем v=14 [4,5): [4,5) ⊆ [1,5) → ЗЕЛЁНЫЙ! Возвращаем T[14] = 5.' },
+    { v: 15, type: 'gray',   ret: 0,    note: 'Посещаем v=15 [5,6): [5,6) ∩ [1,5) = ∅ (qr=5 ≤ tl=5) → СЕРЫЙ. Возвращаем нейтральный элемент e = 0.' },
+    { v: 1,  type: 'done',   ret: 11,   note: 'Запрос Query(1, 5) завершён! Итоговая сумма = T[5] + T[6] + T[14] = 5 + 1 + 5 = 11 (проверка: A[1..4] = 1+4+1+5 = 11). Всего посещено 9 узлов ≤ 4⌈log₂ 6⌉ − 1 = 11, и на каждом уровне ≤ 2 жёлтых и ≤ 4 всего!' }
+  ];
+
+  const steps = [{
+    activeV: null,
+    status: {},
+    greenList: [],
+    accSum: 0,
+    done: false,
+    note: 'Запрос Query(ql=1, qr=5): ищем сумму на полуинтервале [1, 5) = {A[1], A[2], A[3], A[4]}. Нажимайте «Шаг вперёд →», чтобы увидеть классификацию узлов и границу ≤ 2 жёлтых / ≤ 4 посещённых на уровень.'
+  }];
+
+  const status = {};
+  const greenList = [];
+  let accSum = 0;
+
+  events.forEach(ev => {
+    if (ev.type !== 'done') {
+      status[ev.v] = ev.type;
+      if (ev.type === 'green') {
+        greenList.push(ev.v);
+        accSum += ev.ret;
+      }
+    }
+    steps.push({
+      activeV: ev.v,
+      status: { ...status },
+      greenList: [...greenList],
+      accSum,
+      done: ev.type === 'done',
+      note: ev.note
+    });
+  });
+  return steps;
+}
+
+// ============================================================
+// ВКЛАДКА 2: PointUpdate(pos=3, val=7)
+// ============================================================
+function makeUpdateSteps() {
+  const baseVals = Object.fromEntries(NODES.map(nd => [nd.v, nd.baseVal]));
+  const arrBefore = [...BASE_ARR];
+  const arrAfter = [...BASE_ARR];
+  arrAfter[3] = 7;
+
+  return [
+    {
+      activeV: null,
+      phase: 'init',
+      pathDown: [],
+      updated: [],
+      vals: { ...baseVals },
+      arr: arrBefore,
+      note: 'Старт PointUpdate(pos=3, val=7): нужно заменить A[3] с 1 на 7. В дереве без групповых обновлений достаточно спуститься по ОДНОМУ пути от корня к листу [3,4) и пересчитать предков снизу вверх.'
+    },
+    {
+      activeV: 1,
+      phase: 'down',
+      pathDown: [1],
+      updated: [],
+      vals: { ...baseVals },
+      arr: arrBefore,
+      note: 'Спуск (шаг 1): узел v=1 [0,6), середина tm = ⌊(0+6)/2⌋ = 3. Проверяем pos < tm: 3 < 3 — ЛОЖЬ → идём в правого ребёнка v=3 [3,6).'
+    },
+    {
+      activeV: 3,
+      phase: 'down',
+      pathDown: [1, 3],
+      updated: [],
+      vals: { ...baseVals },
+      arr: arrBefore,
+      note: 'Спуск (шаг 2): узел v=3 [3,6), середина tm = ⌊(3+6)/2⌋ = 4. Проверяем pos < tm: 3 < 4 — ИСТИНА → идём в левого ребёнка v=6 [3,4).'
+    },
+    {
+      activeV: 6,
+      phase: 'leaf',
+      pathDown: [1, 3, 6],
+      updated: [6],
+      vals: { ...baseVals, 6: 7 },
+      arr: arrAfter,
+      note: 'Достигли листа v=6 [3,4) (заметьте: глубина d=2 = ⌊log₂ 6⌋, короче максимальной глубины 3!). Записываем T[6] = 7 (было 1). Начинаем обратный подъём!'
+    },
+    {
+      activeV: 3,
+      phase: 'up',
+      pathDown: [1, 3, 6],
+      updated: [6, 3],
+      vals: { ...baseVals, 6: 7, 3: 21 },
+      arr: arrAfter,
+      note: 'Обратный подъём в v=3 [3,6): пересчитываем T[3] = T[6] + T[7] = 7 + 14 = 21 (было 15). Правое поддерево T[7]=14 не изменилось.'
+    },
+    {
+      activeV: 1,
+      phase: 'up',
+      pathDown: [1, 3, 6],
+      updated: [6, 3, 1],
+      vals: { ...baseVals, 6: 7, 3: 21, 1: 29 },
+      arr: arrAfter,
+      note: 'Обратный подъём в корень v=1 [0,6): пересчитываем T[1] = T[2] + T[3] = 8 + 21 = 29 (было 23). PointUpdate завершён! Посещено ровно 3 узла (1 путь = Θ(log n)), инвариант восстановлен во всём дереве.'
+    }
+  ];
+}
+
+const TABS = [
+  { title: 'Построение Build(1, 0, 6) снизу вверх', steps: makeBuildSteps() },
+  { title: 'Запрос Query(1, 5) — сумма на [1, 5)', steps: makeQuerySteps() },
+  { title: 'Точечное обновление PointUpdate(pos=3, val=7)', steps: makeUpdateSteps() }
+];
+
+let activeTab = 0;
+let step = 0;
+
+function maxStep() {
+  return TABS[activeTab].steps.length - 1;
+}
+
+function selectTab(idx) {
+  activeTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function renderSvg() {
+  const svg = document.getElementById('treeSvg');
+  const st = TABS[activeTab].steps[step];
+  let html = '';
+
+  // Фоновые горизонтальные направляющие уровней
+  for (let d = 0; d < 4; d++) {
+    html += `<line x1="36" y1="${LEVEL_Y[d]}" x2="664" y2="${LEVEL_Y[d]}" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>`;
+    html += `<text x="10" y="${LEVEL_Y[d] + 4}" fill="#64748b" font-size="11" font-weight="700">d=${d}</text>`;
+  }
+
+  // Подсветка диапазона запроса [1,5) или цели pos=3 над массивом внизу
+  if (activeTab === 1) {
+    const x1 = nodeX(1, 2) - 42;
+    const x2 = nodeX(4, 5) + 42;
+    html += `<rect x="${x1}" y="356" width="${x2 - x1}" height="58" rx="8" fill="#34d39918" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    html += `<text x="${(x1 + x2) / 2}" y="351" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Запрос Q = [1, 5)</text>`;
+  } else if (activeTab === 2) {
+    const cx = nodeX(3, 4);
+    html += `<rect x="${cx - 44}" y="356" width="88" height="58" rx="8" fill="#fb71851c" stroke="#fb7185" stroke-width="1.6"/>`;
+    html += `<text x="${cx}" y="351" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">pos = 3</text>`;
+  }
+
+  // Рёбра дерева
+  NODES.forEach(nd => {
+    if (nd.p === null) return;
+    const par = NODE_BY_V[nd.p];
+    const x1 = nodeX(par.tl, par.tr), y1 = LEVEL_Y[par.d] + 22;
+    const x2 = nodeX(nd.tl, nd.tr), y2 = LEVEL_Y[nd.d] - 22;
+    let stroke = '#334155', sw = 1.6, dash = '';
+
+    if (activeTab === 0) {
+      const bothDone = (st.vals[nd.v] !== undefined && st.vals[par.v] !== undefined);
+      if (st.activeV === par.v) { stroke = '#38bdf8'; sw = 2.6; }
+      else if (bothDone) { stroke = '#34d39988'; sw = 2; }
+    } else if (activeTab === 1) {
+      if (st.status[nd.v]) {
+        const cMap = { gray: '#64748b', green: '#34d399', yellow: '#fbbf24' };
+        stroke = cMap[st.status[nd.v]];
+        sw = 2.4;
+      } else {
+        dash = '4 3';
+      }
+    } else if (activeTab === 2) {
+      if (st.pathDown.includes(nd.v) && st.pathDown.includes(par.v)) {
+        stroke = st.updated.includes(par.v) ? '#34d399' : '#fb7185';
+        sw = 2.8;
+      }
+    }
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+  });
+
+  // Вершины дерева
+  NODES.forEach(nd => {
+    const cx = nodeX(nd.tl, nd.tr);
+    const cy = LEVEL_Y[nd.d];
+    const w = 80, h = 44;
+
+    let fill = '#0f172a', stroke = '#475569', sw = 1.6, valText = String(nd.baseVal), valColor = '#f8fafc', badge = '';
+
+    if (activeTab === 0) {
+      const hasVal = st.vals[nd.v] !== undefined;
+      valText = hasVal ? String(st.vals[nd.v]) : '?';
+      valColor = hasVal ? '#f8fafc' : '#475569';
+      if (st.activeV === nd.v) {
+        fill = '#0c4a6e'; stroke = '#38bdf8'; sw = 2.8;
+      } else if (hasVal) {
+        fill = '#064e3b66'; stroke = '#34d399'; sw = 1.9;
+      }
+    } else if (activeTab === 1) {
+      const kind = st.status[nd.v];
+      if (kind === 'gray')   { fill = '#1e293b'; stroke = '#64748b'; sw = 2.0; valColor = '#94a3b8'; badge = '∅→0'; }
+      if (kind === 'green')  { fill = '#064e3b99'; stroke = '#34d399'; sw = 2.4; valColor = '#6ee7b7'; badge = '⊆'; }
+      if (kind === 'yellow') { fill = '#78350f88'; stroke = '#fbbf24'; sw = 2.4; valColor = '#fde68a'; badge = 'split'; }
+      if (st.activeV === nd.v && !st.done) { sw = 3.2; }
+      if (!kind) { fill = '#0b1220'; stroke = '#334155'; valColor = '#64748b'; }
+    } else if (activeTab === 2) {
+      valText = String(st.vals[nd.v]);
+      if (st.updated.includes(nd.v)) {
+        fill = '#064e3b88'; stroke = '#34d399'; sw = 2.4; valColor = '#6ee7b7';
+      } else if (st.pathDown.includes(nd.v)) {
+        fill = '#88133766'; stroke = '#fb7185'; sw = 2.4;
+      }
+      if (st.activeV === nd.v) { sw = 3.2; stroke = st.phase === 'up' || st.phase === 'leaf' ? '#34d399' : '#fb7185'; }
+    }
+
+    html += `<rect x="${cx - w/2}" y="${cy - h/2}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="ui-monospace, monospace">v=${nd.v} [${nd.tl},${nd.tr})</text>`;
+    html += `<text x="${cx}" y="${cy + 13}" text-anchor="middle" fill="${valColor}" font-size="14" font-weight="700" font-family="ui-monospace, monospace">${valText}</text>`;
+    if (badge) {
+      const bCol = st.status[nd.v] === 'green' ? '#34d399' : (st.status[nd.v] === 'yellow' ? '#fbbf24' : '#94a3b8');
+      html += `<text x="${cx + w/2 - 4}" y="${cy - h/2 - 4}" text-anchor="end" fill="${bCol}" font-size="10" font-weight="700">${badge}</text>`;
+    }
+  });
+
+  // Массив A[0..5] в нижней части SVG
+  const curArr = activeTab === 2 ? st.arr : BASE_ARR;
+  html += `<text x="10" y="391" fill="#64748b" font-size="11" font-weight="700">A[]</text>`;
+  for (let i = 0; i < 6; i++) {
+    const cx = nodeX(i, i + 1);
+    const inQ = (activeTab === 1 && i >= 1 && i < 5);
+    const isUpd = (activeTab === 2 && i === 3 && st.updated.includes(6));
+    const fill = isUpd ? '#064e3b88' : (inQ ? '#064e3b44' : '#1e293b');
+    const stroke = isUpd ? '#34d399' : (inQ ? '#34d399' : '#475569');
+    html += `<rect x="${cx - 38}" y="366" width="76" height="40" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+    html += `<text x="${cx}" y="381" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="ui-monospace, monospace">A[${i}]</text>`;
+    html += `<text x="${cx}" y="399" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700" font-family="ui-monospace, monospace">${curArr[i]}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderSide() {
+  const st = TABS[activeTab].steps[step];
+  const sideTitle = document.getElementById('sideTitle');
+  const sideMain = document.getElementById('sideMain');
+  const formulaBox = document.getElementById('formulaBox');
+  const metricsBox = document.getElementById('metricsBox');
+  const legendBox = document.getElementById('legendBox');
+
+  if (activeTab === 0) {
+    legendBox.innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Текущий узел</span>
+      <span><i class="dot" style="background:#34d399"></i>Построенный узел</span>
+      <span><i class="dot" style="background:#475569"></i>Ещё не вычислен</span>
+    `;
+    sideTitle.innerHTML = 'Плоский массив T[1..15] <span class="badge" style="background:#38bdf822;color:#38bdf8">дырки: 8, 9, 12, 13</span>';
+    let grid = '<div class="arr-grid">';
+    for (let idx = 1; idx <= 15; idx++) {
+      const nd = NODE_BY_V[idx];
+      if (!nd) {
+        grid += `<div class="cell gap"><div class="idx">T[${idx}]</div><div class="val">—</div></div>`;
+      } else {
+        const cls = st.activeV === idx ? 'active' : (st.vals[idx] !== undefined ? 'done' : '');
+        const vStr = st.vals[idx] !== undefined ? st.vals[idx] : '?';
+        grid += `<div class="cell ${cls}"><div class="idx">T[${idx}] [${nd.tl},${nd.tr})</div><div class="val">${vStr}</div></div>`;
+      }
+    }
+    grid += '</div>';
+    sideMain.innerHTML = grid;
+    formulaBox.innerHTML =
+      `Число вершин: 2n − 1 = 2·6 − 1 = <b>11</b> (6 листьев + 5 внутренних)<br>` +
+      `Макс. индекс: v<sub>max</sub> = <b>15</b> = 2<sup>⌈log₂ 6⌉+1</sup> − 1 &lt; 4n = 24<br>` +
+      `Индексы 8, 9, 12, 13 не используются (дети листьев d=2).`;
+    metricsBox.innerHTML = `
+      <div class="metric"><div class="k">Посещено вершин</div><div class="v">${st.visited} / 11</div></div>
+      <div class="metric"><div class="k">Вызовов combine</div><div class="v">${st.combines} / 5 (n−1)</div></div>
+      <div class="metric"><div class="k">Глубина листьев</div><div class="v">d ∈ {2, 3}</div></div>
+      <div class="metric"><div class="k">Время / память</div><div class="v">Θ(n) / &lt; 4n</div></div>
+    `;
+  } else if (activeTab === 1) {
+    legendBox.innerHTML = `
+      <span><i class="dot" style="background:#64748b"></i>Серый: не пересекается (→ 0)</span>
+      <span><i class="dot" style="background:#34d399"></i>Зелёный: полностью внутри (→ T[v])</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Жёлтый: частично (ветвление)</span>
+    `;
+    sideTitle.innerHTML = 'Поуровневый счётчик узлов <span class="badge" style="background:#fbbf2422;color:#fbbf24">≤ 2 жёлтых / ≤ 4 всего</span>';
+
+    const byD = [0, 1, 2, 3].map(d => {
+      const list = NODES.filter(nd => nd.d === d && st.status[nd.v]);
+      return {
+        d,
+        gray: list.filter(nd => st.status[nd.v] === 'gray').length,
+        green: list.filter(nd => st.status[nd.v] === 'green').length,
+        yellow: list.filter(nd => st.status[nd.v] === 'yellow').length,
+        total: list.length
+      };
+    });
+    const totalVis = byD.reduce((s, r) => s + r.total, 0);
+    const totalYellow = byD.reduce((s, r) => s + r.yellow, 0);
+
+    let tbl = `<table class="mini"><thead><tr><th>Уровень</th><th>Жёлт. (≤2)</th><th>Зел.</th><th>Сер.</th><th>Всего (≤4)</th></tr></thead><tbody>`;
+    byD.forEach(r => {
+      const isCur = st.activeV && NODE_BY_V[st.activeV].d === r.d && !st.done;
+      tbl += `<tr class="${isCur ? 'hl' : ''}"><td>d = ${r.d}</td><td style="color:#fbbf24">${r.yellow}</td><td style="color:#34d399">${r.green}</td><td style="color:#94a3b8">${r.gray}</td><td><b>${r.total}</b></td></tr>`;
+    });
+    tbl += `</tbody></table>`;
+    sideMain.innerHTML = tbl;
+
+    const terms = st.greenList.length
+      ? st.greenList.map(v => `T[${v}](${NODE_BY_V[v].baseVal})`).join(' + ')
+      : '—';
+    formulaBox.innerHTML =
+      `Взятые зелёные узлы: <b>${terms}</b><br>` +
+      `Текущая сумма: <b>${st.accSum}</b> (ожидается 1+4+1+5 = 11)<br>` +
+      `Теорема: ≤ 4⌈log₂ n⌉ − 1 = 4·3 − 1 = <b>11</b> посещений.`;
+    metricsBox.innerHTML = `
+      <div class="metric"><div class="k">Посещено узлов</div><div class="v">${totalVis} ≤ 11</div></div>
+      <div class="metric"><div class="k">Жёлтых (ветвлений)</div><div class="v" style="color:#fbbf24">${totalYellow}</div></div>
+      <div class="metric"><div class="k">Зелёных в ответе</div><div class="v" style="color:#34d399">${st.greenList.length} ≤ 6</div></div>
+      <div class="metric"><div class="k">Накопленный ответ</div><div class="v" style="color:#38bdf8">${st.accSum}</div></div>
+    `;
+  } else {
+    legendBox.innerHTML = `
+      <span><i class="dot" style="background:#fb7185"></i>Спуск к листу</span>
+      <span><i class="dot" style="background:#34d399"></i>Обновлено на подъёме</span>
+      <span><i class="dot" style="background:#475569"></i>Не затронуто</span>
+    `;
+    sideTitle.innerHTML = 'Путь обновления <span class="badge" style="background:#fb718522;color:#fb7185">pos = 3 → val = 7</span>';
+    const pathNodes = [1, 3, 6];
+    let tbl = `<table class="mini"><thead><tr><th>Узел</th><th>Отрезок</th><th>Было</th><th>Стало</th><th>Статус</th></tr></thead><tbody>`;
+    pathNodes.forEach(v => {
+      const nd = NODE_BY_V[v];
+      const isUpd = st.updated.includes(v);
+      const isDown = st.pathDown.includes(v);
+      const isAct = st.activeV === v;
+      const statusTxt = isUpd ? 'пересчитан' : (isDown ? 'в стеке (спуск)' : 'ожидает');
+      const col = isUpd ? '#34d399' : (isDown ? '#fb7185' : '#64748b');
+      tbl += `<tr class="${isAct ? 'hl' : ''}"><td>v=${v}</td><td>[${nd.tl},${nd.tr})</td><td>${nd.baseVal}</td><td><b>${st.vals[v]}</b></td><td style="color:${col}">${statusTxt}</td></tr>`;
+    });
+    tbl += `</tbody></table>`;
+    sideMain.innerHTML = tbl;
+
+    formulaBox.innerHTML =
+      `Выбор ветви: <code>if (pos &lt; tm) → 2v; else → 2v+1</code><br>` +
+      `Путь: v=1 [0,6) → v=3 [3,6) → лист v=6 [3,4)<br>` +
+      `Пересчёт вверх: T[6]=7 → T[3]=7+14=21 → T[1]=8+21=29.`;
+    metricsBox.innerHTML = `
+      <div class="metric"><div class="k">Длина пути</div><div class="v">3 узла (d=0..2)</div></div>
+      <div class="metric"><div class="k">Обновлено узлов</div><div class="v" style="color:#34d399">${st.updated.length} / 3</div></div>
+      <div class="metric"><div class="k">Сумма всего массива</div><div class="v">${st.vals[1]}</div></div>
+      <div class="metric"><div class="k">Сложность</div><div class="v">Θ(log n)</div></div>
+    `;
+  }
+}
+
+function render() {
+  const tab = TABS[activeTab];
+  const st = tab.steps[step];
+  const mx = maxStep();
+  document.getElementById('mainTitle').textContent = tab.title;
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${mx + 1}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === mx;
+  document.getElementById('btnLast').disabled = step === mx;
+  document.getElementById('explainBox').textContent = st.note;
+
+  renderSvg();
+  renderSide();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

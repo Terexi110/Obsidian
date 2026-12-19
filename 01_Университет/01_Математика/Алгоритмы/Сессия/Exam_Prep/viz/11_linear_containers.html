@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11. Линейные контейнеры — двусвязный список и кольцевой буфер</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.83rem; color: #cbd5e1; white-space: pre-wrap; margin-top: 8px; line-height: 1.55; }
+  .code-box .hl { color: var(--green); font-weight: 700; }
+  .code-box .warn { color: var(--amber); font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+  .logical-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: #0b1220; border: 1px solid var(--accent); color: #f8fafc; border-radius: 7px; padding: 5px 10px; font-size: 0.84rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .chip span { color: var(--muted); font-size: 0.74rem; margin-right: 4px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 9px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>11. Линейные контейнеры: двусвязный список и кольцевой буфер</h1>
+  <p class="sub">Пошаговая визуализация перенаправления указателей <code>prev</code>/<code>next</code>/<code>head</code>/<code>tail</code> в двусвязном списке и работы дека на динамическом кольцевом буфере с wrap-around и линеаризацией.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Двусвязный список (insert / erase)</button>
+    <button class="tab" onclick="selectTab(1)">2. Дек через кольцевой буфер (wrap-around + resize)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 9</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Схема памяти</h2>
+      <svg id="mainSvg" viewBox="0 0 680 390"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Детали шага</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <div id="extraBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ======================== ВКЛАДКА 1: ДВУСВЯЗНЫЙ СПИСОК ========================
+const DLL_STEPS = [
+  {
+    op: "Инициализация пустого списка",
+    badge: "O(1)",
+    badgeColor: "#94a3b8",
+    nodes: [],
+    head: null,
+    tail: null,
+    highlightNode: null,
+    changedNext: [],
+    changedPrev: [],
+    changedHead: false,
+    changedTail: false,
+    code: "head = nullptr;\ntail = nullptr;\nsize = 0;",
+    explain: "Пустой двусвязный список: выполняется инвариант size == 0 ⇔ head == nullptr ∧ tail == nullptr.",
+    compare: "В односвязном списке при пустом списке также head == nullptr и tail == nullptr."
+  },
+  {
+    op: "push_back(20) — вставка в пустой список",
+    badge: "O(1) • крайний случай",
+    badgeColor: "#34d399",
+    nodes: [{ id: "n20", val: 20 }],
+    head: "n20",
+    tail: "n20",
+    highlightNode: "n20",
+    changedNext: [],
+    changedPrev: [],
+    changedHead: true,
+    changedTail: true,
+    code: "n20 = new Node(20); // prev=null, next=null\nhead = n20;  // список был пуст!\ntail = n20;\nsize = 1;",
+    explain: "Крайний случай (пустой список): новый узел n20 становится одновременно и head, и tail. Обе его ссылки prev и next равны nullptr.",
+    compare: "Критично обновить ОБА указателя head и tail — иначе один из них останется nullptr."
+  },
+  {
+    op: "push_front(10) — вставка перед head",
+    badge: "O(1)",
+    badgeColor: "#38bdf8",
+    nodes: [{ id: "n10", val: 10 }, { id: "n20", val: 20 }],
+    head: "n10",
+    tail: "n20",
+    highlightNode: "n10",
+    changedNext: ["n10->n20"],
+    changedPrev: ["n20->n10"],
+    changedHead: true,
+    changedTail: false,
+    code: "n10 = new Node(10);\nn10->prev = nullptr;\nn10->next = n20;   // прямая связь\nn20->prev = n10;   // обратная связь!\nhead = n10;        // обновили head\nsize = 2;",
+    explain: "Добавляем узел 10 перед старой головой n20: связываем пару (n10, n20) симметрично в обе стороны и переставляем head на n10. Указатель tail (n20) не меняется.",
+    compare: "В односвязном списке push_front тоже O(1), но без шага n20->prev = n10."
+  },
+  {
+    op: "push_back(40) — вставка после tail",
+    badge: "O(1)",
+    badgeColor: "#38bdf8",
+    nodes: [{ id: "n10", val: 10 }, { id: "n20", val: 20 }, { id: "n40", val: 40 }],
+    head: "n10",
+    tail: "n40",
+    highlightNode: "n40",
+    changedNext: ["n20->n40"],
+    changedPrev: ["n40->n20"],
+    changedHead: false,
+    changedTail: true,
+    code: "n40 = new Node(40);\nn40->prev = n20;   // обратная связь\nn40->next = nullptr;\nn20->next = n40;   // прямая связь\ntail = n40;        // обновили tail\nsize = 3;",
+    explain: "Вставка в хвост: подвешиваем n40 после n20 в обе стороны и сдвигаем tail = n40. Теперь цепочка: 10 ⇄ 20 ⇄ 40.",
+    compare: "В односвязном списке push_back стоит O(1) только если хранится указатель tail; без tail — Θ(n)."
+  },
+  {
+    op: "insert_before(n40, 30) — вставка в середину (4 указателя!)",
+    badge: "O(1) • 4 связи",
+    badgeColor: "#fbbf24",
+    nodes: [{ id: "n10", val: 10 }, { id: "n20", val: 20 }, { id: "n30", val: 30 }, { id: "n40", val: 40 }],
+    head: "n10",
+    tail: "n40",
+    highlightNode: "n30",
+    changedNext: ["n20->n30", "n30->n40"],
+    changedPrev: ["n30->n20", "n40->n30"],
+    changedHead: false,
+    changedTail: false,
+    code: "before = n40->prev;  // n20 за O(1)!\nn30->prev = n20;     // (1) левая ссылка n30\nn30->next = n40;     // (2) правая ссылка n30\nn20->next = n30;     // (3) переподвесили n20\nn40->prev = n30;     // (4) переподвесили n40\nsize = 4;",
+    explain: "Ключевое преимущество двусвязного списка: зная только указатель на n40, мы находим левого соседа before = n40->prev = n20 за O(1) и ровно за 4 присваивания вшиваем n30 между n20 и n40!",
+    compare: "В односвязном списке insert_before(n40, 30) стоит Θ(n), т.к. n20 придётся искать от head (есть только insert_after)."
+  },
+  {
+    op: "erase(n20) — удаление из середины по указателю",
+    badge: "O(1) • удаление",
+    badgeColor: "#fb7185",
+    nodes: [{ id: "n10", val: 10 }, { id: "n30", val: 30 }, { id: "n40", val: 40 }],
+    removedGhost: { val: 20, betweenIdx: 0 },
+    head: "n10",
+    tail: "n40",
+    highlightNode: null,
+    changedNext: ["n10->n30"],
+    changedPrev: ["n30->n10"],
+    changedHead: false,
+    changedTail: false,
+    code: "L = n20->prev; // n10\nR = n20->next; // n30\nL->next = R;   // n10->next = n30\nR->prev = L;   // n30->prev = n10\ndelete n20;\nsize = 3;",
+    explain: "Удаление произвольного узла n20 по указателю на него: связываем его соседей L (n10) и R (n30) напрямую друг с другом за 2 присваивания и освобождаем память n20.",
+    compare: "⚠️ В односвязном списке удалить n20 по одному лишь указателю на n20 за O(1) в общем случае НЕЛЬЗЯ (нужен prev)!"
+  },
+  {
+    op: "erase(n10) (pop_front) — удаление головы",
+    badge: "O(1) • head",
+    badgeColor: "#fb7185",
+    nodes: [{ id: "n30", val: 30 }, { id: "n40", val: 40 }],
+    head: "n30",
+    tail: "n40",
+    highlightNode: "n30",
+    changedNext: [],
+    changedPrev: ["n30->null"],
+    changedHead: true,
+    changedTail: false,
+    code: "L = n10->prev; // nullptr (удаляем голову!)\nR = n10->next; // n30\nhead = R;      // head = n30\nR->prev = nullptr; // обнулили prev новой головы!\ndelete n10;\nsize = 2;",
+    explain: "Так как L == nullptr, сдвигаем head на n30 и обязательно обнуляем n30->prev = nullptr (иначе n30->prev стал бы висячим указателем на удалённый n10!).",
+    compare: "С фиктивным узлом dummy_ этот случай не требует if: dummy_.next = n30 и n30->prev = &dummy_."
+  },
+  {
+    op: "erase(n40) (pop_back) — удаление хвоста",
+    badge: "O(1) • tail",
+    badgeColor: "#fb7185",
+    nodes: [{ id: "n30", val: 30 }],
+    head: "n30",
+    tail: "n30",
+    highlightNode: "n30",
+    changedNext: ["n30->null"],
+    changedPrev: [],
+    changedHead: false,
+    changedTail: true,
+    code: "L = n40->prev; // n30 (за O(1)!)\nR = n40->next; // nullptr (удаляем хвост)\nL->next = nullptr;\ntail = L;      // tail = n30 == head\ndelete n40;\nsize = 1;",
+    explain: "Благодаря n40->prev мы за O(1) узнаём предпоследний узел n30, делаем его новым хвостом и обнуляем n30->next. Теперь head == tail == n30.",
+    compare: "Именно из-за pop_back за O(1) для дека нужен двусвязный список: в односвязном поиск n30 занял бы Θ(n)!"
+  },
+  {
+    op: "erase(n30) — удаление последнего оставшегося узла",
+    badge: "O(1) • пустой",
+    badgeColor: "#94a3b8",
+    nodes: [],
+    head: null,
+    tail: null,
+    highlightNode: null,
+    changedNext: [],
+    changedPrev: [],
+    changedHead: true,
+    changedTail: true,
+    code: "L = n30->prev; // nullptr\nR = n30->next; // nullptr\nhead = nullptr;\ntail = nullptr;\ndelete n30;\nsize = 0;",
+    explain: "Крайний случай (удаление единственного элемента): оба соседа L и R равны nullptr, поэтому обнуляются И head, И tail. Список снова удовлетворяет инварианту пустого списка.",
+    compare: "Частая ошибка — обнулить только head, оставив tail указывать на освобождённую память."
+  }
+];
+
+// ======================== ВКЛАДКА 2: КОЛЬЦЕВОЙ БУФЕР ========================
+const RB_STEPS = [
+  {
+    op: "Инициализация пустого кольцевого буфера (cap = 4)",
+    badge: "Пусто • head == tail",
+    badgeColor: "#94a3b8",
+    cap: 4, head: 0, tail: 0, size: 0,
+    buf: [null, null, null, null],
+    activeIdx: -1,
+    formula: "tail = (head + size) % cap = (0 + 0) % 4 = 0\nempty() ⇔ size == 0  (а НЕ просто head == tail!)",
+    explain: "Буфер ёмкости cap = 4 пуст. Индексы head = 0 и tail = 0 совпадают. Поле size = 0 позволяет отличать пустой буфер (size == 0) от полностью заполненного (size == cap), где head и tail тоже совпадают.",
+    resizeInfo: null
+  },
+  {
+    op: "push_back(10)",
+    badge: "O(1)",
+    badgeColor: "#38bdf8",
+    cap: 4, head: 0, tail: 1, size: 1,
+    buf: [10, null, null, null],
+    activeIdx: 0,
+    formula: "buf[tail] = buf[0] = 10;\ntail = (0 + 1) % 4 = 1;\nsize = 1;",
+    explain: "Записываем 10 в ячейку tail = 0 и сдвигаем tail по модулю 4 вперёд: tail = 1. Логический элемент d[0] лежит в buf[(0+0)%4] = buf[0].",
+    resizeInfo: null
+  },
+  {
+    op: "push_back(20)",
+    badge: "O(1)",
+    badgeColor: "#38bdf8",
+    cap: 4, head: 0, tail: 2, size: 2,
+    buf: [10, 20, null, null],
+    activeIdx: 1,
+    formula: "buf[tail] = buf[1] = 20;\ntail = (1 + 1) % 4 = 2;\nsize = 2;",
+    explain: "Записываем 20 в ячейку tail = 1, затем tail = 2. Пока массив заполнен линейно от индекса 0 до 1.",
+    resizeInfo: null
+  },
+  {
+    op: "push_front(5) — ПЕРЕХОД ЧЕРЕЗ ГРАНИЦУ (wrap-around!)",
+    badge: "wrap-around • O(1)",
+    badgeColor: "#fbbf24",
+    cap: 4, head: 3, tail: 2, size: 3,
+    buf: [10, 20, null, 5],
+    activeIdx: 3,
+    wrapNote: "0 → 3",
+    formula: "head = (head - 1 + cap) % cap\n     = (0 - 1 + 4) % 4 = 3;\nbuf[3] = 5;  size = 3;",
+    explain: "Ключевой момент кольцевого буфера! При push_front из head = 0 индекс перескакивает по модулю в конец массива (индекс 3). Обязательно прибавлять + cap перед % cap, т.к. в C/C++ (-1) % 4 == -1!",
+    resizeInfo: null
+  },
+  {
+    op: "pop_front() — удаляем 5 (wrap-around вперёд)",
+    badge: "wrap-around • O(1)",
+    badgeColor: "#fb7185",
+    cap: 4, head: 0, tail: 2, size: 2,
+    buf: [10, 20, null, null],
+    ghostIdx: 3, ghostVal: 5,
+    activeIdx: 3,
+    wrapNote: "3 → 0",
+    formula: "// удалён buf[3] = 5\nhead = (head + 1) % cap = (3 + 1) % 4 = 0;\nsize = 2;",
+    explain: "Удаляем front (ячейку 3): физически ничего не сдвигаем, лишь продвигаем head = (3 + 1) % 4 = 0 за O(1). Ячейка 3 снова свободна.",
+    resizeInfo: null
+  },
+  {
+    op: "push_front(7) — снова оборачиваемся в индекс 3",
+    badge: "O(1)",
+    badgeColor: "#38bdf8",
+    cap: 4, head: 3, tail: 2, size: 3,
+    buf: [10, 20, null, 7],
+    activeIdx: 3,
+    formula: "head = (0 - 1 + 4) % 4 = 3;\nbuf[3] = 7;  size = 3;",
+    explain: "Записываем 7 в индекс 3. Логический порядок: d[0]=buf[3]=7, d[1]=buf[0]=10, d[2]=buf[1]=20.",
+    resizeInfo: null
+  },
+  {
+    op: "push_front(3) — БУФЕР ПОЛОН (size == cap, head == tail!)",
+    badge: "ПОЛОН • head == tail",
+    badgeColor: "#fb7185",
+    cap: 4, head: 2, tail: 2, size: 4,
+    buf: [10, 20, 3, 7],
+    activeIdx: 2,
+    formula: "head = (3 - 1 + 4) % 4 = 2;\nbuf[2] = 3;  size = 4 == cap!\n// head == tail == 2, но size == 4 (полон)",
+    explain: "Буфер заполнен на 100%! Заметьте: head == tail == 2 — точно как в пустом буфере, но поле size == 4 однозначно говорит, что буфер полон. Физически массив «разорван»: начало [3, 7] в ячейках 2..3, продолжение [10, 20] в 0..1.",
+    resizeInfo: null
+  },
+  {
+    op: "push_back(30) — РАСШИРЕНИЕ cap: 4 → 8 с ЛИНЕАРИЗАЦИЕЙ!",
+    badge: "RESIZE + ЛИНЕАРИЗАЦИЯ • O(n) / O*(1)",
+    badgeColor: "#34d399",
+    cap: 8, head: 0, tail: 5, size: 5,
+    buf: [3, 7, 10, 20, 30, null, null, null],
+    activeIdx: 4,
+    formula: "size == cap (4 == 4) ⇒ reallocate(8):\n  i=0: new[0] = old[(2+0)%4] = old[2] = 3\n  i=1: new[1] = old[(2+1)%4] = old[3] = 7\n  i=2: new[2] = old[(2+2)%4] = old[0] = 10\n  i=3: new[3] = old[(2+3)%4] = old[1] = 20\nhead = 0; tail = 4;\nbuf[4] = 30; tail = 5; size = 5;",
+    explain: "Нельзя просто скопировать old[0..3] в new[0..3] — между 20 и 3 появилась бы дыра из 4 пустых ячеек! Линеаризация переносит элементы в логическом порядке new[i] = old[(head + i) % old_cap], сбрасывает head = 0, tail = 4, после чего вставляет 30 в buf[4]. Амортизированная стоимость — O*(1)!",
+    resizeInfo: {
+      oldCap: 4, oldHead: 2, oldBuf: [10, 20, 3, 7],
+      mapping: [
+        { from: 2, to: 0, val: 3 },
+        { from: 3, to: 1, val: 7 },
+        { from: 0, to: 2, val: 10 },
+        { from: 1, to: 3, val: 20 }
+      ]
+    }
+  },
+  {
+    op: "pop_back() — удаление с конца буфера",
+    badge: "O(1)",
+    badgeColor: "#fb7185",
+    cap: 8, head: 0, tail: 4, size: 4,
+    buf: [3, 7, 10, 20, null, null, null, null],
+    ghostIdx: 4, ghostVal: 30,
+    activeIdx: 4,
+    formula: "tail = (tail - 1 + cap) % cap\n     = (5 - 1 + 8) % 8 = 4;\nsize = 4; // удалён 30\n// сжатия нет: size=4 > cap/4=2",
+    explain: "Удаляем последний элемент (30), сдвигая tail на 1 назад по модулю 8. Сжатие не срабатывает, т.к. порог сжатия size ≤ cap/4 = 2 (гистерезис защищает от дрожания!).",
+    resizeInfo: null
+  },
+  {
+    op: "push_front(1) — wrap-around в новом буфере cap = 8",
+    badge: "wrap-around • O(1)",
+    badgeColor: "#fbbf24",
+    cap: 8, head: 7, tail: 4, size: 5,
+    buf: [3, 7, 10, 20, null, null, null, 1],
+    activeIdx: 7,
+    wrapNote: "0 → 7",
+    formula: "head = (0 - 1 + 8) % 8 = 7;\nbuf[7] = 1;  size = 5;\n// Проверка d[2]: buf[(7+2)%8] = buf[1] = 7",
+    explain: "Теперь wrap-around работает по новому модулю 8: head переходит из 0 в 7. Индексация d[i] = buf[(head + i) % 8] мгновенно находит любой элемент за O(1): например, d[2] = buf[1] = 7.",
+    resizeInfo: null
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function currentSteps() {
+  return curTab === 0 ? DLL_STEPS : RB_STEPS;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  const maxS = currentSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function svgMarkers() {
+  return `
+    <defs>
+      <marker id="arrNext" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#38bdf8"/>
+      </marker>
+      <marker id="arrNextNew" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#34d399"/>
+      </marker>
+      <marker id="arrPrev" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#a78bfa"/>
+      </marker>
+      <marker id="arrPrevNew" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#fbbf24"/>
+      </marker>
+      <marker id="arrPtr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#fb7185"/>
+      </marker>
+      <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#34d399"/>
+      </marker>
+    </defs>`;
+}
+
+// ======================== РЕНДЕР ВКЛАДКИ 1 (DLL) ========================
+function renderDLL(st) {
+  const svg = document.getElementById('mainSvg');
+  let html = svgMarkers();
+  const n = st.nodes.length;
+
+  // Empty state
+  if (n === 0) {
+    html += `<rect x="250" y="155" width="180" height="60" rx="10" fill="#1e293b" stroke="#475569" stroke-dasharray="6 4" stroke-width="2"/>`;
+    html += `<text x="340" y="190" text-anchor="middle" fill="#94a3b8" font-size="16" font-weight="700">Список пуст (∅)</text>`;
+
+    // head and tail pointers to nullptr
+    const hc = st.changedHead ? "#34d399" : "#38bdf8";
+    const tc = st.changedTail ? "#fbbf24" : "#fb7185";
+    html += `<rect x="140" y="42" width="130" height="34" rx="8" fill="#1e293b" stroke="${hc}" stroke-width="2"/>`;
+    html += `<text x="205" y="64" text-anchor="middle" fill="${hc}" font-size="13" font-weight="700">head = nullptr</text>`;
+    html += `<rect x="410" y="42" width="130" height="34" rx="8" fill="#1e293b" stroke="${tc}" stroke-width="2"/>`;
+    html += `<text x="475" y="64" text-anchor="middle" fill="${tc}" font-size="13" font-weight="700">tail = nullptr</text>`;
+    svg.innerHTML = html;
+    return;
+  }
+
+  const nodeW = 112, nodeH = 54;
+  const gap = n <= 3 ? 52 : 34;
+  const totalW = n * nodeW + (n - 1) * gap;
+  const startX = (680 - totalW) / 2;
+  const y = 185;
+
+  // Nullptr boxes on left and right
+  const leftNullX = Math.max(12, startX - 66);
+  const rightNullX = Math.min(622, startX + totalW + 18);
+  html += `<text x="${leftNullX + 20}" y="${y + 32}" text-anchor="middle" fill="#64748b" font-size="12" font-weight="700">null</text>`;
+  html += `<text x="${rightNullX + 22}" y="${y + 32}" text-anchor="middle" fill="#64748b" font-size="12" font-weight="700">null</text>`;
+
+  // Optional ghost of removed node
+  if (st.removedGhost) {
+    const gx = startX + st.removedGhost.betweenIdx * (nodeW + gap) + nodeW + gap / 2;
+    html += `<rect x="${gx - 30}" y="295" width="60" height="34" rx="7" fill="#4c0519" stroke="#fb7185" stroke-dasharray="4 3" stroke-width="1.6"/>`;
+    html += `<text x="${gx}" y="316" text-anchor="middle" fill="#fda4af" font-size="12" font-weight="700">✕ ${st.removedGhost.val}</text>`;
+    html += `<text x="${gx}" y="346" text-anchor="middle" fill="#fb7185" font-size="11">delete n${st.removedGhost.val}</text>`;
+  }
+
+  // Compute centers
+  const pos = st.nodes.map((nd, i) => ({
+    ...nd,
+    x: startX + i * (nodeW + gap),
+    cx: startX + i * (nodeW + gap) + nodeW / 2
+  }));
+
+  // Draw head and tail badges
+  const headNode = pos[0];
+  const tailNode = pos[pos.length - 1];
+  const sameHT = (pos.length === 1);
+  const hx = sameHT ? headNode.cx - 58 : headNode.cx;
+  const tx = sameHT ? tailNode.cx + 58 : tailNode.cx;
+  const hc = st.changedHead ? "#34d399" : "#38bdf8";
+  const tc = st.changedTail ? "#fbbf24" : "#fb7185";
+
+  html += `<rect x="${hx - 40}" y="32" width="80" height="30" rx="7" fill="#1e293b" stroke="${hc}" stroke-width="${st.changedHead ? 2.5 : 1.6}"/>`;
+  html += `<text x="${hx}" y="51" text-anchor="middle" fill="${hc}" font-size="13" font-weight="700">head</text>`;
+  html += `<line x1="${hx}" y1="62" x2="${headNode.cx - (sameHT ? 14 : 0)}" y2="${y - 6}" stroke="${hc}" stroke-width="2" marker-end="url(#${st.changedHead ? 'arrNextNew' : 'arrNext'})"/>`;
+
+  html += `<rect x="${tx - 40}" y="32" width="80" height="30" rx="7" fill="#1e293b" stroke="${tc}" stroke-width="${st.changedTail ? 2.5 : 1.6}"/>`;
+  html += `<text x="${tx}" y="51" text-anchor="middle" fill="${tc}" font-size="13" font-weight="700">tail</text>`;
+  html += `<line x1="${tx}" y1="62" x2="${tailNode.cx + (sameHT ? 14 : 0)}" y2="${y - 6}" stroke="${tc}" stroke-width="2" marker-end="url(#${st.changedTail ? 'arrPrevNew' : 'arrPtr'})"/>`;
+
+  // Edge arrows between nodes
+  for (let i = 0; i < pos.length; i++) {
+    const cur = pos[i];
+    if (i < pos.length - 1) {
+      const nxt = pos[i + 1];
+      const nextKey = `${cur.id}->${nxt.id}`;
+      const prevKey = `${nxt.id}->${cur.id}`;
+      const isNewNext = st.changedNext.includes(nextKey);
+      const isNewPrev = st.changedPrev.includes(prevKey);
+
+      // next arrow (top curve, left to right)
+      const x1 = cur.x + nodeW - 14;
+      const x2 = nxt.x + 14;
+      const midX = (x1 + x2) / 2;
+      html += `<path d="M ${x1} ${y + 12} Q ${midX} ${y - 26} ${x2} ${y + 12}" fill="none" stroke="${isNewNext ? '#34d399' : '#38bdf8'}" stroke-width="${isNewNext ? 2.8 : 1.8}" marker-end="url(#${isNewNext ? 'arrNextNew' : 'arrNext'})"/>`;
+      html += `<text x="${midX}" y="${y - 12}" text-anchor="middle" fill="${isNewNext ? '#34d399' : '#7dd3fc'}" font-size="10" font-weight="700">${isNewNext ? 'next ★' : 'next'}</text>`;
+
+      // prev arrow (bottom curve, right to left)
+      const px1 = nxt.x + 14;
+      const px2 = cur.x + nodeW - 14;
+      html += `<path d="M ${px1} ${y + nodeH - 12} Q ${midX} ${y + nodeH + 28} ${px2} ${y + nodeH - 12}" fill="none" stroke="${isNewPrev ? '#fbbf24' : '#a78bfa'}" stroke-width="${isNewPrev ? 2.8 : 1.8}" marker-end="url(#${isNewPrev ? 'arrPrevNew' : 'arrPrev'})"/>`;
+      html += `<text x="${midX}" y="${y + nodeH + 26}" text-anchor="middle" fill="${isNewPrev ? '#fbbf24' : '#c4b5fd'}" font-size="10" font-weight="700">${isNewPrev ? 'prev ★' : 'prev'}</text>`;
+    }
+  }
+
+  // Head prev -> null and tail next -> null
+  const headNullNew = st.changedPrev.includes(`${pos[0].id}->null`);
+  html += `<line x1="${pos[0].x}" y1="${y + nodeH / 2}" x2="${leftNullX + 38}" y2="${y + nodeH / 2}" stroke="${headNullNew ? '#fbbf24' : '#64748b'}" stroke-width="${headNullNew ? 2.6 : 1.5}" stroke-dasharray="${headNullNew ? '' : '4 3'}" marker-end="url(#${headNullNew ? 'arrPrevNew' : 'arrPrev'})"/>`;
+  const tailNullNew = st.changedNext.includes(`${pos[pos.length - 1].id}->null`);
+  html += `<line x1="${pos[pos.length - 1].x + nodeW}" y1="${y + nodeH / 2}" x2="${rightNullX + 2}" y2="${y + nodeH / 2}" stroke="${tailNullNew ? '#34d399' : '#64748b'}" stroke-width="${tailNullNew ? 2.6 : 1.5}" stroke-dasharray="${tailNullNew ? '' : '4 3'}" marker-end="url(#${tailNullNew ? 'arrNextNew' : 'arrNext'})"/>`;
+
+  // Draw node boxes [ prev | val | next ]
+  pos.forEach((nd) => {
+    const hl = st.highlightNode === nd.id;
+    const stroke = hl ? "#34d399" : "#475569";
+    const bg = hl ? "#064e3b" : "#1e293b";
+    html += `<rect x="${nd.x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="9" fill="${bg}" stroke="${stroke}" stroke-width="${hl ? 2.6 : 1.6}"/>`;
+    // dividers
+    html += `<line x1="${nd.x + 28}" y1="${y}" x2="${nd.x + 28}" y2="${y + nodeH}" stroke="#334155" stroke-width="1.2"/>`;
+    html += `<line x1="${nd.x + nodeW - 28}" y1="${y}" x2="${nd.x + nodeW - 28}" y2="${y + nodeH}" stroke="#334155" stroke-width="1.2"/>`;
+    html += `<text x="${nd.x + 14}" y="${y + 31}" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="700">prev</text>`;
+    html += `<text x="${nd.cx}" y="${y + 33}" text-anchor="middle" fill="#f8fafc" font-size="18" font-weight="800">${nd.val}</text>`;
+    html += `<text x="${nd.x + nodeW - 14}" y="${y + 31}" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700">next</text>`;
+    html += `<text x="${nd.cx}" y="${y - 44}" text-anchor="middle" fill="#64748b" font-size="10.5">${nd.id}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+// ======================== РЕНДЕР ВКЛАДКИ 2 (RING BUFFER) ========================
+function renderRB(st) {
+  const svg = document.getElementById('mainSvg');
+  let html = svgMarkers();
+
+  // Special layout for resize + linearization step!
+  if (st.resizeInfo) {
+    const ri = st.resizeInfo;
+    html += `<text x="340" y="26" text-anchor="middle" fill="#fbbf24" font-size="14" font-weight="800">Старый буфер (cap = ${ri.oldCap}, head = ${ri.oldHead}, «разорван» на границе)</text>`;
+    const oldCellW = 86, oldStartX = (680 - ri.oldCap * oldCellW) / 2, oldY = 44;
+    for (let i = 0; i < ri.oldCap; i++) {
+      const x = oldStartX + i * oldCellW;
+      const logIdx = (i - ri.oldHead + ri.oldCap) % ri.oldCap;
+      html += `<rect x="${x}" y="${oldY}" width="${oldCellW - 6}" height="52" rx="8" fill="#1e293b" stroke="${i === ri.oldHead ? '#38bdf8' : '#475569'}" stroke-width="${i === ri.oldHead ? 2.4 : 1.5}"/>`;
+      html += `<text x="${x + (oldCellW - 6)/2}" y="${oldY + 17}" text-anchor="middle" fill="#94a3b8" font-size="10">[${i}] → #${logIdx}</text>`;
+      html += `<text x="${x + (oldCellW - 6)/2}" y="${oldY + 39}" text-anchor="middle" fill="#f8fafc" font-size="17" font-weight="800">${ri.oldBuf[i]}</text>`;
+    }
+
+    // New linearized buffer cap=8
+    html += `<text x="340" y="220" text-anchor="middle" fill="#34d399" font-size="14" font-weight="800">Новый линеаризованный буфер (cap = ${st.cap}, head = 0, tail = ${st.tail})</text>`;
+    const newCellW = 74, newStartX = (680 - st.cap * newCellW) / 2, newY = 238;
+    for (let i = 0; i < st.cap; i++) {
+      const x = newStartX + i * newCellW;
+      const val = st.buf[i];
+      const isNew = (i === st.activeIdx);
+      const isCopied = (val !== null && !isNew);
+      const stroke = isNew ? "#fbbf24" : (isCopied ? "#34d399" : "#334155");
+      const fill = isNew ? "#422006" : (isCopied ? "#064e3b" : "#0f172a");
+      html += `<rect x="${x}" y="${newY}" width="${newCellW - 6}" height="58" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${isNew || isCopied ? 2.2 : 1.3}"/>`;
+      html += `<text x="${x + (newCellW - 6)/2}" y="${newY + 16}" text-anchor="middle" fill="#94a3b8" font-size="10">[${i}]${val !== null ? ' (#' + i + ')' : ''}</text>`;
+      html += `<text x="${x + (newCellW - 6)/2}" y="${newY + 41}" text-anchor="middle" fill="${val !== null ? '#f8fafc' : '#475569'}" font-size="17" font-weight="800">${val !== null ? val : '—'}</text>`;
+      if (isNew) {
+        html += `<text x="${x + (newCellW - 6)/2}" y="${newY + 74}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">push_back(30)</text>`;
+      }
+    }
+
+    // Arrows old[(head+i)%4] -> new[i]
+    const colors = ["#38bdf8", "#a78bfa", "#34d399", "#fb7185"];
+    ri.mapping.forEach((m, idx) => {
+      const x1 = oldStartX + m.from * oldCellW + (oldCellW - 6) / 2;
+      const y1 = oldY + 54;
+      const x2 = newStartX + m.to * newCellW + (newCellW - 6) / 2;
+      const y2 = newY - 6;
+      const midY = (y1 + y2) / 2 + (idx % 2 === 0 ? -10 : 12);
+      html += `<path d="M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}" fill="none" stroke="${colors[idx]}" stroke-width="2.2" marker-end="url(#arrGreen)"/>`;
+      html += `<text x="${(x1 + x2)/2}" y="${midY - 3}" text-anchor="middle" fill="${colors[idx]}" font-size="10.5" font-weight="700">${m.val}</text>`;
+    });
+
+    // head and tail markers under new buffer
+    const hx = newStartX + st.head * newCellW + (newCellW - 6) / 2;
+    const tx = newStartX + st.tail * newCellW + (newCellW - 6) / 2;
+    html += `<text x="${hx}" y="${newY + 96}" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="800">▲ head=0</text>`;
+    html += `<text x="${tx}" y="${newY + 96}" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="800">▲ tail=5</text>`;
+
+    svg.innerHTML = html;
+    return;
+  }
+
+  // Normal state: TOP = circular ring diagram, BOTTOM = flat array buf[0..cap-1]
+  const cx = 340, cy = 128, R = 82;
+  html += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#1e293b" stroke-width="26"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+
+  // Center status label
+  const full = st.size === st.cap;
+  const empty = st.size === 0;
+  const statusTxt = empty ? "ПУСТ" : (full ? "ПОЛОН!" : `size=${st.size}`);
+  const statusCol = empty ? "#94a3b8" : (full ? "#fb7185" : "#34d399");
+  html += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="${statusCol}" font-size="14" font-weight="800">${statusTxt}</text>`;
+  html += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#94a3b8" font-size="11">cap = ${st.cap}</text>`;
+  if (st.wrapNote) {
+    html += `<text x="${cx}" y="${cy + 31}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">wrap: ${st.wrapNote}</text>`;
+  }
+
+  // Draw ring nodes
+  for (let i = 0; i < st.cap; i++) {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / st.cap;
+    const x = cx + R * Math.cos(angle);
+    const y = cy + R * Math.sin(angle);
+    const val = st.buf[i];
+    const isAct = (i === st.activeIdx);
+    const isGhost = (st.ghostIdx === i);
+    const fill = isAct ? "#422006" : (val !== null ? "#0f2942" : "#0f172a");
+    const stroke = isAct ? "#fbbf24" : (val !== null ? "#38bdf8" : "#475569");
+    html += `<circle cx="${x}" cy="${y}" r="21" fill="${fill}" stroke="${stroke}" stroke-width="${isAct ? 2.8 : 1.8}"/>`;
+    html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${val !== null ? '#f8fafc' : (isGhost ? '#fb7185' : '#475569')}" font-size="14" font-weight="800">${val !== null ? val : (isGhost ? '✕' + st.ghostVal : '·')}</text>`;
+
+    // Index badge outside circle
+    const lx = cx + (R + 34) * Math.cos(angle);
+    const ly = cy + (R + 34) * Math.sin(angle);
+    let tag = `[${i}]`;
+    let tagCol = "#94a3b8";
+    if (i === st.head && i === st.tail) { tag = `[${i}] H,T`; tagCol = "#fbbf24"; }
+    else if (i === st.head) { tag = `[${i}] H`; tagCol = "#38bdf8"; }
+    else if (i === st.tail) { tag = `[${i}] T`; tagCol = "#fb7185"; }
+    html += `<text x="${lx}" y="${ly + 4}" text-anchor="middle" fill="${tagCol}" font-size="11.5" font-weight="700">${tag}</text>`;
+  }
+
+  // BOTTOM: flat physical memory array
+  html += `<text x="340" y="266" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="700">Физический массив в памяти buf[0..${st.cap - 1}]</text>`;
+  const cellW = st.cap === 4 ? 104 : 74;
+  const startX = (680 - st.cap * cellW) / 2;
+  const ay = 278;
+
+  // Map physical index -> logical index
+  const physToLog = {};
+  for (let k = 0; k < st.size; k++) {
+    physToLog[(st.head + k) % st.cap] = k;
+  }
+
+  for (let i = 0; i < st.cap; i++) {
+    const x = startX + i * cellW;
+    const val = st.buf[i];
+    const isAct = (i === st.activeIdx);
+    const isGhost = (st.ghostIdx === i);
+    const stroke = isAct ? "#fbbf24" : (val !== null ? "#38bdf8" : "#334155");
+    const fill = isAct ? "#422006" : (val !== null ? "#1e293b" : "#0f172a");
+    html += `<rect x="${x}" y="${ay}" width="${cellW - 6}" height="56" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${isAct ? 2.6 : 1.5}"/>`;
+    const logLabel = (physToLog[i] !== undefined) ? `d[${physToLog[i]}]` : "своб.";
+    html += `<text x="${x + (cellW - 6)/2}" y="${ay + 16}" text-anchor="middle" fill="${physToLog[i] !== undefined ? '#7dd3fc' : '#475569'}" font-size="10">[${i}] ${logLabel}</text>`;
+    html += `<text x="${x + (cellW - 6)/2}" y="${ay + 41}" text-anchor="middle" fill="${val !== null ? '#f8fafc' : (isGhost ? '#fb7185' : '#475569')}" font-size="17" font-weight="800">${val !== null ? val : (isGhost ? '(' + st.ghostVal + ')' : '—')}</text>`;
+
+    // Pointer labels below
+    const mid = x + (cellW - 6) / 2;
+    if (i === st.head && i === st.tail) {
+      html += `<text x="${mid}" y="${ay + 74}" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="800">▲ head &amp; tail</text>`;
+    } else if (i === st.head) {
+      html += `<text x="${mid}" y="${ay + 74}" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="800">▲ head</text>`;
+    } else if (i === st.tail) {
+      html += `<text x="${mid}" y="${ay + 74}" text-anchor="middle" fill="#fb7185" font-size="11.5" font-weight="800">▲ tail</text>`;
+    }
+  }
+
+  svg.innerHTML = html;
+}
+
+// ======================== ОБЩИЙ РЕНДЕР ========================
+function render() {
+  const steps = currentSteps();
+  const st = steps[step];
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.op} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor};border:1px solid ${st.badgeColor}55">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+
+  if (curTab === 0) {
+    renderDLL(st);
+    document.getElementById('legendBox').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>next</span>
+      <span><i class="dot" style="background:#34d399"></i>обновлённый next / новый узел</span>
+      <span><i class="dot" style="background:#a78bfa"></i>prev</span>
+      <span><i class="dot" style="background:#fbbf24"></i>обновлённый prev / tail</span>`;
+    document.getElementById('sideTitle').textContent = "Обновление указателей (псевдокод)";
+    document.getElementById('codeBox').textContent = st.code;
+    document.getElementById('metricsBox').innerHTML = `
+      <div class="metric"><div class="k">head</div><div class="v" style="color:#38bdf8">${st.head || 'nullptr'}</div></div>
+      <div class="metric"><div class="k">tail</div><div class="v" style="color:#fb7185">${st.tail || 'nullptr'}</div></div>
+      <div class="metric"><div class="k">size</div><div class="v">${st.nodes.length}</div></div>
+      <div class="metric"><div class="k">Время операции</div><div class="v" style="color:#34d399">O(1)</div></div>`;
+    document.getElementById('extraBox').innerHTML = `
+      <div class="explain" style="border-left-color:#a78bfa;margin-top:12px">
+        <strong style="color:#c4b5fd">Сравнение с односвязным списком:</strong><br>${st.compare}
+      </div>`;
+  } else {
+    renderRB(st);
+    document.getElementById('legendBox').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>head (начало) / занятая ячейка</span>
+      <span><i class="dot" style="background:#fb7185"></i>tail (след. свободная)</span>
+      <span><i class="dot" style="background:#fbbf24"></i>изменённая ячейка / wrap</span>`;
+    document.getElementById('sideTitle').textContent = "Модульная арифметика шага";
+    document.getElementById('codeBox').textContent = st.formula;
+    document.getElementById('metricsBox').innerHTML = `
+      <div class="metric"><div class="k">head</div><div class="v" style="color:#38bdf8">${st.head}</div></div>
+      <div class="metric"><div class="k">tail</div><div class="v" style="color:#fb7185">${st.tail}</div></div>
+      <div class="metric"><div class="k">size</div><div class="v" style="color:#34d399">${st.size}</div></div>
+      <div class="metric"><div class="k">cap</div><div class="v">${st.cap}</div></div>`;
+
+    let logicalHtml = `<div style="margin-top:12px;font-size:0.84rem;color:#94a3b8;font-weight:600">Логический порядок дека <code>d[i] = buf[(head + i) % cap]</code>:</div><div class="logical-bar">`;
+    if (st.size === 0) {
+      logicalHtml += `<div class="chip" style="border-color:#475569;color:#94a3b8">[ пусто ]</div>`;
+    } else {
+      for (let i = 0; i < st.size; i++) {
+        const p = (st.head + i) % st.cap;
+        logicalHtml += `<div class="chip"><span>d[${i}]=buf[${p}]:</span>${st.buf[p]}</div>`;
+      }
+    }
+    logicalHtml += `</div>`;
+    document.getElementById('extraBox').innerHTML = logicalHtml;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>31. B-дерево: операции Insert (Split) и Delete (Borrow, Merge) — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.91rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.87rem; transition: 0.12s; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .jump-bar { display: flex; gap: 5px; flex-wrap: wrap; margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--border); }
+  .jump { background: #0f172a; border: 1px solid var(--border); color: #cbd5e1; padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 600; }
+  .jump:hover { border-color: var(--accent); color: #fff; }
+  .jump.active { background: #0c4a6e; border-color: var(--accent); color: #fff; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.52fr 1fr; gap: 14px; }
+  @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 11px 14px; border-radius: 6px; margin-top: 11px; font-size: 0.9rem; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; color: #94a3b8; line-height: 1.52; overflow-x: auto; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; }
+  .code-line.active { background: #0c4a6e; color: #f8fafc; font-weight: 700; border-left: 3px solid var(--accent); }
+  .axioms { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.82rem; }
+  .axioms-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 700; }
+  .ax-list { display: grid; grid-template-columns: 1fr; gap: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
+  .ax-ok { color: var(--green); }
+  .ax-warn { color: var(--amber); }
+  .ax-err { color: var(--rose); }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; font-size: 0.79rem; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .hint { color: var(--muted); font-size: 0.79rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>31. B-дерево (B = 2, 2-3-4-дерево): операции Insert и Delete</h1>
+  <p class="sub">Однопроходная (top-down) схема из семинара Войтенко и CLRS (<b>B = t = 2</b>): некорневой узел хранит <code>[B−1, 2B−1] = [1, 3]</code> ключей; порог сплита <code>2B−1 = 3</code>; порог спуска при удалении <code>B = 2</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. Insert — SplitChild, каскадное расщепление и рост корня</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. Delete — лист, пред./преем., Borrow с ребёнком, Merge и сжатие корня</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curSteps().length - 1)">⏭ В конец</button>
+    <div class="jump-bar" id="jumpBar"></div>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Состояние B-дерева</h2>
+      <svg id="treeSvg" viewBox="0 0 720 390"></svg>
+      <div class="legend">
+        <span><span class="dot" style="background:#38bdf8"></span>Активный / модифицированный узел</span>
+        <span><span class="dot" style="background:#fbbf24"></span>Заполненный (2B−1=3) / медиана / брат-донор</span>
+        <span><span class="dot" style="background:#fb7185"></span>Удаляемый / минимальный (B−1=1) узел</span>
+        <span><span class="dot" style="background:#34d399"></span>Новый / перенесённый узел или ключ</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Алгоритм и проверка аксиом</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="axioms" id="axiomsBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше, быстрые переходы по операциям или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const B = 2; // Параметр семинара Войтенко B = 2 (в CLRS t = 2): ключей [1, 3], детей [2, 4]
+
+let nextNodeId = 1;
+function makeNode(keys, children = []) {
+  return {
+    id: nextNodeId++,
+    keys: keys.slice(),
+    children: children,
+    isLeaf: children.length === 0
+  };
+}
+
+function cloneTree(node) {
+  if (!node) return null;
+  return {
+    id: node.id,
+    keys: node.keys.slice(),
+    isLeaf: node.isLeaf,
+    children: node.children.map(cloneTree)
+  };
+}
+
+function countTreeStats(root) {
+  let nodes = 0, keys = 0, height = -1;
+  function dfs(n, d) {
+    if (!n) return;
+    nodes++;
+    keys += n.keys.length;
+    if (n.isLeaf) height = Math.max(height, d);
+    for (const c of n.children) dfs(c, d + 1);
+  }
+  dfs(root, 0);
+  return { nodes, keys, height };
+}
+
+// Полный строгий валидатор всех 5 аксиом B-дерева (параметр B >= 2)
+// allowWeakOrder = true допускает нестрогие неравенства (<=) на одном промежуточном шаге 2a/2b (копия pred/succ до удаления из листа)
+function validateBTree(root, Bparam, allowWeakOrder = false) {
+  const res = {
+    a1: true, // минимум ключей: корень >= 1 (или пустое дерево), остальные >= B-1
+    a2: true, // максимум ключей: все <= 2B-1
+    a3: true, // ветвление (|c| == |K|+1 у внутренних, 0 у листьев) и BST-разделение поддеревьев
+    a4: true, // все листья на одной глубине
+    a5: true, // ключи в узле упорядочены
+    leafDepth: -1,
+    errors: []
+  };
+  if (!root) {
+    res.a1 = false;
+    res.errors.push("root == null");
+    return res;
+  }
+  function cmp(a, b) { return allowWeakOrder ? (a <= b) : (a < b); }
+
+  function dfs(node, depth, isRoot, lo, hi) {
+    const m = node.keys.length;
+    if (isRoot) {
+      if (m === 0) {
+        if (!node.isLeaf || node.children.length !== 0) {
+          res.a1 = false;
+          res.errors.push("пустой нелистовой корень");
+        }
+        res.leafDepth = 0;
+        return;
+      }
+      if (m > 2 * Bparam - 1) {
+        res.a2 = false;
+        res.errors.push(`корень переполнен: ${m} > ${2 * Bparam - 1}`);
+      }
+    } else {
+      if (m < Bparam - 1) {
+        res.a1 = false;
+        res.errors.push(`узел #${node.id}: ${m} < B-1=${Bparam - 1}`);
+      }
+      if (m > 2 * Bparam - 1) {
+        res.a2 = false;
+        res.errors.push(`узел #${node.id}: ${m} > 2B-1=${2 * Bparam - 1}`);
+      }
+    }
+
+    for (let i = 0; i < m; i++) {
+      if (i > 0 && !cmp(node.keys[i - 1], node.keys[i])) {
+        res.a5 = false;
+        res.errors.push(`неупорядочены ключи в #${node.id}`);
+      }
+      if (lo !== null && !cmp(lo, node.keys[i])) {
+        res.a3 = false;
+        res.errors.push(`нарушена нижняя граница ${lo} для ${node.keys[i]}`);
+      }
+      if (hi !== null && !cmp(node.keys[i], hi)) {
+        res.a3 = false;
+        res.errors.push(`нарушена верхняя граница ${hi} для ${node.keys[i]}`);
+      }
+    }
+
+    if (node.isLeaf) {
+      if (node.children.length !== 0) {
+        res.a3 = false;
+        res.errors.push(`у листа #${node.id} есть дети`);
+      }
+      if (res.leafDepth === -1) res.leafDepth = depth;
+      else if (res.leafDepth !== depth) {
+        res.a4 = false;
+        res.errors.push(`разная глубина листьев: ${depth} != ${res.leafDepth}`);
+      }
+      return;
+    }
+
+    if (node.children.length !== m + 1) {
+      res.a3 = false;
+      res.errors.push(`узел #${node.id}: детей ${node.children.length} != ${m + 1}`);
+      return;
+    }
+    for (let i = 0; i <= m; i++) {
+      const cLo = i === 0 ? lo : node.keys[i - 1];
+      const cHi = i === m ? hi : node.keys[i];
+      dfs(node.children[i], depth + 1, false, cLo, cHi);
+    }
+  }
+
+  dfs(root, 0, true, null, null);
+  res.ok = res.a1 && res.a2 && res.a3 && res.a4 && res.a5 && res.errors.length === 0;
+  return res;
+}
+
+const INSERT_CODE = [
+  "Insert(T, k):",
+  "  if |root.keys| == 2B - 1:        // корень заполнен (3)",
+  "    s = NewNode(leaf=false); s.c = [root]; root = s",
+  "    SplitChild(s, 0)               // рост высоты +1!",
+  "  InsertNonFull(root, k)",
+  "InsertNonFull(x, k):               // инвариант: |x| <= 2B-2",
+  "  i = LowerBound(x.keys, k)",
+  "  if x.is_leaf: x.keys.insert(i, k); return",
+  "  if |x.c[i].keys| == 2B - 1:      // ребёнок заполнен?",
+  "    SplitChild(x, i)               // медиана -> в x",
+  "    if k > x.keys[i]: i = i + 1",
+  "  InsertNonFull(x.c[i], k)"
+];
+
+const DELETE_CODE = [
+  "Delete(x, k):  // инвариант: x == root или |x| >= B (2)",
+  "  i = LowerBound(x.keys, k)",
+  "  if k == x.keys[i]:",
+  "    if x.is_leaf: x.keys.erase(i)          // Случай 1",
+  "    elif |y| >= B: x[i]=pred; Delete(y,pred)// Случай 2a",
+  "    elif |z| >= B: x[i]=succ; Delete(z,succ)// Случай 2b",
+  "    else: m = Merge(x,i); Delete(m, k)      // Случай 2c",
+  "  else:                                    // Случай 3",
+  "    if |y| == B - 1:                       // |y| == 1!",
+  "      if |L|>=B or |R|>=B: Borrow(+ребёнок)// Случай 3a",
+  "      else: y = Merge(x,j) (если корень 0→h-1)// Сл. 3b",
+  "    Delete(y, k)"
+];
+
+// ===== Сборка пошаговой трассировки Вкладки 1: INSERT =====
+function buildInsertSteps() {
+  nextNodeId = 1;
+  let root = makeNode([10, 20]);
+  const steps = [];
+  const jumps = [];
+
+  function pushStep(opts) {
+    const snap = cloneTree(root);
+    const val = validateBTree(snap, B, false);
+    steps.push({
+      tree: snap,
+      validation: val,
+      allowWeak: false,
+      opTag: opts.opTag,
+      title: opts.title,
+      badge: opts.badge,
+      badgeColor: opts.badgeColor || "#38bdf8",
+      activeLines: opts.activeLines || [],
+      nodeStyles: opts.nodeStyles || {},
+      keyStyles: opts.keyStyles || {},
+      explain: opts.explain,
+      ioNote: opts.ioNote || "O(log_B n) I/O"
+    });
+  }
+
+  function splitChild(x, i) {
+    const y = x.children[i];
+    const median = y.keys[B - 1];
+    const z = makeNode(y.keys.slice(B), y.isLeaf ? [] : y.children.slice(B));
+    y.keys = y.keys.slice(0, B - 1);
+    if (!y.isLeaf) y.children = y.children.slice(0, B);
+    x.children.splice(i + 1, 0, z);
+    x.keys.splice(i, 0, median);
+    return { y, z, median };
+  }
+
+  function lowerBound(arr, k) {
+    let i = 0;
+    while (i < arr.length && arr[i] < k) i++;
+    return i;
+  }
+
+  jumps.push({ label: "Старт", idx: 0 });
+  pushStep({
+    opTag: "Старт",
+    title: "Исходное B-дерево (B = 2, h = 0)",
+    badge: "Старт",
+    badgeColor: "#94a3b8",
+    activeLines: [0],
+    nodeStyles: { [root.id]: "active" },
+    explain: "Начинаем с одного незаполненного корня-листа [10, 20] (2 ключа из макс. 2B−1 = 3). Проследим: простую вставку, рост корня вверх, SplitChild листа и каскадное расщепление по полному пути!"
+  });
+
+  // 1. Insert(30) — простая вставка, корень становится заполненным
+  jumps.push({ label: "Ins(30)", idx: steps.length });
+  root.keys.push(30);
+  pushStep({
+    opTag: "Insert(30)",
+    title: "Insert(30): вставка в корень-лист — узел заполнен!",
+    badge: "Заполнен (2B−1=3)",
+    badgeColor: "#fbbf24",
+    activeLines: [5, 7],
+    nodeStyles: { [root.id]: "full" },
+    keyStyles: { [`${root.id}:30`]: "new" },
+    explain: "Корень [10, 20] не был заполнен (2 < 3), поэтому 30 просто вставляется в лист. Теперь корень [10, 20, 30] содержит 2B−1 = 3 ключа — он заполнен (full)!"
+  });
+
+  // 2. Insert(40) — РОСТ КОРНЯ ВВЕРХ (h: 0 -> 1)
+  jumps.push({ label: "Ins(40) ↑h", idx: steps.length });
+  pushStep({
+    opTag: "Insert(40)",
+    title: "Insert(40): обнаружен заполненный корень [10, 20, 30]",
+    badge: "Split корня!",
+    badgeColor: "#fbbf24",
+    activeLines: [1, 2, 3],
+    nodeStyles: { [root.id]: "full" },
+    keyStyles: { [`${root.id}:20`]: "median" },
+    explain: "Перед спуском проверяем корень: |root| = 3 = 2B−1! Создаём новый корень сверху и расщепляем [10, 20, 30]: медиана 20 поднимется в новый корень, а [10] и [30] станут двумя его детьми."
+  });
+  {
+    const s = makeNode([], [root]);
+    root = s;
+    const { y, z } = splitChild(s, 0);
+    pushStep({
+      opTag: "Insert(40)",
+      title: "Insert(40): новый корень [20] — высота выросла h: 0 → 1!",
+      badge: "Рост высоты +1",
+      badgeColor: "#34d399",
+      activeLines: [2, 3],
+      nodeStyles: { [s.id]: "new", [y.id]: "active", [z.id]: "new" },
+      keyStyles: { [`${s.id}:20`]: "median" },
+      explain: "Единственный способ увеличения высоты B-дерева: дерево выросло ВВЕРХ! Все листья ([10] и [30]) одновременно опустились на глубину 1, сохранив аксиому 4 (равная глубина листьев). Новый корень имеет 1 ключ (разрешено аксиомой 1!)."
+    });
+    z.keys.push(40);
+    pushStep({
+      opTag: "Insert(40)",
+      title: "Insert(40): спуск в правого ребёнка и вставка 40",
+      badge: "Вставка в лист",
+      badgeColor: "#34d399",
+      activeLines: [4, 7, 11],
+      nodeStyles: { [z.id]: "active" },
+      keyStyles: { [`${z.id}:40`]: "new" },
+      explain: "Поскольку 40 > 20, спускаемся в правого ребёнка [30] (не заполнен: 1 < 3) и вставляем 40 → [30, 40]."
+    });
+  }
+
+  // 3. Insert(50) — лист [30, 40] -> [30, 40, 50] (заполнен)
+  {
+    const rightLeaf = root.children[1];
+    rightLeaf.keys.push(50);
+    pushStep({
+      opTag: "Insert(50)",
+      title: "Insert(50): лист [30, 40, 50] становится заполненным",
+      badge: "Заполнен лист",
+      badgeColor: "#fbbf24",
+      activeLines: [5, 7],
+      nodeStyles: { [rightLeaf.id]: "full" },
+      keyStyles: { [`${rightLeaf.id}:50`]: "new" },
+      explain: "Спускаемся [20] → [30, 40] и вставляем 50. Лист [30, 40, 50] теперь заполнен (3 ключа = 2B−1)."
+    });
+  }
+
+  // 4. Insert(60) — превентивный SplitChild листа!
+  jumps.push({ label: "Ins(60) Split", idx: steps.length });
+  {
+    const rightLeaf = root.children[1];
+    pushStep({
+      opTag: "Insert(60)",
+      title: "Insert(60): в корне [20] видим заполненного ребёнка [30, 40, 50]",
+      badge: "Превентивный Split",
+      badgeColor: "#fbbf24",
+      activeLines: [8, 9],
+      nodeStyles: { [root.id]: "active", [rightLeaf.id]: "full" },
+      keyStyles: { [`${rightLeaf.id}:40`]: "median" },
+      explain: "Находясь в незаполненном корне [20], хотим спуститься в [30, 40, 50], но он заполнен (3 ключа)! Делаем превентивный SplitChild до спуска: медиана 40 поднимется в корень."
+    });
+    const { y, z } = splitChild(root, 1);
+    pushStep({
+      opTag: "Insert(60)",
+      title: "Insert(60): SplitChild завершён — 40 в корне, листья [30] и [50]",
+      badge: "После SplitChild",
+      badgeColor: "#38bdf8",
+      activeLines: [9, 10],
+      nodeStyles: { [root.id]: "active", [y.id]: "active", [z.id]: "new" },
+      keyStyles: { [`${root.id}:40`]: "median" },
+      explain: "В корне [20, 40] гарантированно хватило места (инвариант |x| ≤ 2B−2!). Сравниваем 60 > 40 → спускаемся в нового правого ребёнка [50]."
+    });
+    z.keys.push(60);
+    pushStep({
+      opTag: "Insert(60)",
+      title: "Insert(60): вставка 60 в лист [50] → [50, 60]",
+      badge: "Готово",
+      badgeColor: "#34d399",
+      activeLines: [7, 11],
+      nodeStyles: { [z.id]: "active" },
+      keyStyles: { [`${z.id}:60`]: "new" },
+      explain: "Лист [50] не заполнен — вставляем 60 → [50, 60]. Все 5 аксиом B-дерева соблюдены."
+    });
+  }
+
+  // 5. Подготовка к каскаду: Insert(70), Insert(80) (сплит -> корень [20,40,60] заполнен), Insert(90) (лист [70,80,90] заполнен)
+  {
+    root.children[2].keys.push(70); // [50, 60, 70]
+    const { z } = splitChild(root, 2); // root = [20, 40, 60], leaves = [10], [30], [50], [70]
+    z.keys.push(80, 90); // leaf = [70, 80, 90] (equivalent to Insert(70), Insert(80), Insert(90)!)
+    jumps.push({ label: "Ins(70,80,90)", idx: steps.length });
+    pushStep({
+      opTag: "Insert(70,80,90)",
+      title: "После Insert(70, 80, 90): заполнены И корень [20,40,60], И лист [70,80,90]!",
+      badge: "Готово к каскаду",
+      badgeColor: "#fbbf24",
+      activeLines: [1, 8],
+      nodeStyles: { [root.id]: "full", [z.id]: "full" },
+      keyStyles: { [`${root.id}:40`]: "median", [`${z.id}:80`]: "median" },
+      explain: "После вставок 70, 80 (со сплитом [50,60,70] → 60 в корень) и 90 сразу ДВА узла на одном пути заполнены: корень [20, 40, 60] и крайний правый лист [70, 80, 90]. Сейчас одна вставка Insert(85) вызовет КАСКАДНОЕ расщепление!"
+    });
+  }
+
+  // 6. Insert(85) — КАСКАДНОЕ РАСЩЕПЛЕНИЕ (Split корня h: 1 -> 2, затем сразу Split листа!)
+  jumps.push({ label: "Ins(85) Каскад!", idx: steps.length });
+  {
+    const oldRoot = root;
+    const s = makeNode([], [oldRoot]);
+    root = s;
+    const { y: leftInt, z: rightInt } = splitChild(s, 0);
+    const fullLeaf = rightInt.children[1]; // [70, 80, 90]
+    pushStep({
+      opTag: "Insert(85)",
+      title: "Insert(85) [Каскад 1/2]: Split заполненного корня — высота h: 1 → 2!",
+      badge: "Рост высоты +1",
+      badgeColor: "#34d399",
+      activeLines: [1, 2, 3],
+      nodeStyles: { [s.id]: "new", [leftInt.id]: "active", [rightInt.id]: "new", [fullLeaf.id]: "full" },
+      keyStyles: { [`${s.id}:40`]: "median" },
+      explain: "Шаг 1 каскада: корень [20, 40, 60] был заполнен → создаётся новый корень [40] (высота h: 1 → 2!), дети [20] и [60] делят старых детей пополам ([10],[30] и [50],[70,80,90]). Так как 85 > 40, спускаемся в [60]!"
+    });
+
+    pushStep({
+      opTag: "Insert(85)",
+      title: "Insert(85) [Каскад 2/2]: в [60] видим заполненного ребёнка [70, 80, 90]",
+      badge: "Второй Split!",
+      badgeColor: "#fbbf24",
+      activeLines: [8, 9],
+      nodeStyles: { [rightInt.id]: "active", [fullLeaf.id]: "full" },
+      keyStyles: { [`${fullLeaf.id}:80`]: "median" },
+      explain: "Шаг 2 каскада: в том же проходе сверху вниз узел [60] не заполнен (1 < 3), но его правый ребёнок [70, 80, 90] заполнен (3 ключа)! Выполняем второй SplitChild за одну операцию: медиана 80 поднимается в [60]."
+    });
+
+    const { y: l70, z: l90 } = splitChild(rightInt, 1);
+    pushStep({
+      opTag: "Insert(85)",
+      title: "Insert(85): после второго SplitChild — узел [60, 80], листья [70] и [90]",
+      badge: "Каскад завершён",
+      badgeColor: "#38bdf8",
+      activeLines: [9, 10, 11],
+      nodeStyles: { [rightInt.id]: "active", [l70.id]: "active", [l90.id]: "new" },
+      keyStyles: { [`${rightInt.id}:80`]: "median" },
+      explain: "Медиана 80 встала в [60, 80], лист разделился на [70] и [90]. Сравниваем 85 > 80 → идём в правый лист [90]."
+    });
+
+    l90.keys.splice(lowerBound(l90.keys, 85), 0, 85);
+    pushStep({
+      opTag: "Insert(85)",
+      title: "Insert(85): финальная вставка 85 в [90] → [85, 90]",
+      badge: "Итог Insert",
+      badgeColor: "#34d399",
+      activeLines: [7],
+      nodeStyles: { [l90.id]: "new" },
+      keyStyles: { [`${l90.id}:85`]: "new" },
+      explain: "Вставляем 85 в лист [90] → [85, 90]. За ОДИН проход сверху вниз мы расщепили корень (увеличив высоту до h = 2), расщепили лист и вставили ключ — все 5 аксиом выполнены!"
+    });
+  }
+
+  return { steps, jumps, code: INSERT_CODE };
+}
+
+// ===== Сборка пошаговой трассировки Вкладки 2: DELETE =====
+function buildDeleteSteps() {
+  nextNodeId = 100;
+  // Исходное дерево (B = 2, h = 2):
+  // Root: [50]
+  // d=1: L=[20] ([10,15], [30]), R=[70,90] ([60,65], [80,85], [100])
+  const n10 = makeNode([10, 15]);
+  const n30 = makeNode([30]);
+  const n60 = makeNode([60, 65]);
+  const n80 = makeNode([80, 85]);
+  const n100 = makeNode([100]);
+  const nL = makeNode([20], [n10, n30]);
+  const nR = makeNode([70, 90], [n60, n80, n100]);
+  let root = makeNode([50], [nL, nR]);
+
+  const steps = [];
+  const jumps = [];
+
+  function pushStep(opts) {
+    const snap = cloneTree(root);
+    const allowWeak = !!opts.allowWeak;
+    const val = validateBTree(snap, B, allowWeak);
+    steps.push({
+      tree: snap,
+      validation: val,
+      allowWeak,
+      opTag: opts.opTag,
+      title: opts.title,
+      badge: opts.badge,
+      badgeColor: opts.badgeColor || "#38bdf8",
+      activeLines: opts.activeLines || [],
+      nodeStyles: opts.nodeStyles || {},
+      keyStyles: opts.keyStyles || {},
+      explain: opts.explain
+    });
+  }
+
+  function merge(x, i) {
+    const y = x.children[i], z = x.children[i + 1];
+    const sep = x.keys[i];
+    y.keys.push(sep, ...z.keys);
+    if (!y.isLeaf) y.children.push(...z.children);
+    x.keys.splice(i, 1);
+    x.children.splice(i + 1, 1);
+    let shrunk = false;
+    if (x === root && x.keys.length === 0) {
+      root = y;
+      shrunk = true;
+    }
+    return { merged: y, sep, shrunk };
+  }
+
+  jumps.push({ label: "Старт", idx: 0 });
+  pushStep({
+    opTag: "Старт",
+    title: "Исходное B-дерево для Delete (B = 2, h = 2, 12 ключей)",
+    badge: "Старт (h = 2)",
+    badgeColor: "#94a3b8",
+    activeLines: [0],
+    explain: "Дерево высоты h = 2 (B = 2, порог спуска ≥ 2 ключей). За 5 операций пройдём ВСЕ ветки Delete: Случай 1 (лист), Случай 3a (Borrow на внутреннем узле С ПЕРЕБРОСКОЙ РЕБЁНКА!), Случай 2c (Merge во внутр. узле), Случай 3b + сжатие корня (h: 2→1), Случай 2a (предшественник) и Случай 2b (преемник)!"
+  });
+
+  // === OP 1: Delete(85) — Случай 1 (удаление из листа) ===
+  jumps.push({ label: "Del(85) Сл.1", idx: steps.length });
+  pushStep({
+    opTag: "Delete(85)",
+    title: "Delete(85): спуск по богатым узлам [50] → [70,90] → [80,85]",
+    badge: "Случай 1 (лист)",
+    badgeColor: "#38bdf8",
+    activeLines: [0, 2, 3],
+    nodeStyles: { [root.id]: "active", [nR.id]: "active", [n80.id]: "danger" },
+    keyStyles: { [`${n80.id}:85`]: "danger" },
+    explain: "85 > 50 → идём в [70, 90] (2 ≥ B ключей, перестройка не нужна) → 70 < 85 < 90 → идём в лист [80, 85] (2 ≥ B ключей!). По инварианту можно просто вырезать 85."
+  });
+  n80.keys.splice(1, 1); // [80]
+  pushStep({
+    opTag: "Delete(85)",
+    title: "Delete(85): ключ 85 удалён из листа → [80]",
+    badge: "Случай 1 ✓",
+    badgeColor: "#34d399",
+    activeLines: [3],
+    nodeStyles: { [n80.id]: "new" },
+    explain: "Лист стал [80] (1 ключ ≥ B−1 = 1). Все 5 аксиом B-дерева выполнены!"
+  });
+
+  // === OP 2: Delete(15) — Случай 3a (Borrow RIGHT на внутреннем узле + ПЕРЕБРОСКА РЕБЁНКА [60,65]!) ===
+  jumps.push({ label: "Del(15) Borrow", idx: steps.length });
+  pushStep({
+    opTag: "Delete(15)",
+    title: "Delete(15): в корне [50] целевой ребёнок [20] минимален (|y|=1 < B)!",
+    badge: "Случай 3a (Borrow)",
+    badgeColor: "#fbbf24",
+    activeLines: [7, 8, 9],
+    nodeStyles: { [root.id]: "active", [nL.id]: "danger", [nR.id]: "full", [n60.id]: "new" },
+    keyStyles: { [`${root.id}:50`]: "median", [`${nR.id}:70`]: "median" },
+    explain: "15 < 50 → нужно идти в левого ребёнка [20], но в нём всего 1 = B−1 ключ! Смотрим на правого брата [70, 90]: у него 2 ≥ B ключей! Делаем заимствование (Borrow): 50 опустится в [20], 70 поднимется в корень, А КРАЙНИЙ ЛЕВЫЙ РЕБЁНОК [60, 65] переедет из [70, 90] в [20, 50]!"
+  });
+  // Execute Borrow RIGHT at internal level!
+  nL.keys.push(root.keys[0]);           // nL: [20, 50]
+  root.keys[0] = nR.keys.shift();       // root: [70], nR: [90]
+  nL.children.push(nR.children.shift()); // n60 ([60,65]) moves from nR to nL!
+  pushStep({
+    opTag: "Delete(15)",
+    title: "Delete(15): Borrow выполнен — 70 в корне, 50 в [20,50], ребёнок [60,65] перенесён!",
+    badge: "Переброска ребёнка!",
+    badgeColor: "#34d399",
+    activeLines: [9, 11],
+    nodeStyles: { [root.id]: "active", [nL.id]: "new", [nR.id]: "active", [n60.id]: "new" },
+    keyStyles: { [`${root.id}:70`]: "median", [`${nL.id}:50`]: "new" },
+    explain: "Смотрите на порядок BST: все ключи перенесённого поддерева [60, 65] лежат строго между 50 и 70 — ровно там, где должен быть правый ребёнок ключа 50! У [20, 50] теперь 2 ключа и 3 ребёнка; у [90] — 1 ключ и 2 ребёнка. Инвариант |y| ≥ B выполнен!"
+  });
+  n10.keys.splice(1, 1); // [10]
+  pushStep({
+    opTag: "Delete(15)",
+    title: "Delete(15): спуск в [20,50] → [10,15] (|y|=2 ≥ B) и удаление 15",
+    badge: "Случай 1 ✓",
+    badgeColor: "#34d399",
+    activeLines: [3, 11],
+    nodeStyles: { [nL.id]: "active", [n10.id]: "new" },
+    explain: "Из [20, 50] спускаемся в лист [10, 15] (в нём 2 ≥ B ключей) и удаляем 15 (Случай 1) → [10]."
+  });
+
+  // === OP 3: Delete(20) — Случай 2c (удаление из внутреннего узла, оба ребёнка минимальны → Merge!) ===
+  jumps.push({ label: "Del(20) Сл.2c", idx: steps.length });
+  pushStep({
+    opTag: "Delete(20)",
+    title: "Delete(20): ключ 20 найден во внутреннем узле [20, 50], оба ребёнка минимальны!",
+    badge: "Случай 2c (Merge)",
+    badgeColor: "#fb7185",
+    activeLines: [2, 6],
+    nodeStyles: { [nL.id]: "active", [n10.id]: "danger", [n30.id]: "danger" },
+    keyStyles: { [`${nL.id}:20`]: "danger" },
+    explain: "20 < 70 → спускаемся в [20, 50] (2 ≥ B ключей). Ключ 20 найден во внутреннем узле! Но оба его соседа-ребёнка [10] и [30] имеют лишь по 1 = B−1 ключу. Брать предшественника/преемника нельзя → Случай 2c: сливаем [10] + 20 + [30] в один узел размера 2B−1 = 3!"
+  });
+  const m20 = merge(nL, 0).merged; // nL = [50], m20 = [10, 20, 30]
+  pushStep({
+    opTag: "Delete(20)",
+    title: "Delete(20): после Merge — [50] и заполненный лист [10, 20, 30]",
+    badge: "После Merge",
+    badgeColor: "#38bdf8",
+    activeLines: [6],
+    nodeStyles: { [nL.id]: "active", [m20.id]: "full" },
+    keyStyles: { [`${m20.id}:20`]: "danger" },
+    explain: "Внутренний узел [20, 50] стал [50] (1 ≥ B−1, т. к. по инварианту в нём было ≥ 2 ключа!). В слитом листе [10, 20, 30] теперь 3 ≥ B ключей — рекурсивно удаляем 20 из него!"
+  });
+  m20.keys.splice(1, 1); // [10, 30]
+  pushStep({
+    opTag: "Delete(20)",
+    title: "Delete(20): вырезаем 20 из листа [10, 20, 30] → [10, 30]",
+    badge: "Случай 2c ✓",
+    badgeColor: "#34d399",
+    activeLines: [3],
+    nodeStyles: { [m20.id]: "new" },
+    explain: "Ключ 20 удалён (Случай 1 в листе), лист стал [10, 30]. Все 5 аксиом B-дерева соблюдены!"
+  });
+
+  // === OP 4: Delete(50) — Случай 3b + ОПУСТОШЕНИЕ КОРНЯ (h: 2 → 1!) + Случай 2a (предшественник!) ===
+  jumps.push({ label: "Del(50) ↓h + 2a", idx: steps.length });
+  pushStep({
+    opTag: "Delete(50)",
+    title: "Delete(50): корень [70] и ОБА его ребёнка [50], [90] имеют по 1 ключу!",
+    badge: "Случай 3b + Сжатие!",
+    badgeColor: "#fb7185",
+    activeLines: [7, 8, 10],
+    nodeStyles: { [root.id]: "danger", [nL.id]: "danger", [nR.id]: "danger" },
+    keyStyles: { [`${root.id}:70`]: "median", [`${nL.id}:50`]: "danger" },
+    explain: "50 < 70 → нужно идти в [50], но в [50] всего 1 ключ, и у его единственного брата [90] тоже 1 ключ! Случай 3b: сливаем [50] + 70 + [90] в один узел [50, 70, 90]. Старый корень [70] станет пустым!"
+  });
+  const mRoot = merge(root, 0).merged; // root = [50, 70, 90], height 2 -> 1!
+  pushStep({
+    opTag: "Delete(50)",
+    title: "Delete(50): корень опустел и удалён — новый корень [50, 70, 90], высота h: 2 → 1!",
+    badge: "Высота h: 2 → 1!",
+    badgeColor: "#34d399",
+    activeLines: [10, 11],
+    nodeStyles: { [mRoot.id]: "full" },
+    keyStyles: { [`${mRoot.id}:50`]: "danger", [`${mRoot.id}:70`]: "median" },
+    explain: "Единственный способ уменьшения высоты B-дерева! Пустой корень удалён, слитый узел [50, 70, 90] (4 ребёнка: [10,30], [60,65], [80], [100]) стал новым корнем — глубина ВСЕХ листьев одновременно уменьшилась на 1!"
+  });
+  pushStep({
+    opTag: "Delete(50)",
+    title: "Delete(50): ключ 50 во внутреннем узле [50,70,90], левый ребёнок [10,30] богат!",
+    badge: "Случай 2a (предш.)",
+    badgeColor: "#fbbf24",
+    activeLines: [2, 4],
+    nodeStyles: { [mRoot.id]: "active", [m20.id]: "new" },
+    keyStyles: { [`${mRoot.id}:50`]: "danger", [`${m20.id}:30`]: "median" },
+    explain: "Продолжаем Delete(50) в новом корне [50, 70, 90]. Ключ 50 найден во внутреннем узле, а его левый ребёнок [10, 30] имеет 2 ≥ B ключей! Случай 2a: находим предшественника pred = max([10, 30]) = 30 и заменяем 50 на 30."
+  });
+  mRoot.keys[0] = 30;
+  pushStep({
+    opTag: "Delete(50)",
+    title: "Delete(50): заменили 50 → 30, теперь удаляем дубликат 30 из листа [10, 30]",
+    badge: "Замена на pred = 30",
+    badgeColor: "#fbbf24",
+    activeLines: [4],
+    allowWeak: true,
+    nodeStyles: { [mRoot.id]: "active", [m20.id]: "danger" },
+    keyStyles: { [`${mRoot.id}:30`]: "median", [`${m20.id}:30`]: "danger" },
+    explain: "Промежуточный шаг Случая 2a: 30 заняло место 50 в корне, сохраняя порядок [10, 30] ≤ 30 ≤ [60, 65]. Теперь вызываем Delete([10, 30], 30) — так как предшественник ВСЕГДА лежит в листе, рекурсия мгновенно завершится Случаем 1!"
+  });
+  m20.keys.pop(); // [10]
+  pushStep({
+    opTag: "Delete(50)",
+    title: "Delete(50): удалён 30 из листа [10, 30] → [10]. Готово!",
+    badge: "Случай 2a ✓",
+    badgeColor: "#34d399",
+    activeLines: [3],
+    nodeStyles: { [mRoot.id]: "active", [m20.id]: "new" },
+    keyStyles: { [`${mRoot.id}:30`]: "new" },
+    explain: "Дубликат 30 удалён из листа → [10]. Вся операция Delete(50) показала и Случай 3b + уменьшение высоты корня, и Случай 2a!"
+  });
+
+  // === OP 5: Delete(30) — Случай 2b (преемник из правого ребёнка [60, 65]!) ===
+  jumps.push({ label: "Del(30) Сл.2b", idx: steps.length });
+  pushStep({
+    opTag: "Delete(30)",
+    title: "Delete(30): левый ребёнок [10] минимален (1), но правый [60, 65] богат (2 ≥ B)!",
+    badge: "Случай 2b (преем.)",
+    badgeColor: "#a78bfa",
+    activeLines: [2, 5],
+    nodeStyles: { [mRoot.id]: "active", [m20.id]: "danger", [n60.id]: "new" },
+    keyStyles: { [`${mRoot.id}:30`]: "danger", [`${n60.id}:60`]: "median" },
+    explain: "Ключ 30 лежит в корне [30, 70, 90]. Левый ребёнок [10] имеет лишь 1 ключ (< B), поэтому Случай 2a не подходит. Проверяем правого ребёнка [60, 65]: в нём 2 ≥ B ключей! Случай 2b: находим преемника succ = min([60, 65]) = 60."
+  });
+  mRoot.keys[0] = 60;
+  pushStep({
+    opTag: "Delete(30)",
+    title: "Delete(30): заменили 30 → 60, теперь удаляем дубликат 60 из [60, 65]",
+    badge: "Замена на succ = 60",
+    badgeColor: "#a78bfa",
+    activeLines: [5],
+    allowWeak: true,
+    nodeStyles: { [mRoot.id]: "active", [n60.id]: "danger" },
+    keyStyles: { [`${mRoot.id}:60`]: "median", [`${n60.id}:60`]: "danger" },
+    explain: "Промежуточный шаг Случая 2b: преемник 60 встал на место 30 ([10] ≤ 60 ≤ [60, 65]). Удаляем 60 из правого ребёнка [60, 65] (где 2 ≥ B ключей)."
+  });
+  n60.keys.shift(); // [65]
+  pushStep({
+    opTag: "Delete(30)",
+    title: "Delete(30): 60 удалён из [60, 65] → [65]. Все 6 веток Delete пройдены!",
+    badge: "Все случаи ✓",
+    badgeColor: "#34d399",
+    activeLines: [3],
+    nodeStyles: { [mRoot.id]: "new", [n60.id]: "new" },
+    keyStyles: { [`${mRoot.id}:60`]: "new" },
+    explain: "Итоговое дерево [60, 70, 90] с листьями [10], [65], [80], [100] (h = 1). Пройдены и проверены ВСЕ случаи Delete: 1, 2a, 2b, 2c, 3a (с переброской ребёнка!), 3b и уменьшение высоты при опустошении корня!"
+  });
+
+  return { steps, jumps, code: DELETE_CODE };
+}
+
+const DATA = [buildInsertSteps(), buildDeleteSteps()];
+let activeTab = 0;
+let step = 0;
+
+function curData() { return DATA[activeTab]; }
+function curSteps() { return curData().steps; }
+
+function selectTab(t) {
+  activeTab = t;
+  step = 0;
+  document.getElementById('tab0').classList.toggle('active', t === 0);
+  document.getElementById('tab1').classList.toggle('active', t === 1);
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(curSteps().length - 1, s));
+  render();
+}
+
+// Вычисление координат узлов B-дерева (снизу вверх по ширинам поддеревьев — 0 пересечений!)
+function renderBTreeSvg(snap, nodeStyles, keyStyles) {
+  const svg = document.getElementById('treeSvg');
+  const CELL_W = 34;
+  const NODE_H = 38;
+  const GAP_X = 18;
+  const LEVEL_Y = [64, 186, 310];
+
+  const boxW = new Map();
+  const subW = new Map();
+  const pos = new Map();
+
+  function measure(n) {
+    const w = Math.max(44, n.keys.length * CELL_W + 10);
+    boxW.set(n.id, w);
+    if (n.isLeaf) {
+      subW.set(n.id, w);
+      return w;
+    }
+    let total = 0;
+    n.children.forEach((c, idx) => {
+      if (idx > 0) total += GAP_X;
+      total += measure(c);
+    });
+    const sw = Math.max(w, total);
+    subW.set(n.id, sw);
+    return sw;
+  }
+
+  const totalW = measure(snap);
+  const startLeft = (720 - totalW) / 2;
+
+  function place(n, left, depth) {
+    const sw = subW.get(n.id);
+    const cx = left + sw / 2;
+    const cy = LEVEL_Y[Math.min(depth, LEVEL_Y.length - 1)];
+    pos.set(n.id, { x: cx, y: cy, w: boxW.get(n.id) });
+    if (!n.isLeaf) {
+      let childrenTotal = 0;
+      n.children.forEach((c, idx) => {
+        if (idx > 0) childrenTotal += GAP_X;
+        childrenTotal += subW.get(c.id);
+      });
+      let curX = cx - childrenTotal / 2;
+      for (const c of n.children) {
+        place(c, curX, depth + 1);
+        curX += subW.get(c.id) + GAP_X;
+      }
+    }
+  }
+  place(snap, startLeft, 0);
+
+  let html = '';
+  // Level labels on far left
+  const st = countTreeStats(snap);
+  for (let d = 0; d <= st.height; d++) {
+    html += `<text x="12" y="${LEVEL_Y[d] + 4}" fill="#475569" font-size="11" font-weight="700">d=${d}</text>`;
+  }
+
+  // Draw edges from exact pointer slots between keys!
+  function drawEdges(n) {
+    if (n.isLeaf) return;
+    const p = pos.get(n.id);
+    const m = n.keys.length;
+    const keysStart = p.x - (m * CELL_W) / 2;
+    n.children.forEach((c, idx) => {
+      const cp = pos.get(c.id);
+      const px = keysStart + idx * CELL_W;
+      const cStyle = nodeStyles[c.id];
+      const stroke = cStyle === 'new' ? '#34d399' : (cStyle === 'danger' ? '#fb7185' : (cStyle === 'full' ? '#fbbf24' : '#475569'));
+      const sw = cStyle ? 2.2 : 1.5;
+      html += `<line x1="${px}" y1="${p.y + NODE_H / 2}" x2="${cp.x}" y2="${cp.y - NODE_H / 2}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      html += `<circle cx="${px}" cy="${p.y + NODE_H / 2}" r="2.7" fill="${stroke}"/>`;
+      drawEdges(c);
+    });
+  }
+  drawEdges(snap);
+
+  // Draw nodes
+  const styleMap = {
+    active: { stroke: "#38bdf8", fill: "#0c4a6e66", sw: 2.4 },
+    full:   { stroke: "#fbbf24", fill: "#78350f55", sw: 2.5 },
+    danger: { stroke: "#fb7185", fill: "#88133755", sw: 2.5 },
+    new:    { stroke: "#34d399", fill: "#064e3b66", sw: 2.5 }
+  };
+
+  function drawNodes(n) {
+    const p = pos.get(n.id);
+    const stObj = styleMap[nodeStyles[n.id]] || { stroke: "#64748b", fill: "#1e293b", sw: 1.5 };
+    const x0 = p.x - p.w / 2;
+    const y0 = p.y - NODE_H / 2;
+
+    html += `<rect x="${x0}" y="${y0}" width="${p.w}" height="${NODE_H}" rx="8" fill="${stObj.fill}" stroke="${stObj.stroke}" stroke-width="${stObj.sw}"/>`;
+
+    const m = n.keys.length;
+    const keysStart = p.x - (m * CELL_W) / 2;
+    for (let i = 0; i < m; i++) {
+      const kx = keysStart + i * CELL_W;
+      const kStyle = keyStyles[`${n.id}:${n.keys[i]}`];
+      if (kStyle) {
+        const kBg = kStyle === 'new' ? '#059669' : (kStyle === 'median' ? '#d97706' : '#e11d48');
+        html += `<rect x="${kx + 2}" y="${y0 + 3}" width="${CELL_W - 4}" height="${NODE_H - 6}" rx="5" fill="${kBg}" opacity="0.88"/>`;
+      }
+      if (i > 0) {
+        html += `<line x1="${kx}" y1="${y0}" x2="${kx}" y2="${y0 + NODE_H}" stroke="${stObj.stroke}" stroke-width="1" opacity="0.5"/>`;
+      }
+      html += `<text x="${kx + CELL_W / 2}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">${n.keys[i]}</text>`;
+    }
+
+    // Small count tag above node
+    html += `<text x="${p.x}" y="${y0 - 5}" text-anchor="middle" fill="${m === 2 * B - 1 ? '#fbbf24' : '#64748b'}" font-size="9.5" font-weight="600">|x|=${m}</text>`;
+
+    for (const c of n.children) drawNodes(c);
+  }
+  drawNodes(snap);
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const data = curData();
+  const s = data.steps[step];
+  const total = data.steps.length;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === total - 1;
+  document.getElementById('btnLast').disabled = step === total - 1;
+
+  // Quick jump pills
+  let activeJump = 0;
+  data.jumps.forEach((j, idx) => { if (step >= j.idx) activeJump = idx; });
+  document.getElementById('jumpBar').innerHTML = data.jumps.map((j, idx) =>
+    `<button class="jump ${idx === activeJump ? 'active' : ''}" onclick="go(${j.idx})">${j.label}</button>`
+  ).join('');
+
+  document.getElementById('mainTitle').innerHTML =
+    `${s.title} <span class="badge" style="background:${s.badgeColor}22;color:${s.badgeColor}">${s.badge}</span>`;
+  document.getElementById('explainBox').innerHTML = `<b>[${s.opTag}]</b> ${s.explain}`;
+
+  renderBTreeSvg(s.tree, s.nodeStyles, s.keyStyles);
+
+  // Code box
+  document.getElementById('codeBox').innerHTML = data.code.map((line, i) =>
+    `<div class="code-line ${s.activeLines.includes(i) ? 'active' : ''}">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('');
+
+  // Live Axiom Validator box
+  const v = s.validation;
+  const headBadge = v.ok
+    ? (s.allowWeak
+        ? `<span class="badge" style="background:#fbbf2422;color:#fbbf24">⏳ Промежуточный шаг (5/5, врем. дубль)</span>`
+        : `<span class="badge" style="background:#34d39922;color:#34d399">✓ ВСЕ 5 АКСИОМ ВЫПОЛНЕНЫ</span>`)
+    : `<span class="badge" style="background:#fb718522;color:#fb7185">✗ НАРУШЕНИЕ: ${v.errors.join('; ')}</span>`;
+
+  document.getElementById('axiomsBox').innerHTML = `
+    <div class="axioms-head"><span>Автопроверка аксиом B-дерева (B = ${B})</span>${headBadge}</div>
+    <div class="ax-list">
+      <div class="${v.a1 ? 'ax-ok' : 'ax-err'}">${v.a1 ? '✓' : '✗'} А1: корень ≥ 1 кл., некорневые ≥ B−1 = ${B - 1} кл.</div>
+      <div class="${v.a2 ? 'ax-ok' : 'ax-err'}">${v.a2 ? '✓' : '✗'} А2: в каждом узле ≤ 2B−1 = ${2 * B - 1} кл.</div>
+      <div class="${v.a3 ? 'ax-ok' : 'ax-err'}">${v.a3 ? '✓' : '✗'} А3: |детей| = |ключей|+1 и BST-разделение T₀ ≤ K₀ ≤ …</div>
+      <div class="${v.a4 ? 'ax-ok' : 'ax-err'}">${v.a4 ? '✓' : '✗'} А4: все листья на одной глубине h = ${v.leafDepth}</div>
+      <div class="${v.a5 ? 'ax-ok' : 'ax-err'}">${v.a5 ? '✓' : '✗'} А5: ключи внутри каждого узла отсортированы</div>
+    </div>
+  `;
+
+  const st = countTreeStats(s.tree);
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Высота h / уровней</div><div class="v" style="color:#38bdf8">h = ${st.height} (${st.height + 1} ур.)</div></div>
+    <div class="metric"><div class="k">Узлов / ключей</div><div class="v">${st.nodes} узл. / ${st.keys} кл.</div></div>
+    <div class="metric"><div class="k">I/O сложность</div><div class="v" style="color:#34d399">O(log<sub>B</sub> n)</div></div>
+    <div class="metric"><div class="k">CPU сложность</div><div class="v" style="color:#fbbf24">O(B·log<sub>B</sub> n)</div></div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

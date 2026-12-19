@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07. Кольцо ℤₘ, поле ℤₚ и BinPow для обратного — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .preset-bar { display: inline-flex; gap: 6px; margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--border); }
+  .preset-btn { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+  .preset-btn.active { border-color: var(--violet); color: #f8fafc; background: #2e1065; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } }
+  .ring-box { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .ring-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
+  .ring-title { font-weight: 700; font-size: 1rem; color: #f8fafc; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .pill-green { background: #064e3b; color: var(--green); border: 1px solid #10b98155; }
+  .pill-rose { background: #4c0519; color: var(--rose); border: 1px solid #fb718555; }
+  .pill-amber { background: #422006; color: var(--amber); border: 1px solid #fbbf2455; }
+  .pill-blue { background: #0c4a6e; color: var(--accent); border: 1px solid #38bdf855; }
+  .elem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  .elem { background: #1e293b; border: 2px solid var(--border); border-radius: 9px; padding: 8px 6px; text-align: center; transition: 0.25s; }
+  .elem .num { font-size: 1.2rem; font-weight: 800; font-family: ui-monospace, monospace; color: #f8fafc; }
+  .elem .meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; font-family: ui-monospace, monospace; }
+  .elem .subtag { font-size: 0.7rem; font-weight: 700; margin-top: 4px; min-height: 15px; }
+  .elem.unit { border-color: var(--green); background: #064e3b; }
+  .elem.unit .subtag { color: var(--green); }
+  .elem.zdiv { border-color: var(--rose); background: #4c0519; }
+  .elem.zdiv .subtag { color: var(--rose); }
+  .elem.zero { border-color: #64748b; background: #0f172a; opacity: 0.8; }
+  .elem.zero .subtag { color: var(--muted); }
+  .elem.dim { opacity: 0.28; }
+  .elem.hi { box-shadow: 0 0 0 2px var(--amber); transform: scale(1.04); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 14px; font-size: 0.93rem; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  .map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 800px) { .map-grid { grid-template-columns: 1fr; } }
+  .map-panel { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .map-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .map-chip { font-family: ui-monospace, monospace; font-size: 0.78rem; padding: 4px 7px; border-radius: 6px; border: 1px solid var(--border); background: #1e293b; }
+  .map-chip.hit1 { border-color: var(--green); background: #064e3b; color: #fff; font-weight: 700; }
+  .map-chip.dup { border-color: var(--rose); background: #4c0519; color: #fecdd3; }
+  .state-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 760px) { .state-cards { grid-template-columns: repeat(2, 1fr); } }
+  .scard { background: #0b1220; border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .scard.hi-green { border-color: var(--green); background: #052e16; }
+  .scard.hi-amber { border-color: var(--amber); background: #422006; }
+  .scard.hi-blue { border-color: var(--accent); background: #0c4a6e; }
+  .scard .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .scard .v { font-size: 1.35rem; font-weight: 800; font-family: ui-monospace, monospace; color: #f8fafc; margin-top: 2px; }
+  .scard .note { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+  .bits-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; margin-bottom: 12px; }
+  .bit-box { width: 38px; height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; border: 2px solid var(--border); background: #1e293b; font-family: ui-monospace, monospace; font-weight: 800; font-size: 1.05rem; }
+  .bit-box .pw { font-size: 0.62rem; color: var(--muted); font-weight: 600; }
+  .bit-box.lsb-one { border-color: var(--green); background: #064e3b; color: var(--green); transform: scale(1.08); }
+  .bit-box.lsb-zero { border-color: var(--amber); background: #422006; color: var(--amber); transform: scale(1.08); }
+  .bit-box.done { opacity: 0.35; text-decoration: line-through; }
+  .inv-banner { background: #052e16; border: 1px solid var(--green); border-radius: 9px; padding: 10px 14px; margin-bottom: 12px; font-family: ui-monospace, monospace; font-size: 0.9rem; color: #d1fae5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  table.trace { width: 100%; border-collapse: collapse; font-size: 0.84rem; font-family: ui-monospace, monospace; }
+  table.trace th, table.trace td { border: 1px solid var(--border); padding: 7px 9px; text-align: center; }
+  table.trace th { background: #0b1220; color: var(--accent); font-family: system-ui, sans-serif; font-weight: 700; }
+  table.trace tr.cur { background: #0c4a6e88; font-weight: 700; }
+  table.trace tr.future { opacity: 0.22; }
+  .cmp-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
+  .cmp-table th, .cmp-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  .cmp-table th { background: #0b1220; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>07. Кольцо ℤₘ vs поле ℤₚ и бинарное возведение в степень для обратного</h1>
+  <p class="sub">Пошаговое сравнение обратимых элементов ℤₘ* и делителей нуля, а также вычисление a<sup>−1</sup> ≡ a<sup>φ(m)−1</sup> (mod m) с проверкой инварианта.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setTab(0)">1. Кольцо ℤ₁₂ vs Поле ℤ₇ (обратимые vs делители нуля)</button>
+    <button class="tab" onclick="setTab(1)">2. BinPow для обратного a<sup>φ(m)−1</sup> mod m</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curLen() - 1)">⏭ В конец</button>
+    <span class="preset-bar" id="presetBar" style="display:none">
+      <button class="preset-btn active" id="pre0" onclick="setPreset(0)">3⁻¹ mod 11 (p=11, exp=9)</button>
+      <button class="preset-btn" id="pre1" onclick="setPreset(1)">7⁻¹ mod 15 (m=15, φ=8, exp=7)</button>
+    </span>
+    <span class="progress" id="stepLabel"></span>
+  </div>
+
+  <div class="card">
+    <div id="stage"></div>
+    <div class="explain" id="explainBox"></div>
+    <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+  </div>
+</div>
+
+<script>
+function gcd(a, b) {
+  while (b !== 0) { const t = a % b; a = b; b = t; }
+  return a;
+}
+
+function modPow(a, e, m) {
+  let r = 1 % m, b = ((a % m) + m) % m, k = e;
+  while (k > 0) {
+    if (k & 1) r = (r * b) % m;
+    b = (b * b) % m;
+    k >>= 1;
+  }
+  return r;
+}
+
+const Z12 = Array.from({ length: 12 }, (_, a) => {
+  const g = gcd(a, 12);
+  let inv = null, zdiv = null;
+  if (a > 0 && g === 1) {
+    for (let x = 1; x < 12; x++) if ((a * x) % 12 === 1) { inv = x; break; }
+  } else if (a > 0) {
+    zdiv = 12 / g;
+  }
+  return { a, g, inv, zdiv };
+});
+
+const Z7 = Array.from({ length: 7 }, (_, a) => {
+  const g = gcd(a, 7);
+  let inv = null;
+  if (a > 0) {
+    for (let x = 1; x < 7; x++) if ((a * x) % 7 === 1) { inv = x; break; }
+  }
+  return { a, g, inv };
+});
+
+function renderRingZ12(mode) {
+  let items = '';
+  for (const el of Z12) {
+    let cls = '';
+    let tag = '';
+    if (el.a === 0) {
+      cls = mode === 'overview' ? 'zero' : 'zero dim';
+      tag = 'ноль';
+    } else if (el.g === 1) {
+      if (mode === 'overview') { cls = ''; tag = 'gcd=1'; }
+      else if (mode === 'units') { cls = 'unit hi'; tag = `${el.a}⁻¹ = ${el.inv}`; }
+      else if (mode === 'zdivs') { cls = 'unit dim'; tag = `${el.a}⁻¹ = ${el.inv}`; }
+      else { cls = 'unit'; tag = `${el.a}⁻¹ = ${el.inv}`; }
+    } else {
+      if (mode === 'overview') { cls = ''; tag = `gcd=${el.g}`; }
+      else if (mode === 'units') { cls = 'dim'; tag = `gcd=${el.g}>1`; }
+      else if (mode === 'zdivs') { cls = 'zdiv hi'; tag = `${el.a}·${el.zdiv}≡0`; }
+      else { cls = 'zdiv'; tag = `${el.a}·${el.zdiv}≡0`; }
+    }
+    items += `<div class="elem ${cls}">
+      <div class="num">${el.a}</div>
+      <div class="meta">gcd(${el.a},12)=${el.g}</div>
+      <div class="subtag">${tag}</div>
+    </div>`;
+  }
+  return `<div class="ring-box">
+    <div class="ring-hdr">
+      <span class="ring-title">Кольцо ℤ₁₂ (m = 12 = 2²·3, составное)</span>
+      <span class="pill pill-rose">НЕ поле · φ(12) = 4</span>
+    </div>
+    <div class="elem-grid">${items}</div>
+  </div>`;
+}
+
+function renderRingZ7(mode) {
+  let items = '';
+  for (const el of Z7) {
+    let cls = '';
+    let tag = '';
+    if (el.a === 0) {
+      cls = mode === 'overview' ? 'zero' : 'zero dim';
+      tag = 'ноль';
+    } else {
+      if (mode === 'overview') { cls = ''; tag = 'gcd=1'; }
+      else if (mode === 'dim') { cls = 'dim'; tag = 'gcd=1'; }
+      else if (mode === 'hi') { cls = 'unit hi'; tag = `${el.a}⁻¹ = ${el.inv}`; }
+      else if (mode === 'pairs') { cls = 'unit hi'; tag = `${el.a}·${el.inv}≡1`; }
+      else { cls = 'unit'; tag = `${el.a}⁻¹ = ${el.inv}`; }
+    }
+    items += `<div class="elem ${cls}">
+      <div class="num">${el.a}</div>
+      <div class="meta">gcd(${el.a},7)=${el.g}</div>
+      <div class="subtag">${tag}</div>
+    </div>`;
+  }
+  return `<div class="ring-box">
+    <div class="ring-hdr">
+      <span class="ring-title">Поле ℤ₇ (m = 7 ∈ ℙ, простое)</span>
+      <span class="pill pill-green">Поле · φ(7) = 6</span>
+    </div>
+    <div class="elem-grid">${items}</div>
+  </div>`;
+}
+
+function renderBijectionComparison() {
+  let chips5 = '';
+  for (let x = 0; x < 12; x++) {
+    const v = (5 * x) % 12;
+    chips5 += `<span class="map-chip ${v === 1 ? 'hit1' : ''}">5·${x} ≡ ${v}</span>`;
+  }
+  let chips4 = '';
+  for (let x = 0; x < 12; x++) {
+    const v = (4 * x) % 12;
+    chips4 += `<span class="map-chip ${v === 0 && x > 0 ? 'dup' : ''}">4·${x} ≡ ${v}</span>`;
+  }
+  return `<div class="map-grid">
+    <div class="map-panel" style="border-color:var(--green)">
+      <div class="ring-hdr">
+        <span class="ring-title" style="font-size:0.94rem">f₅(x) = 5x mod 12 (gcd(5, 12) = 1)</span>
+        <span class="pill pill-green">Биекция → 1 достижима!</span>
+      </div>
+      <div class="map-row">${chips5}</div>
+      <div style="font-size:0.82rem;color:var(--green);margin-top:8px">Все 12 остатков различны ⇒ существует x = 5: 5·5 ≡ 1 (mod 12).</div>
+    </div>
+    <div class="map-panel" style="border-color:var(--rose)">
+      <div class="ring-hdr">
+        <span class="ring-title" style="font-size:0.94rem">f₄(x) = 4x mod 12 (gcd(4, 12) = 4 &gt; 1)</span>
+        <span class="pill pill-rose">Склейка → 1 недостижима!</span>
+      </div>
+      <div class="map-row">${chips4}</div>
+      <div style="font-size:0.82rem;color:var(--rose);margin-top:8px">Образ = {0, 4, 8} (только кратные gcd=4) ⇒ 1 ∉ Im(f₄), а при x=3,6,9 получаем 0!</div>
+    </div>
+  </div>`;
+}
+
+const TAB0_STEPS = [
+  {
+    html: () => `<div class="two-col">${renderRingZ12('overview')}${renderRingZ7('overview')}</div>`,
+    text: "Шаг 1 (обзор двух колец): слева — кольцо вычетов ℤ₁₂ по составному модулю m = 12, справа — кольцо ℤ₇ по простому модулю p = 7. Для каждого элемента a показан gcd(a, m)."
+  },
+  {
+    html: () => `<div class="two-col">${renderRingZ12('units')}${renderRingZ7('dim')}</div>`,
+    text: "Шаг 2 (обратимые элементы ℤ₁₂*): по критерию существования обратного элемент a ∈ ℤ₁₂ обратим ⇔ gcd(a, 12) = 1. Таких элементов ровно φ(12) = 4: ℤ₁₂* = {1, 5, 7, 11}. Интересно, что в ℤ₁₂ каждый обратимый элемент совпадает со своим обратным (5²=25≡1, 7²=49≡1, 11²=121≡1)."
+  },
+  {
+    html: () => `<div class="two-col">${renderRingZ12('zdivs')}${renderRingZ7('dim')}</div>`,
+    text: "Шаг 3 (делители нуля в ℤ₁₂): все остальные 7 ненулевых элементов {2, 3, 4, 6, 8, 9, 10} имеют d = gcd(a, 12) > 1. Для каждого из них ненулевое число b = 12 / d обнуляет произведение: a·b = (a/d)·12 ≡ 0 (mod 12). Например, 3·4 ≡ 0 и 8·3 = 24 ≡ 0. Делитель нуля не может иметь обратного!"
+  },
+  {
+    html: () => renderBijectionComparison(),
+    text: "Шаг 4 (геометрия доказательства критерия через принцип Дирихле): умножение на a = 5 (gcd=1) даёт биекцию ℤ₁₂ → ℤ₁₂ — все 12 значений различны, поэтому 1 обязательно достигается (5·5 ≡ 1). Умножение на a = 4 (gcd=4) сжимает всё кольцо в {0, 4, 8} — только кратные 4, до 1 добраться невозможно!"
+  },
+  {
+    html: () => `<div class="two-col">${renderRingZ12('both')}${renderRingZ7('hi')}</div>`,
+    text: "Шаг 5 (переход к простому модулю p = 7): у простого числа нет собственных делителей, поэтому для ВСЕХ a ∈ {1, 2, 3, 4, 5, 6} выполняется gcd(a, 7) = 1. Все φ(7) = 6 ненулевых элементов обратимы, делителей нуля нет — значит ℤ₇ является ПОЛЕМ!"
+  },
+  {
+    html: () => `<div class="two-col">${renderRingZ12('both')}${renderRingZ7('pairs')}</div>
+      <table class="cmp-table">
+        <tr><th>Свойство</th><th>ℤ₁₂ (составной модуль m = 12)</th><th>ℤ₇ (простой модуль p = 7)</th></tr>
+        <tr><td>Структура</td><td>Коммутативное кольцо с 1 (не поле)</td><td><strong>Конечное поле</strong> (нет делителей нуля)</td></tr>
+        <tr><td>Число обратимых |ℤₘ*|</td><td>φ(12) = 4: {1, 5, 7, 11}</td><td>φ(7) = 6: {1, 2, 3, 4, 5, 6} (все ненулевые)</td></tr>
+        <tr><td>Делители нуля</td><td>7 штук: {2, 3, 4, 6, 8, 9, 10}</td><td><strong>Отсутствуют</strong></td></tr>
+        <tr><td>Формула обратного</td><td>a<sup>φ(12)−1</sup> = a³ mod 12 (или ExtGCD)</td><td>МТФ: a<sup>7−2</sup> = a⁵ mod 7 (или ExtGCD)</td></tr>
+      </table>`,
+    text: "Шаг 6 (итог сравнения): в ℤ₇ пары обратных — 1↔1, 2↔4 (2·4=8≡1), 3↔5 (3·5=15≡1), 6↔6 (36≡1). Общий критерий: ℤₘ является полем ⇔ m ∈ ℙ; при составном m ровно φ(m) элементов обратимы, а оставшиеся (m − 1 − φ(m)) ненулевых элементов являются делителями нуля."
+  }
+];
+
+function buildBinPowSteps(a, m, phi, label) {
+  const k = phi - 1;
+  const target = modPow(a, k, m);
+  const fullBits = k.toString(2);
+  const steps = [];
+  let res = 1 % m;
+  let base = ((a % m) + m) % m;
+  let exp = k;
+  let iter = 0;
+
+  steps.push({
+    iter: 0, phase: 'init',
+    res, base, exp, bit: null,
+    resBefore: res, baseBefore: base, expBefore: exp,
+    action: `Инициализация: res = 1, base = ${base}, exp = φ(${m}) − 1 = ${k} = (${fullBits})₂`,
+    explain: `Старт (${label}): по теореме Эйлера (gcd(${a}, ${m}) = 1, φ(${m}) = ${phi}) обратный элемент равен ${a}^(${phi}−1) = ${a}^${k} mod ${m}. Двоичная запись показателя: ${k} = (${fullBits})₂ (${fullBits.length} бита). Инвариант res · base^exp ≡ ${a}^${k} (mod ${m}) выполнен сразу.`
+  });
+
+  while (exp > 0) {
+    iter++;
+    const bit = exp & 1;
+    const resBefore = res, baseBefore = base, expBefore = exp;
+    let action = '';
+    let explain = '';
+    if (bit === 1) {
+      res = (res * base) % m;
+      const newBase = (base * base) % m;
+      const newExp = exp >> 1;
+      action = `бит=1 → res = (${resBefore}·${baseBefore}) mod ${m} = ${res}; base = ${baseBefore}² mod ${m} = ${newBase}; exp = ${newExp}`;
+      explain = `Итерация ${iter}: младший бит exp=${expBefore} равен 1 (нечётное). Умножаем аккумулятор res на текущее base: ${resBefore}·${baseBefore} = ${resBefore * baseBefore} ≡ ${res} (mod ${m}). Затем возводим base в квадрат (${baseBefore}² = ${baseBefore * baseBefore} ≡ ${newBase}) и сдвигаем exp вправо: ⌊${expBefore}/2⌋ = ${newExp}.`;
+      base = newBase;
+      exp = newExp;
+    } else {
+      const newBase = (base * base) % m;
+      const newExp = exp >> 1;
+      action = `бит=0 → res без изм. (${res}); base = ${baseBefore}² mod ${m} = ${newBase}; exp = ${newExp}`;
+      explain = `Итерация ${iter}: младший бит exp=${expBefore} равен 0 (чётное). Аккумулятор res = ${res} не трогаем, только возводим base в квадрат (${baseBefore}² = ${baseBefore * baseBefore} ≡ ${newBase} mod ${m}) и сдвигаем exp вправо: ⌊${expBefore}/2⌋ = ${newExp}.`;
+      base = newBase;
+      exp = newExp;
+    }
+    steps.push({
+      iter, phase: 'step',
+      res, base, exp, bit,
+      resBefore, baseBefore, expBefore,
+      action, explain
+    });
+  }
+
+  steps.push({
+    iter: iter + 1, phase: 'done',
+    res, base, exp: 0, bit: null,
+    resBefore: res, baseBefore: base, expBefore: 0,
+    action: `exp = 0 → возврат res = ${res}. Проверка: ${a}·${res} = ${a * res} ≡ ${(a * res) % m} (mod ${m}) ✓`,
+    explain: `Готово! Цикл завершился ровно за ${fullBits.length} итерации (⌊log₂ ${k}⌋ + 1 = ${fullBits.length}). По инварианту при exp = 0 имеем res·base⁰ = res = ${res} ≡ ${a}^${k} (mod ${m}). Финальная проверка: ${a} · ${res} = ${a * res} = ${Math.floor((a * res) / m)}·${m} + 1 ≡ 1 (mod ${m}) ✓!`
+  });
+
+  return { a, m, phi, k, target, fullBits, steps, label };
+}
+
+const BINPOW_PRESETS = [
+  buildBinPowSteps(3, 11, 10, "3⁻¹ mod 11 (простой модуль p = 11, МТФ)"),
+  buildBinPowSteps(7, 15, 8, "7⁻¹ mod 15 (составной модуль m = 15, φ(15) = 8, Эйлер)")
+];
+
+let curTab = 0;
+let curPreset = 0;
+let step = 0;
+
+function curLen() {
+  return curTab === 0 ? TAB0_STEPS.length : BINPOW_PRESETS[curPreset].steps.length;
+}
+
+function setTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.getElementById('presetBar').style.display = idx === 1 ? 'inline-flex' : 'none';
+  render();
+}
+
+function setPreset(idx) {
+  curPreset = idx;
+  step = 0;
+  document.getElementById('pre0').classList.toggle('active', idx === 0);
+  document.getElementById('pre1').classList.toggle('active', idx === 1);
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(curLen() - 1, s));
+  render();
+}
+
+function renderBinPow() {
+  const data = BINPOW_PRESETS[curPreset];
+  const st = data.steps[step];
+  const L = data.fullBits.length;
+  const shifted = st.phase === 'init' ? 0 : (st.phase === 'done' ? L : st.iter - 1);
+
+  let bitsHtml = `<span style="font-size:0.84rem;color:var(--muted);font-weight:700;margin-right:4px">Биты показателя k = ${data.k}:</span>`;
+  for (let i = 0; i < L; i++) {
+    const bitVal = data.fullBits[i];
+    const power = L - 1 - i;
+    const isDone = power < shifted;
+    const isActive = st.phase === 'step' && power === shifted;
+    let cls = '';
+    if (isDone) cls = 'done';
+    else if (isActive) cls = bitVal === '1' ? 'lsb-one' : 'lsb-zero';
+    bitsHtml += `<div class="bit-box ${cls}"><span>${bitVal}</span><span class="pw">2^${power}</span></div>`;
+  }
+  bitsHtml += `<span style="margin-left:auto;font-family:ui-monospace,monospace;font-size:0.84rem;color:var(--accent)">Текущий exp = ${st.exp} (${st.exp.toString(2)}₂)</span>`;
+
+  const invVal = (st.res * modPow(st.base, st.exp, data.m)) % data.m;
+  const invOk = invVal === data.target;
+
+  const cardsHtml = `<div class="state-cards">
+    <div class="scard ${st.bit === 1 || st.phase === 'done' ? 'hi-green' : ''}">
+      <div class="k">Аккумулятор res</div>
+      <div class="v">${st.res}</div>
+      <div class="note">${st.bit === 1 ? `умножен на base (${st.resBefore}·${st.baseBefore} mod ${data.m})` : (st.phase === 'done' ? `ИТОГ: ${data.a}⁻¹ mod ${data.m} = ${st.res}` : 'без изменения')}</div>
+    </div>
+    <div class="scard ${st.phase === 'step' ? 'hi-blue' : ''}">
+      <div class="k">Степень base</div>
+      <div class="v">${st.base}</div>
+      <div class="note">${st.phase === 'step' ? `возведён в квадрат (${st.baseBefore}² mod ${data.m})` : `исходное a mod ${data.m}`}</div>
+    </div>
+    <div class="scard ${st.phase === 'step' ? 'hi-amber' : ''}">
+      <div class="k">Показатель exp</div>
+      <div class="v">${st.exp}</div>
+      <div class="note">${st.phase === 'step' ? `⌊${st.expBefore}/2⌋ = ${st.exp} (бит был ${st.bit})` : (st.phase === 'done' ? 'цикл завершён' : `φ(${data.m}) − 1 = ${data.k}`)}</div>
+    </div>
+    <div class="scard ${st.phase === 'done' ? 'hi-green' : ''}">
+      <div class="k">Проверка ответа</div>
+      <div class="v">${st.phase === 'done' ? `${data.a}·${st.res} ≡ 1` : 'в процессе'}</div>
+      <div class="note">${st.phase === 'done' ? `${data.a * st.res} mod ${data.m} = 1 ✓` : `цель: ${data.a}^${data.k} mod ${data.m} = ${data.target}`}</div>
+    </div>
+  </div>`;
+
+  const invHtml = `<div class="inv-banner">
+    <span><strong>ИНВАРИАНТ ЦИКЛА:</strong> res · base<sup>exp</sup> mod ${data.m} = ${st.res} · ${st.base}<sup>${st.exp}</sup> mod ${data.m} = <strong>${invVal}</strong> == ${data.a}<sup>${data.k}</sup> mod ${data.m} (${data.target})</span>
+    <span class="pill pill-green">${invOk ? 'ИНВАРИАНТ ВЕРЕН ✓' : 'ОШИБКА'}</span>
+  </div>`;
+
+  let rowsHtml = '';
+  data.steps.forEach((s, idx) => {
+    const cls = idx === step ? 'cur' : (idx > step ? 'future' : '');
+    const iv = (s.res * modPow(s.base, s.exp, data.m)) % data.m;
+    rowsHtml += `<tr class="${cls}">
+      <td>${s.phase === 'init' ? 'Старт' : (s.phase === 'done' ? 'Финал' : 'Итер. ' + s.iter)}</td>
+      <td>${s.bit === null ? '—' : (s.bit === 1 ? '<span style="color:var(--green)">1 (нечёт)</span>' : '<span style="color:var(--amber)">0 (чёт)</span>')}</td>
+      <td>${s.res}</td>
+      <td>${s.base}</td>
+      <td>${s.exp} (${s.exp.toString(2)}₂)</td>
+      <td style="text-align:left">${s.action}</td>
+      <td style="color:var(--green)">${iv} ✓</td>
+    </tr>`;
+  });
+
+  const tableHtml = `<div style="overflow-x:auto"><table class="trace">
+    <tr><th>Шаг</th><th>exp &amp; 1</th><th>res</th><th>base</th><th>exp</th><th>Выполненное действие</th><th>Инвариант</th></tr>
+    ${rowsHtml}
+  </table></div>`;
+
+  document.getElementById('stage').innerHTML = `<div class="bits-row">${bitsHtml}</div>${cardsHtml}${invHtml}${tableHtml}`;
+  document.getElementById('explainBox').textContent = st.explain;
+}
+
+function render() {
+  const n = curLen();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${n}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === n - 1;
+  document.getElementById('btnLast').disabled = step === n - 1;
+
+  if (curTab === 0) {
+    document.getElementById('stage').innerHTML = TAB0_STEPS[step].html();
+    document.getElementById('explainBox').textContent = TAB0_STEPS[step].text;
+  } else {
+    renderBinPow();
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curLen() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

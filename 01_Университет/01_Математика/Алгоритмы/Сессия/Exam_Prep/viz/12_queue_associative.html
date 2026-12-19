@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12. Очередь с поддержкой произвольной ассоциативной операции</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.03rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .warn-box { background: #2a1215; border-left: 4px solid var(--rose); padding: 10px 13px; border-radius: 6px; margin-top: 10px; font-size: 0.86rem; color: #fecdd3; }
+  .formula-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84rem; color: #e2e8f0; white-space: pre-wrap; line-height: 1.55; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; font-size: 0.79rem; color: var(--muted); margin-top: 9px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .mat-ref { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .mat-chip { background: #0b1220; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: #cbd5e1; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>12. Очередь на двух стеках с произвольной ассоциативной операцией</h1>
+  <p class="sub">Стек <code>S_out</code> накапливает префикс <b>сверху вниз</b> (<code>y ∘ prev</code>), стек <code>S_in</code> — суффикс <b>снизу вверх</b> (<code>prev ∘ x</code>). Ответ <code>query()</code> строго равен <code>S_out.top.agg ∘ S_in.top.agg</code>. Потенциал: <code>Φ = 2·|S_in|</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Умножение матриц 2×2 (некоммутативная ∘)</button>
+    <button class="tab" onclick="selectTab(1)">2. Минимум min (скользящее окно)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 14</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Два стека S_out и S_in</h2>
+      <svg id="mainSvg" viewBox="0 0 690 420"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:#a78bfa"></i>S_out: префикс (agg = y ∘ prev)</span>
+        <span><i class="dot" style="background:#38bdf8"></i>S_in: суффикс (agg = prev ∘ x)</span>
+        <span><i class="dot" style="background:#fbbf24"></i>2 монеты на элементе S_in (Φ = 2|S_in|)</span>
+        <span><i class="dot" style="background:#34d399"></i>результат query()</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>Вычисление и амортизация</h2>
+      <div class="formula-box" id="formulaBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <div id="extraBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== ВКЛАДКА 1: МАТРИЦЫ 2x2 (НЕКОММУТАТИВНАЯ ∘) =====================
+// A=[1,1;0,1], B=[1,0;2,1], C=[2,1;0,0] (det=0!), D=[0,1;1,1], E=[1,2;0,1]
+const MATRIX_STEPS = [
+  {
+    op: "Инициализация пустой очереди (матрицы 2×2)",
+    badge: "Старт", badgeColor: "#94a3b8",
+    out: [], in_: [],
+    queue: [],
+    transfer: false, queryRes: null,
+    t: 0, phi: 0, dphi: 0, tStar: 0, sumT: 0, sumTStar: 0,
+    formula: "S_out = [],  S_in = []\nΦ(S₀) = 2 · |S_in| = 0\nОперация ∘ — умножение матриц 2×2:\n  A·B = [3,1; 2,1] ≠ [1,1; 2,3] = B·A  (НЕкоммутативна!)\n  det(C) = 0                            (НЕобратима!)",
+    explain: "Очередь пуста. Потенциал Φ = 2·|S_in| = 0. Наша операция ∘ (умножение матриц 2×2) ассоциативна, но не коммутативна, не обратима и не идемпотентна — работает только благодаря полугрупповой структуре двух стеков.",
+    warn: null
+  },
+  {
+    op: "push(A) — добавляем матрицу A в S_in",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [],
+    in_: [{ val: "A", agg: "A=[1,1; 0,1]" }],
+    queue: [{ lbl: "A", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 2, dphi: 2, tStar: 3, sumT: 1, sumTStar: 3,
+    formula: "S_in пуст ⇒ agg_in = A = [1,1; 0,1]\nS_in.push( (A, A) )\nМонеты: кладём +2 монеты на элемент A в S_in\nt = 1,  ΔΦ = +2  ⇒  t* = 1 + 2 = 3",
+    explain: "Элемент A помещается в S_in. На нём резервируются 2 монеты: одна оплатит его будущий S_in.pop(), вторая — S_out.push().",
+    warn: null
+  },
+  {
+    op: "push(B) — накапливаем суффикс A·B в S_in",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [],
+    in_: [
+      { val: "A", agg: "A=[1,1; 0,1]" },
+      { val: "B", agg: "AB=[3,1; 2,1]" }
+    ],
+    queue: [{ lbl: "A", src: "in" }, { lbl: "B", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 4, dphi: 2, tStar: 3, sumT: 2, sumTStar: 6,
+    formula: "agg_in = S_in.top.agg · B   (новый B СПРАВА!)\n       = [1,1; 0,1] · [1,0; 2,1] = [3,1; 2,1]\nS_in.push( (B, AB) )\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "В стеке S_in новый элемент B хронологически новее A, поэтому домножаем СПРАВА: prev_agg · B = A·B = [3,1; 2,1].",
+    warn: null
+  },
+  {
+    op: "push(C) — добавляем вырожденную матрицу C (det C = 0)",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [],
+    in_: [
+      { val: "A", agg: "A=[1,1; 0,1]" },
+      { val: "B", agg: "AB=[3,1; 2,1]" },
+      { val: "C", agg: "ABC=[6,3; 4,2]" }
+    ],
+    queue: [{ lbl: "A", src: "in" }, { lbl: "B", src: "in" }, { lbl: "C", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 6, dphi: 2, tStar: 3, sumT: 3, sumTStar: 9,
+    formula: "agg_in = (AB) · C = [3,1; 2,1] · [2,1; 0,0] = [6,3; 4,2]\nS_in.push( (C, ABC) )\nВ S_in накоплено 3 элемента ⇒ Φ = 6 монет!",
+    explain: "Теперь в очереди [A, B, C], и C имеет det(C) = 0 (обратной матрицы не существует). Префиксные произведения здесь бессильны, но стек хранит снимки всех префиксов.",
+    warn: null
+  },
+  {
+    op: "pop() — S_out пуст ⇒ 1-е ПЕРЕКЛАДЫВАНИЕ S_in → S_out!",
+    badge: "transfer + pop • t=7, t*=1!", badgeColor: "#fbbf24",
+    out: [
+      { val: "C", agg: "C=[2,1; 0,0]" },
+      { val: "B", agg: "BC=[2,1; 4,2]" }
+    ],
+    in_: [],
+    queue: [{ lbl: "B", src: "out" }, { lbl: "C", src: "out" }],
+    transfer: true,
+    transferLog: "1) C → out: (C, C)  2) B → out: (B, B·C)  3) A → out: (A, A·BC)  4) out.pop() удалил A!",
+    poppedVal: "A",
+    queryRes: null, highlightOutTop: true,
+    t: 7, phi: 0, dphi: -6, tStar: 1, sumT: 10, sumTStar: 10,
+    formula: "S_out пуст ⇒ transfer() (k = 3 элемента):\n  push_out(C): agg = C = [2,1; 0,0]\n  push_out(B): agg = B · C = [2,1; 4,2]  ← B СЛЕВА!\n  push_out(A): agg = A · (BC) = [6,3; 4,2]\nS_out.pop() удаляет самый старый элемент A!\nt = 2·3 + 1 = 7,  ΔΦ = 0 - 6 = -6  ⇒  t* = 7 - 6 = 1!",
+    explain: "Все 3 элемента перелились в S_out в обратном порядке (C на дне, B выше, A на вершине), после чего A удалён. Все 6 операций переноса оплачены 6 монетами с элементов S_in, поэтому учётная стоимость равна ровно 1!",
+    warn: "⚠️ Если бы в push_out(B) перепутали порядок и вычислили prev·B = C·B вместо B·C, получили бы [4,1; 0,0] вместо верного B·C = [2,1; 4,2]!"
+  },
+  {
+    op: "push(D) — новые элементы снова идут в S_in",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [
+      { val: "C", agg: "C=[2,1; 0,0]" },
+      { val: "B", agg: "BC=[2,1; 4,2]" }
+    ],
+    in_: [{ val: "D", agg: "D=[0,1; 1,1]" }],
+    queue: [{ lbl: "B", src: "out" }, { lbl: "C", src: "out" }, { lbl: "D", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 2, dphi: 2, tStar: 3, sumT: 11, sumTStar: 13,
+    formula: "S_in пуст ⇒ agg_in = D = [0,1; 1,1]\nS_in.push( (D, D) )\nОчередь разбита: S_out = [B, C],  S_in = [D]\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "Очередь Q = [B, C, D] разделена на префикс [B, C] в S_out и суффикс [D] в S_in. Стек S_out не трогаем!",
+    warn: null
+  },
+  {
+    op: "query() — оба стека непусты: СТРОГО out.top.agg · in.top.agg!",
+    badge: "query • строго O(1)", badgeColor: "#34d399",
+    out: [
+      { val: "C", agg: "C=[2,1; 0,0]" },
+      { val: "B", agg: "BC=[2,1; 4,2]" }
+    ],
+    in_: [{ val: "D", agg: "D=[0,1; 1,1]" }],
+    queue: [{ lbl: "B", src: "out" }, { lbl: "C", src: "out" }, { lbl: "D", src: "in" }],
+    transfer: false,
+    queryRes: { left: "BC = [2,1; 4,2]", right: "D = [0,1; 1,1]", ans: "BCD = [1,3; 2,6]", mode: "both" },
+    highlightOutTop: true, highlightInTop: true,
+    t: 1, phi: 2, dphi: 0, tStar: 1, sumT: 12, sumTStar: 14,
+    formula: "query() = S_out.top.agg · S_in.top.agg\n        = (B·C) · D\n        = [2,1; 4,2] · [0,1; 1,1] = [1,3; 2,6]\n(Ровно 1 умножение матриц — строго O(1)!)",
+    explain: "По ассоциативности (B·C)·D = B·C·D. Заметьте строгий порядок: префикс из S_out стоит СЛЕВА, суффикс из S_in — СПРАВА!",
+    warn: "⚠️ Ошибочный порядок in · out дал бы D · (BC) = [0,1; 1,1] · [2,1; 4,2] = [4,2; 6,3] ≠ [1,3; 2,6]!"
+  },
+  {
+    op: "push(E) — расширяем суффикс в S_in",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [
+      { val: "C", agg: "C=[2,1; 0,0]" },
+      { val: "B", agg: "BC=[2,1; 4,2]" }
+    ],
+    in_: [
+      { val: "D", agg: "D=[0,1; 1,1]" },
+      { val: "E", agg: "DE=[0,1; 1,3]" }
+    ],
+    queue: [{ lbl: "B", src: "out" }, { lbl: "C", src: "out" }, { lbl: "D", src: "in" }, { lbl: "E", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 4, dphi: 2, tStar: 3, sumT: 13, sumTStar: 17,
+    formula: "agg_in = D · E = [0,1; 1,1] · [1,2; 0,1] = [0,1; 1,3]\nS_in.push( (E, DE) )\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "В S_in теперь суффикс [D, E] с агрегатом DE = [0,1; 1,3]. Потенциал Φ = 2·2 = 4.",
+    warn: null
+  },
+  {
+    op: "query() — склейка (B·C) · (D·E) = B·C·D·E",
+    badge: "query • строго O(1)", badgeColor: "#34d399",
+    out: [
+      { val: "C", agg: "C=[2,1; 0,0]" },
+      { val: "B", agg: "BC=[2,1; 4,2]" }
+    ],
+    in_: [
+      { val: "D", agg: "D=[0,1; 1,1]" },
+      { val: "E", agg: "DE=[0,1; 1,3]" }
+    ],
+    queue: [{ lbl: "B", src: "out" }, { lbl: "C", src: "out" }, { lbl: "D", src: "in" }, { lbl: "E", src: "in" }],
+    transfer: false,
+    queryRes: { left: "BC = [2,1; 4,2]", right: "DE = [0,1; 1,3]", ans: "BCDE = [1,5; 2,10]", mode: "both" },
+    highlightOutTop: true, highlightInTop: true,
+    t: 1, phi: 4, dphi: 0, tStar: 1, sumT: 14, sumTStar: 18,
+    formula: "query() = (B·C) · (D·E)\n        = [2,1; 4,2] · [0,1; 1,3] = [1,5; 2,10]\nПроверка: (BCD)·E = [1,3; 2,6]·[1,2; 0,1] = [1,5; 2,10] ✓",
+    explain: "Очередь из 4 матриц агрегирована ровно за ОДНО умножение: ассоциативность гарантирует (B·C)·(D·E) = ((B·C)·D)·E.",
+    warn: null
+  },
+  {
+    op: "pop() — быстрый pop из непустого S_out (удаляем B)",
+    badge: "pop • O(1), t=1, t*=1", badgeColor: "#fb7185",
+    out: [{ val: "C", agg: "C=[2,1; 0,0]" }],
+    in_: [
+      { val: "D", agg: "D=[0,1; 1,1]" },
+      { val: "E", agg: "DE=[0,1; 1,3]" }
+    ],
+    queue: [{ lbl: "C", src: "out" }, { lbl: "D", src: "in" }, { lbl: "E", src: "in" }],
+    transfer: false, poppedVal: "B", queryRes: null, highlightOutTop: true,
+    t: 1, phi: 4, dphi: 0, tStar: 1, sumT: 15, sumTStar: 19,
+    formula: "S_out не пуст ⇒ просто S_out.pop() (удалили B)\nНа вершине S_out сразу открылся (C, C)\nt = 1,  ΔΦ = 0  ⇒  t* = 1",
+    explain: "Поскольку S_out не пуст, перекладывание НЕ выполняется (и запрещено!). Удаляем B за строго O(1); под ним в S_out уже готовый агрегат C.",
+    warn: null
+  },
+  {
+    op: "pop() — удаляем последний элемент C из S_out",
+    badge: "pop • O(1), t=1, t*=1", badgeColor: "#fb7185",
+    out: [],
+    in_: [
+      { val: "D", agg: "D=[0,1; 1,1]" },
+      { val: "E", agg: "DE=[0,1; 1,3]" }
+    ],
+    queue: [{ lbl: "D", src: "in" }, { lbl: "E", src: "in" }],
+    transfer: false, poppedVal: "C", queryRes: null,
+    t: 1, phi: 4, dphi: 0, tStar: 1, sumT: 16, sumTStar: 20,
+    formula: "S_out.pop() удаляет C (вырожденную матрицу!)\nТеперь S_out пуст, а S_in содержит [D, E]\nt = 1,  ΔΦ = 0  ⇒  t* = 1",
+    explain: "Вырожденная матрица C удалена из очереди без каких-либо «делений» или обратных матриц! Перекладывание отложено до следующего pop() или front().",
+    warn: null
+  },
+  {
+    op: "query() — ветка «S_out пуст»: ответ = S_in.top.agg",
+    badge: "query • O(1)", badgeColor: "#34d399",
+    out: [],
+    in_: [
+      { val: "D", agg: "D=[0,1; 1,1]" },
+      { val: "E", agg: "DE=[0,1; 1,3]" }
+    ],
+    queue: [{ lbl: "D", src: "in" }, { lbl: "E", src: "in" }],
+    transfer: false,
+    queryRes: { left: null, right: "DE = [0,1; 1,3]", ans: "DE = [0,1; 1,3]", mode: "in_only" },
+    highlightInTop: true,
+    t: 1, phi: 4, dphi: 0, tStar: 1, sumT: 17, sumTStar: 21,
+    formula: "S_out.empty() == true ⇒ возвращаем S_in.top.agg\nquery() = D·E = [0,1; 1,3]\n(Нейтральный элемент e НЕ понадобился!)",
+    explain: "Краевой случай query(): когда S_out пуст, просто возвращаем S_in.top.agg без вызова операции ∘ и без требования нейтрального элемента e.",
+    warn: null
+  },
+  {
+    op: "pop() — 2-е ПЕРЕКЛАДЫВАНИЕ S_in → S_out и удаление D!",
+    badge: "transfer + pop • t=5, t*=1!", badgeColor: "#fbbf24",
+    out: [{ val: "E", agg: "E=[1,2; 0,1]" }],
+    in_: [],
+    queue: [{ lbl: "E", src: "out" }],
+    transfer: true,
+    transferLog: "1) E → out: (E, E)  2) D → out: (D, D·E)  3) out.pop() удалил D!",
+    poppedVal: "D",
+    queryRes: null, highlightOutTop: true,
+    t: 5, phi: 0, dphi: -4, tStar: 1, sumT: 22, sumTStar: 22,
+    formula: "S_out пуст ⇒ transfer() (k = 2 элемента):\n  push_out(E): agg = E\n  push_out(D): agg = D · E\nS_out.pop() удаляет D!\nt = 2·2 + 1 = 5,  ΔΦ = 0 - 4 = -4  ⇒  t* = 5 - 4 = 1!",
+    explain: "Срабатывает второе перекладывание: 4 монеты с D и E полностью оплачивают перенос, и учётная стоимость снова равна 1! Заметьте: Σt = 22 совпало с Σt* = 22 (так как Φ = 0)!",
+    warn: null
+  },
+  {
+    op: "query() — ветка «S_in пуст»: ответ = S_out.top.agg",
+    badge: "query • O(1)", badgeColor: "#34d399",
+    out: [{ val: "E", agg: "E=[1,2; 0,1]" }],
+    in_: [],
+    queue: [{ lbl: "E", src: "out" }],
+    transfer: false,
+    queryRes: { left: "E = [1,2; 0,1]", right: null, ans: "E = [1,2; 0,1]", mode: "out_only" },
+    highlightOutTop: true,
+    t: 1, phi: 0, dphi: 0, tStar: 1, sumT: 23, sumTStar: 23,
+    formula: "S_in.empty() == true ⇒ возвращаем S_out.top.agg\nquery() = E = [1,2; 0,1]\nИтого за 13 операций: Σt = 23 == Σt* = 23 (t_avg = 1.77 ≤ 3)!",
+    explain: "Краевой случай «S_in пуст»: возвращаем S_out.top.agg = E. За всю трассу из 13 операций среднее время 23/13 ≈ 1.77 ≤ 3 = O*(1), при этом ни один элемент не перекладывался более одного раза!",
+    warn: null
+  }
+];
+
+// ===================== ВКЛАДКА 2: МИНИМУМ (min) =====================
+const MIN_STEPS = [
+  {
+    op: "Инициализация пустой очереди с минимумом (min)",
+    badge: "Старт", badgeColor: "#94a3b8",
+    out: [], in_: [], queue: [],
+    transfer: false, queryRes: null,
+    t: 0, phi: 0, dphi: 0, tStar: 0, sumT: 0, sumTStar: 0,
+    formula: "S_out = [],  S_in = []\nОперация ∘ = min(a, b) — ассоциативна, но НЕобратима.\nПотенциал Φ = 2 · |S_in| = 0",
+    explain: "Классическая задача минимума в очереди / скользящем окне. Проблема: если удалить из очереди текущий минимум, его нельзя «вычесть» из агрегата. Два стека с парами (val, agg) решают это за O*(1).",
+    warn: null
+  },
+  {
+    op: "push(5)",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [], in_: [{ val: "5", agg: "5" }],
+    queue: [{ lbl: "5", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 2, dphi: 2, tStar: 3, sumT: 1, sumTStar: 3,
+    formula: "S_in.push( (5, 5) )\nНа элементе 5 лежат 2 монеты (Φ = 2)\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "Кладём 5 в S_in. Минимум суффикса равен 5.",
+    warn: null
+  },
+  {
+    op: "push(2) — новый минимум!",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [], in_: [{ val: "5", agg: "5" }, { val: "2", agg: "2" }],
+    queue: [{ lbl: "5", src: "in" }, { lbl: "2", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 4, dphi: 2, tStar: 3, sumT: 2, sumTStar: 6,
+    formula: "agg_in = min(5, 2) = 2\nS_in.push( (2, 2) )\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "Минимум обновился до 2, а снизу в паре (5, 5) сохранён предыдущий снимок.",
+    warn: null
+  },
+  {
+    op: "push(7)",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [], in_: [{ val: "5", agg: "5" }, { val: "2", agg: "2" }, { val: "7", agg: "2" }],
+    queue: [{ lbl: "5", src: "in" }, { lbl: "2", src: "in" }, { lbl: "7", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 6, dphi: 2, tStar: 3, sumT: 3, sumTStar: 9,
+    formula: "agg_in = min(2, 7) = 2\nS_in.push( (7, 2) )\nВ S_in 3 элемента ⇒ Φ = 6 монет",
+    explain: "Добавили 7; минимум на вершине S_in остаётся 2.",
+    warn: null
+  },
+  {
+    op: "query() — S_out пуст ⇒ берём S_in.top.agg = 2",
+    badge: "query • O(1)", badgeColor: "#34d399",
+    out: [], in_: [{ val: "5", agg: "5" }, { val: "2", agg: "2" }, { val: "7", agg: "2" }],
+    queue: [{ lbl: "5", src: "in" }, { lbl: "2", src: "in" }, { lbl: "7", src: "in" }],
+    transfer: false,
+    queryRes: { left: null, right: "2", ans: "2", mode: "in_only" },
+    highlightInTop: true,
+    t: 1, phi: 6, dphi: 0, tStar: 1, sumT: 4, sumTStar: 10,
+    formula: "S_out пуст ⇒ query() = S_in.top.agg = 2",
+    explain: "Ответ на минимум очереди [5, 2, 7] получен за O(1): это 2.",
+    warn: null
+  },
+  {
+    op: "pop() — 1-е ПЕРЕКЛАДЫВАНИЕ S_in → S_out и удаление 5",
+    badge: "transfer + pop • t=7, t*=1!", badgeColor: "#fbbf24",
+    out: [{ val: "7", agg: "7" }, { val: "2", agg: "2" }],
+    in_: [],
+    queue: [{ lbl: "2", src: "out" }, { lbl: "7", src: "out" }],
+    transfer: true,
+    transferLog: "7 → (7,7),  2 → (2, min(2,7)=2),  5 → (5, min(5,2)=2),  out.pop() удалил 5!",
+    poppedVal: "5",
+    queryRes: null, highlightOutTop: true,
+    t: 7, phi: 0, dphi: -6, tStar: 1, sumT: 11, sumTStar: 11,
+    formula: "transfer(): 7→(7,7), 2→(2,2), 5→(5,2)\nS_out.pop() удалил 5!\nt = 2·3 + 1 = 7,  ΔΦ = -6  ⇒  t* = 1",
+    explain: "Стек S_in переложен в S_out, и 5 удалена. Обратите внимание: под двойкой в S_out лежит пара (7, 7) — готовый ответ на случай, если мы скоро удалим двойку!",
+    warn: null
+  },
+  {
+    op: "push(4)",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [{ val: "7", agg: "7" }, { val: "2", agg: "2" }],
+    in_: [{ val: "4", agg: "4" }],
+    queue: [{ lbl: "2", src: "out" }, { lbl: "7", src: "out" }, { lbl: "4", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 2, dphi: 2, tStar: 3, sumT: 12, sumTStar: 14,
+    formula: "S_in.push( (4, 4) )\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "В S_in кладём 4. Очередь [2, 7, 4] разбита на S_out = [2, 7] и S_in = [4].",
+    warn: null
+  },
+  {
+    op: "query() — min(out.top.agg, in.top.agg) = min(2, 4) = 2",
+    badge: "query • O(1)", badgeColor: "#34d399",
+    out: [{ val: "7", agg: "7" }, { val: "2", agg: "2" }],
+    in_: [{ val: "4", agg: "4" }],
+    queue: [{ lbl: "2", src: "out" }, { lbl: "7", src: "out" }, { lbl: "4", src: "in" }],
+    transfer: false,
+    queryRes: { left: "2", right: "4", ans: "2", mode: "both" },
+    highlightOutTop: true, highlightInTop: true,
+    t: 1, phi: 2, dphi: 0, tStar: 1, sumT: 13, sumTStar: 15,
+    formula: "query() = min(S_out.top.agg, S_in.top.agg)\n        = min(2, 4) = 2",
+    explain: "Оба стека непусты: склеиваем два агрегата за O(1) и получаем min([2, 7, 4]) = 2.",
+    warn: null
+  },
+  {
+    op: "pop() — УДАЛЯЕМ ТЕКУЩИЙ МИНИМУМ 2 за O(1)!",
+    badge: "pop • O(1), t=1, t*=1", badgeColor: "#fb7185",
+    out: [{ val: "7", agg: "7" }],
+    in_: [{ val: "4", agg: "4" }],
+    queue: [{ lbl: "7", src: "out" }, { lbl: "4", src: "in" }],
+    transfer: false, poppedVal: "2", queryRes: null, highlightOutTop: true,
+    t: 1, phi: 2, dphi: 0, tStar: 1, sumT: 14, sumTStar: 16,
+    formula: "S_out.pop() удаляет (2, 2)!\nНикакого перебора за O(n) — на вершине S_out\nуже сохранён снимок (7, 7)!",
+    explain: "Момент истины: мы удалили глобальный минимум 2 за O(1), и структура мгновенно знает, что в оставшейся части S_out минимум равен 7.",
+    warn: null
+  },
+  {
+    op: "query() — новый минимум min(7, 4) = 4 за O(1)!",
+    badge: "query • O(1)", badgeColor: "#34d399",
+    out: [{ val: "7", agg: "7" }],
+    in_: [{ val: "4", agg: "4" }],
+    queue: [{ lbl: "7", src: "out" }, { lbl: "4", src: "in" }],
+    transfer: false,
+    queryRes: { left: "7", right: "4", ans: "4", mode: "both" },
+    highlightOutTop: true, highlightInTop: true,
+    t: 1, phi: 2, dphi: 0, tStar: 1, sumT: 15, sumTStar: 17,
+    formula: "query() = min(S_out.top.agg=7, S_in.top.agg=4) = 4",
+    explain: "Новый минимум очереди [7, 4] найден ровно за 1 операцию min(7, 4) = 4!",
+    warn: null
+  },
+  {
+    op: "push(1) — новый глобальный минимум",
+    badge: "push • t=1, t*=3", badgeColor: "#38bdf8",
+    out: [{ val: "7", agg: "7" }],
+    in_: [{ val: "4", agg: "4" }, { val: "1", agg: "1" }],
+    queue: [{ lbl: "7", src: "out" }, { lbl: "4", src: "in" }, { lbl: "1", src: "in" }],
+    transfer: false, queryRes: null, highlightInTop: true,
+    t: 1, phi: 4, dphi: 2, tStar: 3, sumT: 16, sumTStar: 20,
+    formula: "agg_in = min(4, 1) = 1\nS_in.push( (1, 1) )\nt = 1,  ΔΦ = +2  ⇒  t* = 3",
+    explain: "Добавили 1 в S_in; потенциал вырос до Φ = 4.",
+    warn: null
+  },
+  {
+    op: "pop() — удаляем 7 (S_out опустел)",
+    badge: "pop • O(1), t=1, t*=1", badgeColor: "#fb7185",
+    out: [],
+    in_: [{ val: "4", agg: "4" }, { val: "1", agg: "1" }],
+    queue: [{ lbl: "4", src: "in" }, { lbl: "1", src: "in" }],
+    transfer: false, poppedVal: "7", queryRes: null,
+    t: 1, phi: 4, dphi: 0, tStar: 1, sumT: 17, sumTStar: 21,
+    formula: "S_out.pop() удаляет 7 ⇒ S_out теперь пуст\nt = 1,  ΔΦ = 0  ⇒  t* = 1",
+    explain: "S_out опустел, в очереди остались [4, 1] в стеке S_in.",
+    warn: null
+  },
+  {
+    op: "pop() — 2-е ПЕРЕКЛАДЫВАНИЕ S_in → S_out и удаление 4",
+    badge: "transfer + pop • t=5, t*=1!", badgeColor: "#fbbf24",
+    out: [{ val: "1", agg: "1" }],
+    in_: [],
+    queue: [{ lbl: "1", src: "out" }],
+    transfer: true,
+    transferLog: "1 → (1,1),  4 → (4, min(4,1)=1),  out.pop() удалил 4!",
+    poppedVal: "4",
+    queryRes: null, highlightOutTop: true,
+    t: 5, phi: 0, dphi: -4, tStar: 1, sumT: 22, sumTStar: 22,
+    formula: "transfer(): 1→(1,1), 4→(4,1)\nS_out.pop() удаляет 4!\nt = 2·2 + 1 = 5,  ΔΦ = -4  ⇒  t* = 1",
+    explain: "Четыре накопленные монеты оплатили перекладывание обоих элементов, так что учётная стоимость снова равна 1.",
+    warn: null
+  },
+  {
+    op: "query() — S_in пуст ⇒ ответ = S_out.top.agg = 1",
+    badge: "query • O(1)", badgeColor: "#34d399",
+    out: [{ val: "1", agg: "1" }],
+    in_: [],
+    queue: [{ lbl: "1", src: "out" }],
+    transfer: false,
+    queryRes: { left: "1", right: null, ans: "1", mode: "out_only" },
+    highlightOutTop: true,
+    t: 1, phi: 0, dphi: 0, tStar: 1, sumT: 23, sumTStar: 23,
+    formula: "S_in пуст ⇒ query() = S_out.top.agg = 1\nБаланс за 13 операций: Σt = 23 == Σt* = 23 (Φ = 0)!",
+    explain: "Итого за всю последовательность Σt = 23, Σt* = 23: амортизированная стоимость строго O*(1)!",
+    warn: null
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function currentSteps() {
+  return curTab === 0 ? MATRIX_STEPS : MIN_STEPS;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  const maxS = currentSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function renderSvg(st) {
+  const svg = document.getElementById('mainSvg');
+  const opSym = curTab === 0 ? "·" : "min";
+  let html = `
+    <defs>
+      <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#fbbf24"/>
+      </marker>
+      <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#34d399"/>
+      </marker>
+      <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#a78bfa"/>
+      </marker>
+      <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#38bdf8"/>
+      </marker>
+    </defs>`;
+
+  // 1) Logical queue bar at top
+  html += `<rect x="16" y="12" width="658" height="50" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>`;
+  html += `<text x="28" y="31" fill="#94a3b8" font-size="11" font-weight="700">Логическая очередь Q (FIFO: слева старые ← → справа новые):</text>`;
+  if (st.queue.length === 0) {
+    html += `<text x="345" y="51" text-anchor="middle" fill="#64748b" font-size="13" font-weight="700">[ пусто ]</text>`;
+  } else {
+    const bw = 62, gap = 10;
+    const totalW = st.queue.length * bw + (st.queue.length - 1) * gap;
+    const sx = Math.max(30, (690 - totalW) / 2);
+    st.queue.forEach((item, idx) => {
+      const x = sx + idx * (bw + gap);
+      const col = item.src === "out" ? "#a78bfa" : "#38bdf8";
+      const bg = item.src === "out" ? "#2e1065" : "#0c4a6e";
+      html += `<rect x="${x}" y="36" width="${bw}" height="21" rx="5" fill="${bg}" stroke="${col}" stroke-width="1.4"/>`;
+      html += `<text x="${x + bw/2}" y="50" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="800">${item.lbl} (${item.src})</text>`;
+      if (idx < st.queue.length - 1) {
+        html += `<text x="${x + bw + gap/2}" y="50" text-anchor="middle" fill="#64748b" font-size="11">${opSym}</text>`;
+      }
+    });
+  }
+
+  // 2) Two stack containers: S_out (left) and S_in (right)
+  const outX = 36, inX = 394, stackW = 260, stackTopY = 108, stackBotY = 304;
+  // Titles
+  html += `<text x="${outX + stackW/2}" y="90" text-anchor="middle" fill="#c4b5fd" font-size="13.5" font-weight="800">Стек S_out (префикс)</text>`;
+  html += `<text x="${outX + stackW/2}" y="103" text-anchor="middle" fill="#94a3b8" font-size="10.5">agg_out = val ${opSym} prev  (сверху вниз ↓)</text>`;
+  html += `<text x="${inX + stackW/2}" y="90" text-anchor="middle" fill="#7dd3fc" font-size="13.5" font-weight="800">Стек S_in (суффикс)</text>`;
+  html += `<text x="${inX + stackW/2}" y="103" text-anchor="middle" fill="#94a3b8" font-size="10.5">agg_in = prev ${opSym} val  (снизу вверх ↑)</text>`;
+
+  // U-shaped stack buckets
+  html += `<path d="M ${outX} ${stackTopY} L ${outX} ${stackBotY} L ${outX + stackW} ${stackBotY} L ${outX + stackW} ${stackTopY}" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"/>`;
+  html += `<path d="M ${inX} ${stackTopY} L ${inX} ${stackBotY} L ${inX + stackW} ${stackBotY} L ${inX + stackW} ${stackTopY}" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"/>`;
+
+  // Direction arrows beside stacks
+  html += `<line x1="${outX - 14}" y1="130" x2="${outX - 14}" y2="282" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arrViolet)"/>`;
+  html += `<line x1="${inX + stackW + 14}" y1="282" x2="${inX + stackW + 14}" y2="130" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrBlue)"/>`;
+
+  // Draw elements in S_out (bottom -> top)
+  const itemH = 48, pad = 7;
+  if (st.out.length === 0) {
+    html += `<text x="${outX + stackW/2}" y="214" text-anchor="middle" fill="#475569" font-size="13" font-weight="700">S_out пуст</text>`;
+  } else {
+    st.out.forEach((el, idx) => {
+      const isTop = idx === st.out.length - 1;
+      const y = stackBotY - (idx + 1) * (itemH + pad);
+      const hl = isTop && st.highlightOutTop;
+      html += `<rect x="${outX + 10}" y="${y}" width="${stackW - 20}" height="${itemH}" rx="7" fill="${hl ? '#3b0764' : '#1e293b'}" stroke="${hl ? '#34d399' : '#a78bfa'}" stroke-width="${hl ? 2.5 : 1.5}"/>`;
+      html += `<text x="${outX + 22}" y="${y + 19}" fill="#f8fafc" font-size="12.5" font-weight="800">val: ${el.val}</text>`;
+      if (isTop) html += `<text x="${outX + stackW - 18}" y="${y + 18}" text-anchor="end" fill="#c4b5fd" font-size="10" font-weight="800">TOP (front)</text>`;
+      html += `<text x="${outX + 22}" y="${y + 38}" fill="#e9d5ff" font-size="11.5" font-family="monospace">agg: ${el.agg}</text>`;
+    });
+  }
+
+  // Draw elements in S_in (bottom -> top) with 2 coin badges each!
+  if (st.in_.length === 0) {
+    html += `<text x="${inX + stackW/2}" y="214" text-anchor="middle" fill="#475569" font-size="13" font-weight="700">S_in пуст</text>`;
+  } else {
+    st.in_.forEach((el, idx) => {
+      const isTop = idx === st.in_.length - 1;
+      const y = stackBotY - (idx + 1) * (itemH + pad);
+      const hl = isTop && st.highlightInTop;
+      html += `<rect x="${inX + 10}" y="${y}" width="${stackW - 20}" height="${itemH}" rx="7" fill="${hl ? '#082f49' : '#1e293b'}" stroke="${hl ? '#34d399' : '#38bdf8'}" stroke-width="${hl ? 2.5 : 1.5}"/>`;
+      html += `<text x="${inX + 22}" y="${y + 19}" fill="#f8fafc" font-size="12.5" font-weight="800">val: ${el.val}</text>`;
+      // 2 coins on each element in S_in
+      html += `<circle cx="${inX + stackW - 44}" cy="${y + 14}" r="7" fill="#fbbf24" stroke="#92400e" stroke-width="1.2"/>`;
+      html += `<text x="${inX + stackW - 44}" y="${y + 17.5}" text-anchor="middle" fill="#451a03" font-size="9" font-weight="900">1</text>`;
+      html += `<circle cx="${inX + stackW - 26}" cy="${y + 14}" r="7" fill="#fbbf24" stroke="#92400e" stroke-width="1.2"/>`;
+      html += `<text x="${inX + stackW - 26}" y="${y + 17.5}" text-anchor="middle" fill="#451a03" font-size="9" font-weight="900">1</text>`;
+      html += `<text x="${inX + 22}" y="${y + 38}" fill="#bae6fd" font-size="11.5" font-family="monospace">agg: ${el.agg}</text>`;
+    });
+  }
+
+  // Transfer arrow S_in -> S_out
+  if (st.transfer) {
+    html += `<path d="M ${inX - 6} 185 Q 345 145 ${outX + stackW + 6} 185" fill="none" stroke="#fbbf24" stroke-width="3" stroke-dasharray="6 3" marker-end="url(#arrAmber)"/>`;
+    html += `<rect x="302" y="192" width="86" height="36" rx="6" fill="#422006" stroke="#fbbf24" stroke-width="1.5"/>`;
+    html += `<text x="345" y="208" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">transfer()</text>`;
+    html += `<text x="345" y="222" text-anchor="middle" fill="#fbbf24" font-size="9.5">S_in → S_out</text>`;
+  } else {
+    html += `<text x="345" y="205" text-anchor="middle" fill="#475569" font-size="11">← transfer</text>`;
+    html += `<text x="345" y="220" text-anchor="middle" fill="#475569" font-size="10">(при пустом S_out)</text>`;
+  }
+
+  // Popped badge if any
+  if (st.poppedVal) {
+    html += `<rect x="${outX + 75}" y="114" width="110" height="24" rx="12" fill="#4c0519" stroke="#fb7185" stroke-width="1.5"/>`;
+    html += `<text x="${outX + 130}" y="130" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="800">↑ pop: удалён ${st.poppedVal}</text>`;
+  }
+
+  // 3) Bottom query() result panel
+  const qy = 326;
+  if (st.queryRes) {
+    html += `<rect x="26" y="${qy}" width="638" height="78" rx="10" fill="#052e16" stroke="#34d399" stroke-width="2.2"/>`;
+    html += `<text x="345" y="${qy + 22}" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="800">ОТВЕТ query() — СТРОГО O(1)</text>`;
+    if (st.queryRes.mode === "both") {
+      html += `<text x="345" y="${qy + 46}" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="800" font-family="monospace">out.top.agg (${st.queryRes.left})  ${opSym}  in.top.agg (${st.queryRes.right})</text>`;
+      html += `<text x="345" y="${qy + 67}" text-anchor="middle" fill="#34d399" font-size="14.5" font-weight="900" font-family="monospace">= ${st.queryRes.ans}</text>`;
+    } else if (st.queryRes.mode === "in_only") {
+      html += `<text x="345" y="${qy + 48}" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="800" font-family="monospace">S_out пуст ⇒ in.top.agg = ${st.queryRes.ans}</text>`;
+      html += `<text x="345" y="${qy + 67}" text-anchor="middle" fill="#34d399" font-size="12">Нейтральный элемент не требуется</text>`;
+    } else {
+      html += `<text x="345" y="${qy + 48}" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="800" font-family="monospace">S_in пуст ⇒ out.top.agg = ${st.queryRes.ans}</text>`;
+      html += `<text x="345" y="${qy + 67}" text-anchor="middle" fill="#34d399" font-size="12">Нейтральный элемент не требуется</text>`;
+    }
+  } else {
+    html += `<rect x="26" y="${qy}" width="638" height="78" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.3"/>`;
+    if (st.transferLog) {
+      html += `<text x="345" y="${qy + 28}" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="800">Порядок перекладывания (каждый элемент оплачивает себя 2 монетами):</text>`;
+      html += `<text x="345" y="${qy + 54}" text-anchor="middle" fill="#fde68a" font-size="12" font-family="monospace">${st.transferLog}</text>`;
+    } else {
+      html += `<text x="345" y="${qy + 34}" text-anchor="middle" fill="#94a3b8" font-size="12.5" font-weight="700">Формула запроса на любом шаге: query() = S_out.top.agg  ${opSym}  S_in.top.agg</text>`;
+      html += `<text x="345" y="${qy + 57}" text-anchor="middle" fill="#64748b" font-size="11.5">Суммарно накоплено монет в кассе (потенциал Φ): ${st.phi} = 2 · |S_in|</text>`;
+    }
+  }
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const steps = currentSteps();
+  const st = steps[step];
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.op} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor};border:1px solid ${st.badgeColor}55">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+  document.getElementById('formulaBox').textContent = st.formula;
+
+  renderSvg(st);
+
+  const dphiStr = st.dphi > 0 ? `+${st.dphi}` : `${st.dphi}`;
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Факт. стоимость tᵢ</div><div class="v" style="color:${st.t > 1 ? '#fbbf24' : '#f8fafc'}">${st.t}</div></div>
+    <div class="metric"><div class="k">Потенциал Φ = 2|S_in|</div><div class="v" style="color:#38bdf8">${st.phi} (ΔΦ: ${dphiStr})</div></div>
+    <div class="metric"><div class="k">Учётная tᵢ* = tᵢ + ΔΦ</div><div class="v" style="color:#34d399">${st.tStar} ≤ 3</div></div>
+    <div class="metric"><div class="k">Баланс Σtᵢ / Σtᵢ*</div><div class="v">${st.sumT} / ${st.sumTStar}</div></div>
+  `;
+
+  let extra = '';
+  if (st.warn) {
+    extra += `<div class="warn-box">${st.warn}</div>`;
+  }
+  if (curTab === 0) {
+    extra += `
+      <div style="margin-top:11px;font-size:0.78rem;color:#94a3b8;font-weight:700">Справка по матрицам примера (формат [a,b; c,d]):</div>
+      <div class="mat-ref">
+        <div class="mat-chip">A=[1,1; 0,1]</div>
+        <div class="mat-chip">B=[1,0; 2,1]</div>
+        <div class="mat-chip" style="border-color:#fb7185">C=[2,1; 0,0] (det=0)</div>
+        <div class="mat-chip">D=[0,1; 1,1]</div>
+        <div class="mat-chip">E=[1,2; 0,1]</div>
+      </div>`;
+  }
+  document.getElementById('extraBox').innerHTML = extra;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

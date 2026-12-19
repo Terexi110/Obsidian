@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>19. Сети Docker</title>
+<style>
+:root{--bg:#0f172a;--p:#1e293b;--b:#334155;--t:#e2e8f0;--m:#94a3b8;--a:#38bdf8;--g:#34d399;--y:#fbbf24;--r:#fb7185}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);padding:16px;line-height:1.45}
+.w{max-width:940px;margin:0 auto}h1{margin:0 0 4px;font-size:1.25rem}.sub{color:var(--m);margin:0 0 10px;font-size:.86rem}
+.tabs,.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.tab,button.c{background:var(--p);border:1px solid var(--b);color:var(--t);padding:6px 11px;border-radius:7px;cursor:pointer;font-weight:600;font-size:.86rem}
+.tab.on{background:#0284c7;border-color:var(--a);color:#fff}button.c:disabled{opacity:.38;cursor:default}
+.pr{margin-left:auto;color:var(--a);font-weight:700;font-size:.88rem}
+.card{background:var(--p);border:1px solid var(--b);border-radius:12px;padding:14px}
+svg{width:100%;height:auto;display:block}
+.exp{background:#0b1220;border-left:4px solid var(--a);padding:10px 12px;border-radius:6px;margin-top:10px;font-size:.9rem}
+.exp code{background:#1e293b;padding:1px 4px;border-radius:4px;color:var(--a);font-size:.86em}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:10px}
+.dc{background:#0b1220;border:2px solid var(--b);border-radius:9px;padding:10px;opacity:.48;transition:.15s}
+.dc.hi{opacity:1;border-color:var(--a)}.dc h3{margin:0 0 5px;font-size:.92rem;display:flex;justify-content:space-between;align-items:center}
+.bg{font-size:.68rem;padding:2px 6px;border-radius:99px;font-weight:700}
+.bgg{background:#064e3b;color:var(--g)}.bgy{background:#78350f;color:var(--y)}.bgr{background:#7f1d1d;color:var(--r)}.bga{background:#0c4a6e;color:var(--a)}
+.kv{font-size:.78rem;color:var(--m);margin:2px 0}.kv b{color:var(--t)}
+table{width:100%;border-collapse:collapse;font-size:.8rem}th,td{border:1px solid var(--b);padding:5px 7px;text-align:left}
+th{background:#0b1220;color:var(--a)}tr.hi{background:rgba(56,189,248,.13)}.ok{color:var(--g);font-weight:700}.no{color:var(--r);font-weight:700}
+</style></head><body><div class="w">
+<h1>19. Сети Docker: bridge, DNS и безопасность портов</h1>
+<p class="sub">Схема общения контейнеров (Л15, сл. 7–8) и сравнение сетевых драйверов. Управление: кнопки или ← / →.</p>
+<div class="tabs"><button class="tab on" onclick="setTab(0)">1. User-defined bridge и DNS</button><button class="tab" onclick="setTab(1)">2. Сравнение драйверов</button></div>
+<div class="ctrl"><button class="c" id="b0" onclick="go(0)">⏮</button><button class="c" id="bp" onclick="go(st-1)">←</button><button class="c" id="bn" onclick="go(st+1)">→</button><button class="c" id="bl" onclick="go(len()-1)">⏭</button><span class="pr" id="pr"></span></div>
+<div class="card"><div id="box"></div><div class="exp" id="exp"></div></div>
+</div><script>
+const mk=(id,c)=>`<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+const nd=(x,y,w,h,bg,br,op,lines)=>`<g opacity="${op}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${bg}" stroke="${br}" stroke-width="2"/>${lines.map((l,i)=>`<text x="${x+w/2}" y="${y+23+i*17}" text-anchor="middle" fill="${l[1]}" font-size="${l[2]||11}" font-weight="${l[3]||400}">${l[0]}</text>`).join('')}</g>`;
+function svg(s){
+  const o=(...a)=>a.includes(s)?1:.24;
+  return `<svg viewBox="0 0 860 280" font-family="system-ui,sans-serif"><defs>${mk('a','#38bdf8')}${mk('g','#34d399')}${mk('y','#fbbf24')}${mk('r','#fb7185')}</defs>
+  <rect x="206" y="10" width="644" height="260" rx="13" fill="#0b1220" stroke="#475569" stroke-width="2"/>
+  <text x="222" y="30" fill="#94a3b8" font-size="11" font-weight="700">ХОСТ (сервер)</text>
+  <rect x="322" y="42" width="514" height="214" rx="11" fill="#111c33" stroke="#38bdf8" stroke-dasharray="6 4" stroke-width="1.5"/>
+  <text x="338" y="61" fill="#38bdf8" font-size="11" font-weight="700">user-defined bridge: app-net (172.18.0.0/16)</text>
+  ${nd(10,56,142,64,'#1e293b',s===1?'#38bdf8':'#475569',o(0,1),[['Клиент','#e2e8f0',13,700],['Внешняя сеть','#94a3b8']])}
+  ${nd(10,174,142,64,'#2a1215',s===4?'#fb7185':'#7f1d1d',o(0,4),[['Атакующий','#fecdd3',13,700],['запрос → :5432','#fb7185']])}
+  ${nd(218,62,92,50,'#0c4a6e','#38bdf8',o(0,1),[['-p 8000:8000','#e0f2fe',10,700],['NAT :8000','#7dd3fc',10]])}
+  ${nd(218,180,92,50,'#3b0d14','#fb7185',o(0,4),[['✕ НЕТ -p','#fecdd3',10,700],[':5432 закрыт','#fb7185',10]])}
+  ${nd(346,78,154,74,'#1e293b',s>0&&s<4?'#38bdf8':'#64748b',o(0,1,2,3),[['web','#fff',14,700],['172.18.0.2','#38bdf8'],['0.0.0.0:8000','#94a3b8',10]])}
+  ${nd(346,178,154,58,'#1e1b4b',s===2?'#fbbf24':'#6366f1',o(0,2),[['DNS Docker','#fde68a',12,700],['127.0.0.11','#c7d2fe']])}
+  ${nd(658,78,158,70,'#064e3b',s===3?'#34d399':'#10b981',o(0,3,4),[['db (postgres)','#fff',13,700],['172.18.0.3 :5432','#6ee7b7'],['БЕЗ -p (внутри)','#a7f3d0',10,700]])}
+  ${nd(658,172,158,68,'#064e3b',s===3?'#34d399':'#10b981',o(0,3),[['redis (кэш)','#fff',13,700],['172.18.0.4 :6379','#6ee7b7'],['БЕЗ -p (внутри)','#a7f3d0',10,700]])}
+  ${s>=1?`<g opacity="${s===1?1:.35}"><line x1="152" y1="88" x2="214" y2="88" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#a)"/><line x1="310" y1="98" x2="342" y2="106" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#a)"/><text x="183" y="80" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700">HTTP</text></g>`:''}
+  ${s>=2?`<g opacity="${s===2?1:.35}"><line x1="406" y1="152" x2="406" y2="174" stroke="#fbbf24" stroke-width="2.2" marker-end="url(#y)"/><line x1="440" y1="178" x2="440" y2="156" stroke="#fbbf24" stroke-width="2.2" marker-end="url(#y)"/><text x="508" y="202" fill="#fbbf24" font-size="10" font-weight="700">«Кто db?» → 172.18.0.3</text></g>`:''}
+  ${s>=3?`<g opacity="${s===3?1:.35}"><line x1="500" y1="112" x2="654" y2="112" stroke="#34d399" stroke-width="2.6" marker-end="url(#g)"/><text x="577" y="104" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">db:5432 ✓</text><line x1="500" y1="134" x2="654" y2="198" stroke="#34d399" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#g)"/><text x="588" y="158" text-anchor="middle" fill="#6ee7b7" font-size="10">redis:6379 ✓</text></g>`:''}
+  ${s>=4?`<line x1="152" y1="206" x2="214" y2="206" stroke="#fb7185" stroke-width="3" stroke-dasharray="6 3" marker-end="url(#r)"/><text x="183" y="197" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">DROP ✕</text>`:''}
+  </svg>`;
+}
+const T0=[
+  '<b>Топология:</b> в сети <code>app-net</code> живут <code>web</code> (с <code>-p 8000:8000</code>), <code>db</code> и <code>redis</code> — оба <b>без</b> <code>-p</code>. Есть встроенный DNS <code>127.0.0.11</code>.',
+  '<b>Вход снаружи:</b> клиент идёт на <code>хост:8000</code> → NAT пробрасывает пакет в <code>web</code> (<code>172.18.0.2:8000</code>). Внутри приложение обязано слушать <code>0.0.0.0</code>, не <code>127.0.0.1</code>!',
+  '<b>Встроенный DNS:</b> <code>web</code> спрашивает у <code>127.0.0.11</code> имя <code>db</code> и получает актуальный IP <code>172.18.0.3</code>.',
+  '<b>Связь внутри без -p:</b> <code>web</code> обращается к <code>db:5432</code> и <code>redis:6379</code> напрямую по <code>app-net</code>. Флаг <code>-p</code> для этого не нужен.',
+  '<b>Блокировка :5432 снаружи:</b> внешний запрос к БД отбрасывается — порт не опубликован. Для <code>web</code> за Nginx безопаснее <code>-p 127.0.0.1:8000:8000</code>.'
+];
+const D=[
+  {n:'default bridge',t:'docker0',c:'bgy',i:'Общая',d:'Нет (IP)',p:'Да',s:'NAT',u:'Быстрый тест',e:'<b>default bridge:</b> сеть по умолчанию без <code>--network</code>. Связь <b>только по IP</b>, DNS по именам не работает.'},
+  {n:'user-defined',t:'лучший',c:'bgg',i:'На проект',d:'Да (db)',p:'Только вход',s:'NAT',u:'web+db+redis',e:'<b>user-defined bridge:</b> <code>docker network create</code> (или Compose). Есть <b>DNS по имени</b> и изоляция проектов.'},
+  {n:'host',t:'Linux',c:'bgr',i:'Нет',d:'Нет',p:'Не нужен',s:'Максимум',u:'Нагрузка',e:'<b>host:</b> сеть хоста напрямую (без NAT, <code>-p</code> игнорируется). Высокая скорость, но <b>нет сетевой изоляции</b>.'},
+  {n:'none',t:'офлайн',c:'bga',i:'Полная',d:'Нет',p:'Нет',s:'Нет сети',u:'Офлайн',e:'<b>none:</b> сети нет вообще (только <code>lo</code>). Максимальная изоляция для ненадёжных данных и расчётов.'}
+];
+const tbl=s=>`<div class="g4">${D.map((d,i)=>`<div class="dc ${i===s?'hi':''}"><h3>${d.n}<span class="bg ${d.c}">${d.t}</span></h3><div class="kv">Изоляция: <b>${d.i}</b></div><div class="kv">DNS: <b>${d.d}</b></div><div class="kv">Порты -p: <b>${d.p}</b></div><div class="kv">Скорость: <b>${d.s}</b></div></div>`).join('')}</div><table><thead><tr><th>Драйвер</th><th>Изоляция</th><th>DNS</th><th>-p</th><th>Задача</th></tr></thead><tbody>${D.map((d,i)=>`<tr class="${i===s?'hi':''}"><td><b>${d.n}</b></td><td>${d.i}</td><td class="${i===1?'ok':'no'}">${d.d}</td><td>${d.p}</td><td>${d.u}</td></tr>`).join('')}</tbody></table>`;
+let tab=0,st=0;
+const len=()=>tab===0?T0.length:D.length;
+function setTab(x){tab=x;st=0;document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',i===x));render();}
+function go(s){st=Math.max(0,Math.min(len()-1,s));render();}
+function render(){
+  const n=len();pr.textContent=`Шаг ${st+1} / ${n}`;
+  b0.disabled=bp.disabled=st===0;bn.disabled=bl.disabled=st===n-1;
+  box.innerHTML=tab===0?svg(st):tbl(st);exp.innerHTML=tab===0?T0[st]:D[st].e;
+}
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(st+1);if(e.key==='ArrowLeft')go(st-1);});
+render();
+</script></body></html>

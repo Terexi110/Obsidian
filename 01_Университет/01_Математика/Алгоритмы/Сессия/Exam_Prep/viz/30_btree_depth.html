@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>30. B-дерево: определение и оценка глубины — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: 0.12s; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .sub-ctrl { display: flex; align-items: center; gap: 6px; margin-left: 10px; padding-left: 12px; border-left: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); }
+  .pill { background: #0f172a; border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; }
+  .pill.active { background: #0c4a6e; border-color: var(--accent); color: #fff; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .formula-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; line-height: 1.6; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.0rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  table.mini { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.82rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table.mini th, table.mini td { padding: 6px 7px; border-bottom: 1px solid var(--border); text-align: center; }
+  table.mini th { color: var(--muted); font-weight: 600; background: #0b1220; }
+  table.mini tr.hl { background: #0c4a6e66; color: #f8fafc; font-weight: 700; }
+  table.mini tr.dim { opacity: 0.35; }
+  .bar-row { display: grid; grid-template-columns: 98px 1fr 78px; align-items: center; gap: 8px; margin: 7px 0; font-size: 0.83rem; }
+  .bar-track { background: #0b1220; border-radius: 6px; height: 22px; overflow: hidden; border: 1px solid var(--border); position: relative; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.3s ease; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>30. B-дерево: минимальное заполнение и оценка глубины</h1>
+  <p class="sub">Нотация семинара Войтенко: параметр <b>B ≥ 2</b> (в CLRS: <b>t = B</b>) — в корне <code>[1, 2B−1]</code> ключей, в некорневых узлах <code>[B−1, 2B−1]</code> ключей, ветвление <code>[B, 2B]</code>.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab0" onclick="selectTab(0)">1. Минимально заполненное B-дерево (уровни d = 0..3)</button>
+    <button class="tab" id="tab1" onclick="selectTab(1)">2. B-дерево vs AVL-дерево при n = 10⁹ (дисковые I/O)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+
+    <div class="sub-ctrl" id="paramCtrl"></div>
+    <span class="progress" id="stepLabel">Шаг 1 / 4</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Минимально заполненное B-дерево</h2>
+      <svg id="mainSvg" viewBox="0 0 680 410"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Поуровневый подсчёт узлов и ключей</h2>
+      <div id="sideTop"></div>
+      <div class="formula-bar" id="formulaBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const COMP_B_LIST = [2, 16, 256, 1000];
+const N_OPTIONS = [
+  { exp: 6, label: "10⁶ (1 млн)", n: 1e6 },
+  { exp: 9, label: "10⁹ (1 млрд)", n: 1e9 },
+  { exp: 12, label: "10¹² (1 трлн)", n: 1e12 }
+];
+
+let activeTab = 0;   // 0 = min-filled tree, 1 = B-tree vs AVL
+let step = 0;        // Tab 0: depth 0..3; Tab 1: index in COMP_B_LIST (0..3)
+let selectedB = 3;   // Tab 0: B = 2 or B = 3 (both match seminar; B=3 is seminar's main illustration, B=2 is 2-3-4)
+let selectedNIdx = 1; // Tab 1: default 10^9
+
+function maxStep() {
+  return 3;
+}
+
+function fmtInt(x) {
+  if (!Number.isFinite(x)) return "∞";
+  if (x >= 1e15) return x.toExponential(2);
+  return Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+// Exact Fibonacci upper bound for AVL height h (edges): min nodes for height h is F_{h+3} - 1
+function avlHeightBounds(n) {
+  const hMin = Math.floor(Math.log2(n));
+  let fPrev = 1, fCur = 2; // F_2=1, F_3=2 -> h=0 needs F_3-1 = 1
+  let hMax = 0;
+  while (true) {
+    const fNext = fPrev + fCur; // F_{h+4}
+    if (fNext - 1 <= n) {
+      hMax++;
+      fPrev = fCur;
+      fCur = fNext;
+    } else {
+      break;
+    }
+  }
+  return { hMin, hMax, lMin: hMin + 1, lMax: hMax + 1 };
+}
+
+function btreeHeightBounds(n, B) {
+  const hMin = Math.max(0, Math.ceil(Math.log(n + 1) / Math.log(2 * B)) - 1);
+  const hMax = Math.max(0, Math.floor(Math.log((n + 1) / 2) / Math.log(B)));
+  return { hMin, hMax, lMin: hMin + 1, lMax: hMax + 1 };
+}
+
+function layerStats(B, d) {
+  const nodesMin = d === 0 ? 1 : 2 * Math.pow(B, d - 1);
+  const keysPerNodeMin = d === 0 ? 1 : (B - 1);
+  const keysLayerMin = nodesMin * keysPerNodeMin;
+  const totalKeysMin = 2 * Math.pow(B, d) - 1;
+  const nodesMax = Math.pow(2 * B, d);
+  const totalKeysMax = Math.pow(2 * B, d + 1) - 1;
+  return { d, nodesMin, keysPerNodeMin, keysLayerMin, totalKeysMin, nodesMax, totalKeysMax };
+}
+
+function selectTab(t) {
+  activeTab = t;
+  step = 0;
+  document.getElementById('tab0').classList.toggle('active', t === 0);
+  document.getElementById('tab1').classList.toggle('active', t === 1);
+  render();
+}
+
+function setParamB(B) {
+  selectedB = B;
+  render();
+}
+
+function setNIdx(idx) {
+  selectedNIdx = idx;
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function renderParamControls() {
+  const box = document.getElementById('paramCtrl');
+  if (activeTab === 0) {
+    box.innerHTML = `
+      <span>Параметр B (CLRS t):</span>
+      <button class="pill ${selectedB === 2 ? 'active' : ''}" onclick="setParamB(2)">B = 2 (2-3-4)</button>
+      <button class="pill ${selectedB === 3 ? 'active' : ''}" onclick="setParamB(3)">B = 3 (семинар)</button>
+      <button class="pill ${selectedB === 4 ? 'active' : ''}" onclick="setParamB(4)">B = 4</button>
+    `;
+  } else {
+    box.innerHTML = `
+      <span>Ключей n:</span>
+      ${N_OPTIONS.map((opt, idx) =>
+        `<button class="pill ${selectedNIdx === idx ? 'active' : ''}" onclick="setNIdx(${idx})">${opt.label}</button>`
+      ).join('')}
+    `;
+  }
+}
+
+function renderTab0() {
+  const B = selectedB;
+  const h = step;
+  const st = layerStats(B, h);
+
+  document.getElementById('stepLabel').textContent = `Глубина d = 0..${h} (шаг ${step + 1} / 4)`;
+  document.getElementById('mainTitle').innerHTML =
+    `Минимально заполненное B-дерево (B = ${B}, t = ${B}) <span class="badge" style="background:#38bdf822;color:#38bdf8">высота h = ${h}</span>`;
+  document.getElementById('sideTitle').textContent = `Геометрическая прогрессия по слоям (B = ${B})`;
+
+  // Render SVG tree for d = 0..h
+  const svg = document.getElementById('mainSvg');
+  const ys = [56, 152, 254, 356];
+  let html = '';
+
+  // Helper to compute x coordinates of drawn nodes at level d
+  function getDrawnLevel(d) {
+    const info = layerStats(B, d);
+    const total = info.nodesMin;
+    if (d === 0) return { xs: [350], collapsed: false, total };
+    if (d === 1) return { xs: [200, 500], collapsed: false, total };
+    if (d === 2) {
+      if (B === 2) return { xs: [120, 270, 430, 580], collapsed: false, total };
+      if (B === 3) return { xs: [90, 195, 300, 405, 510, 615], collapsed: false, total };
+      // B === 4: 8 nodes
+      return { xs: [75, 153, 231, 309, 391, 469, 547, 625], collapsed: false, total };
+    }
+    // d === 3
+    if (B === 2) {
+      return { xs: [74, 152, 230, 308, 392, 470, 548, 626], collapsed: false, total };
+    }
+    // For B >= 3 at d = 3 (18 or 32 nodes): draw 3 left + ellipsis + 3 right
+    return {
+      xs: [86, 166, 246, 350, 454, 534, 614],
+      collapsed: true,
+      ellipsisIdx: 3,
+      total
+    };
+  }
+
+  // Draw edges first so nodes render cleanly on top
+  for (let d = 1; d <= h; d++) {
+    const cur = getDrawnLevel(d);
+    const prev = getDrawnLevel(d - 1);
+    const active = (d === h);
+    const stroke = active ? '#38bdf8' : '#475569';
+
+    if (!cur.collapsed) {
+      cur.xs.forEach((x, idx) => {
+        const pIdx = (d === 1) ? 0 : Math.floor(idx / B);
+        const px = prev.xs[Math.min(prev.xs.length - 1, pIdx)];
+        html += `<line x1="${px}" y1="${ys[d - 1] + 19}" x2="${x}" y2="${ys[d] - 19}" stroke="${stroke}" stroke-width="${active ? 2.1 : 1.3}"/>`;
+      });
+    } else {
+      // Connect left 3 to prev.xs[0], right 3 to last prev node
+      for (let i = 0; i < 3; i++) {
+        html += `<line x1="${prev.xs[0]}" y1="${ys[d - 1] + 19}" x2="${cur.xs[i]}" y2="${ys[d] - 19}" stroke="${stroke}" stroke-width="${active ? 2 : 1.3}"/>`;
+      }
+      const lastPrev = prev.xs[prev.xs.length - 1];
+      for (let i = 4; i < 7; i++) {
+        html += `<line x1="${lastPrev}" y1="${ys[d - 1] + 19}" x2="${cur.xs[i]}" y2="${ys[d] - 19}" stroke="${stroke}" stroke-width="${active ? 2 : 1.3}"/>`;
+      }
+      // Dashed hints from middle parents
+      for (let p = 1; p < prev.xs.length - 1; p++) {
+        html += `<line x1="${prev.xs[p]}" y1="${ys[d - 1] + 19}" x2="${prev.xs[p]}" y2="${ys[d] - 32}" stroke="${stroke}" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.6"/>`;
+      }
+    }
+  }
+
+  // Draw nodes & level annotations
+  for (let d = 0; d <= h; d++) {
+    const info = layerStats(B, d);
+    const lv = getDrawnLevel(d);
+    const y = ys[d];
+    const active = (d === h);
+    const color = d === 0 ? '#fbbf24' : (active ? '#38bdf8' : '#34d399');
+
+    // Left gutter level tag
+    html += `<rect x="8" y="${y - 16}" width="44" height="32" rx="6" fill="${active ? '#0c4a6e' : '#1e293b'}" stroke="${active ? '#38bdf8' : '#334155'}"/>`;
+    html += `<text x="30" y="${y - 1}" text-anchor="middle" fill="${active ? '#f8fafc' : '#94a3b8'}" font-size="11" font-weight="700">d=${d}</text>`;
+    html += `<text x="30" y="${y + 12}" text-anchor="middle" fill="${active ? '#38bdf8' : '#64748b'}" font-size="9.5">N=${info.nodesMin}</text>`;
+
+    // Compute box width based on B and level density
+    const kCount = info.keysPerNodeMin;
+    const cellW = (d >= 2 && B >= 3) ? (B === 4 && d === 2 ? 18 : 22) : 28;
+    const boxW = Math.max(36, kCount * cellW + 10);
+
+    lv.xs.forEach((x, idx) => {
+      if (lv.collapsed && idx === lv.ellipsisIdx) {
+        html += `<rect x="${x - 66}" y="${y - 17}" width="132" height="34" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-dasharray="5 3"/>`;
+        html += `<text x="${x}" y="${y - 1}" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">⋯ всего ${info.nodesMin} узлов ⋯</text>`;
+        html += `<text x="${x}" y="${y + 12}" text-anchor="middle" fill="#38bdf8" font-size="10">${info.nodesMin} × ${kCount} = ${info.keysLayerMin} кл.</text>`;
+        return;
+      }
+
+      const fill = active ? '#172554' : '#0f172a';
+      html += `<rect x="${x - boxW / 2}" y="${y - 18}" width="${boxW}" height="36" rx="7" fill="${fill}" stroke="${color}" stroke-width="${active ? 2.4 : 1.5}"/>`;
+
+      // Draw key slots inside node
+      const startX = x - (kCount * cellW) / 2;
+      for (let s = 0; s < kCount; s++) {
+        if (s > 0) {
+          const sx = startX + s * cellW;
+          html += `<line x1="${sx}" y1="${y - 18}" x2="${sx}" y2="${y + 18}" stroke="${color}" stroke-width="1" opacity="0.5"/>`;
+        }
+        const cx = startX + s * cellW + cellW / 2;
+        const label = d === 0 ? 'K' : (kCount === 1 ? 'k' : `k${s + 1}`);
+        html += `<text x="${cx}" y="${y + 4}" text-anchor="middle" fill="#f8fafc" font-size="${cellW < 20 ? 10 : 11.5}" font-weight="700">${label}</text>`;
+      }
+    });
+
+    // Right-side fan-out badge between d and d+1
+    if (d < h) {
+      const midY = (ys[d] + ys[d + 1]) / 2;
+      const mult = d === 0 ? '× 2 ребёнка' : `× ${B} детей`;
+      html += `<rect x="578" y="${midY - 11}" width="92" height="22" rx="11" fill="#0f172a" stroke="#334155"/>`;
+      html += `<text x="624" y="${midY + 4}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">${mult}</text>`;
+    }
+  }
+
+  // Empty placeholder levels below h
+  for (let d = h + 1; d <= 3; d++) {
+    const y = ys[d];
+    html += `<rect x="64" y="${y - 14}" width="596" height="28" rx="7" fill="#0f172a" stroke="#1e293b" stroke-dasharray="6 4"/>`;
+    html += `<text x="362" y="${y + 4}" text-anchor="middle" fill="#475569" font-size="11.5">Уровень d = ${d} (нажмите «Шаг вперёд →», чтобы добавить слой)</text>`;
+  }
+
+  svg.innerHTML = html;
+
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#fbbf24"></span>Корень (≥ 1 ключ, ≥ 2 детей)</span>
+    <span><span class="dot" style="background:#38bdf8"></span>Активный слой d = ${h} (листья)</span>
+    <span><span class="dot" style="background:#34d399"></span>Внутренние слои (≥ B−1 = ${B - 1} кл., ≥ B = ${B} детей)</span>
+  `;
+
+  const explanations = [
+    `<b>Уровень d = 0 (корень):</b> по аксиоме 1 в непустом B-дереве корень содержит минимум <b>1 ключ</b> (остальные узлы обязаны иметь ≥ B−1 = ${B - 1}, но для корня сделано исключение!). При h = 0 дерево имеет ровно n_min(0) = 1 = 2·${B}⁰ − 1 ключ.`,
+    `<b>Уровень d = 1:</b> корень не является листом, значит при 1 ключе у него минимум 1 + 1 = <b>2 ребёнка</b> (N₁ = 2). В каждом некорневом узле минимум B−1 = ${B - 1} ключей → на слое d=1 минимум 2·${B - 1} = ${2 * (B - 1)} ключей. Всего n_min(1) = 1 + ${2 * (B - 1)} = <b>${st.totalKeysMin}</b> = 2·${B}¹ − 1.`,
+    `<b>Уровень d = 2:</b> каждый из N₁ = 2 узлов слоя d=1 — внутренний некорневой узел с ≥ ${B - 1} ключами, значит имеет ≥ <b>B = ${B} детей</b>. Получаем N₂ ≥ 2·${B} = ${2 * B} узлов и ${2 * B}·${B - 1} = ${2 * B * (B - 1)} ключей. Накоплено n_min(2) = 1 + 2(${B - 1})(1 + ${B}) = <b>${st.totalKeysMin}</b> = 2·${B}² − 1.`,
+    `<b>Уровень d = 3:</b> по индукции N₃ ≥ 2·${B}² = ${2 * B * B} узлов, ключей на слое ${2 * B * B * (B - 1)}. Суммируя геометрическую прогрессию 1 + 2(B−1)·∑ Bⁱ = 1 + 2(B−1)·(Bʰ−1)/(B−1) = <b>2Bʰ − 1 = ${st.totalKeysMin}</b>! Обращая n ≥ 2Bʰ − 1, получаем точную верхнюю границу <b>h ≤ ⌊log_${B}((n+1)/2)⌋</b>.`
+  ];
+  document.getElementById('explainBox').innerHTML = explanations[h];
+
+  // Side table
+  let tbl = `<table class="mini">
+    <thead><tr><th>Слой d</th><th>Мин. узлов N<sub>d</sub></th><th>Ключей/узел</th><th>Ключей на слое</th><th>Сумма n<sub>min</sub></th><th>Макс. n<sub>max</sub></th></tr></thead><tbody>`;
+  for (let d = 0; d <= 3; d++) {
+    const info = layerStats(B, d);
+    const cls = d === h ? 'hl' : (d > h ? 'dim' : '');
+    tbl += `<tr class="${cls}">
+      <td>d = ${d}</td>
+      <td>${info.nodesMin}</td>
+      <td>${info.keysPerNodeMin}</td>
+      <td>${info.keysLayerMin}</td>
+      <td><b>${info.totalKeysMin}</b></td>
+      <td>${fmtInt(info.totalKeysMax)}</td>
+    </tr>`;
+  }
+  tbl += `</tbody></table>`;
+  document.getElementById('sideTop').innerHTML = tbl;
+
+  // Formula progression box
+  const terms = [];
+  for (let i = 0; i < h; i++) terms.push(`${B}${i === 0 ? '⁰' : (i === 1 ? '¹' : '²')}`);
+  const sumExpr = h === 0
+    ? `n_min(0) = 1 = 2·${B}⁰ − 1`
+    : `n_min(${h}) = 1 + 2·(${B}−1)·(${terms.join(' + ')}) = 1 + 2·(${B}ʰ − 1) = 2·${B}ʰ − 1 = ${st.totalKeysMin}`;
+
+  document.getElementById('formulaBox').innerHTML =
+    `<div><b>Нижняя граница ключей:</b> ${sumExpr}</div>` +
+    `<div><b>Верхняя граница высоты:</b> h ≤ ⌊log<sub>${B}</sub>((n + 1) / 2)⌋</div>` +
+    `<div><b>Нижняя граница высоты:</b> n ≤ (2B)<sup>h+1</sup>−1 = ${fmtInt(st.totalKeysMax)} ⇒ h ≥ ⌈log<sub>${2 * B}</sub>(n+1)⌉−1</div>`;
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Узлов на слое d=${h}</div><div class="v">${st.nodesMin} ${h === 0 ? '(корень)' : `(2·${B}^${h - 1})`}</div></div>
+    <div class="metric"><div class="k">Ключей на слое d=${h}</div><div class="v">${st.keysLayerMin} (${st.nodesMin}×${st.keysPerNodeMin})</div></div>
+    <div class="metric"><div class="k">Минимум ключей n<sub>min</sub>(${h})</div><div class="v" style="color:#38bdf8">${st.totalKeysMin}</div></div>
+    <div class="metric"><div class="k">Максимум ключей n<sub>max</sub>(${h})</div><div class="v" style="color:#34d399">${fmtInt(st.totalKeysMax)}</div></div>
+  `;
+}
+
+function renderTab1() {
+  const nOpt = N_OPTIONS[selectedNIdx];
+  const n = nOpt.n;
+  const curB = COMP_B_LIST[step];
+  const avl = avlHeightBounds(n);
+  const curBt = btreeHeightBounds(n, curB);
+
+  document.getElementById('stepLabel').textContent = `B = ${curB} (шаг ${step + 1} / 4)`;
+  document.getElementById('mainTitle').innerHTML =
+    `Глубина и дисковые I/O при n = ${nOpt.label}: AVL vs B-дерево <span class="badge" style="background:#34d39922;color:#34d399">B = ${curB}</span>`;
+  document.getElementById('sideTitle').textContent = `Сравнение I/O, задержки HDD и CPU-сравнений`;
+
+  // SVG: vertical stacks of disk page reads (levels L = h + 1)
+  const svg = document.getElementById('mainSvg');
+  const maxLevels = Math.max(avl.lMax, 44);
+  const baseY = 365;
+  const topY = 48;
+  const chartH = baseY - topY;
+  const scaleY = chartH / maxLevels;
+
+  let html = '';
+  // Horizontal grid lines
+  [0, 5, 10, 20, 30, 40, Math.min(55, maxLevels)].filter((v, i, a) => v <= maxLevels && a.indexOf(v) === i).forEach(v => {
+    const y = baseY - v * scaleY;
+    html += `<line x1="56" y1="${y}" x2="660" y2="${y}" stroke="#1e293b" stroke-width="1"/>`;
+    html += `<text x="48" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10.5">${v}</text>`;
+  });
+  html += `<text x="16" y="${(topY + baseY) / 2}" transform="rotate(-90 16 ${(topY + baseY) / 2})" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">Число уровней L = h + 1 (дисковых чтений)</text>`;
+
+  const cols = [
+    { label: "AVL", sub: "1 кл./узел", lMin: avl.lMin, lMax: avl.lMax, color: "#fb7185", isAvl: true, active: false },
+    ...COMP_B_LIST.map((B, idx) => {
+      const b = btreeHeightBounds(n, B);
+      return {
+        label: `B = ${B}`,
+        sub: `${B - 1}..${2 * B - 1} кл.`,
+        lMin: b.lMin,
+        lMax: b.lMax,
+        color: idx === step ? "#34d399" : "#38bdf8",
+        isAvl: false,
+        active: idx === step
+      };
+    })
+  ];
+
+  const colW = 86;
+  const startX = 82;
+  const gap = 118;
+
+  cols.forEach((col, i) => {
+    const x = startX + i * gap;
+    const hMaxPx = Math.max(8, col.lMax * scaleY);
+    const hMinPx = Math.max(8, col.lMin * scaleY);
+    const yMax = baseY - hMaxPx;
+    const yMin = baseY - hMinPx;
+
+    // Highlight background for active B column
+    if (col.active) {
+      html += `<rect x="${x - 12}" y="${topY - 12}" width="${colW + 24}" height="${chartH + 54}" rx="10" fill="#34d39914" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    }
+
+    // Upper bar (max levels — worst case)
+    html += `<rect x="${x}" y="${yMax}" width="${colW}" height="${hMaxPx}" rx="5" fill="${col.color}33" stroke="${col.color}" stroke-width="${col.active ? 2.2 : 1.4}"/>`;
+    // Lower solid bar (min levels — best case)
+    html += `<rect x="${x}" y="${yMin}" width="${colW}" height="${hMinPx}" rx="5" fill="${col.color}" opacity="${col.isAvl ? 0.78 : (col.active ? 0.92 : 0.6)}"/>`;
+
+    // Draw individual disk-page slices when lMax <= 12 so the user literally sees the 3-4 disk pages!
+    if (col.lMax <= 12) {
+      for (let k = 1; k < col.lMax; k++) {
+        const sy = baseY - k * scaleY;
+        html += `<line x1="${x + 2}" y1="${sy}" x2="${x + colW - 2}" y2="${sy}" stroke="#0f172a" stroke-width="1.6"/>`;
+      }
+    }
+
+    // Value label on top
+    const valTxt = col.lMin === col.lMax ? `${col.lMax} I/O` : `${col.lMin}..${col.lMax} I/O`;
+    html += `<text x="${x + colW / 2}" y="${yMax - 8}" text-anchor="middle" fill="${col.active ? '#34d399' : (col.isAvl ? '#fb7185' : '#e2e8f0')}" font-size="12" font-weight="700">${valTxt}</text>`;
+
+    // Axis label below
+    html += `<text x="${x + colW / 2}" y="${baseY + 18}" text-anchor="middle" fill="${col.active ? '#f8fafc' : '#cbd5e1'}" font-size="12" font-weight="700">${col.label}</text>`;
+    html += `<text x="${x + colW / 2}" y="${baseY + 33}" text-anchor="middle" fill="#94a3b8" font-size="10">${col.sub}</text>`;
+  });
+
+  // Annotation callout for speedup
+  const speedupWorst = (avl.lMax / curBt.lMax).toFixed(1);
+  html += `<rect x="440" y="54" width="224" height="58" rx="9" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>`;
+  html += `<text x="552" y="75" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Ускорение I/O (B=${curB} vs AVL)</text>`;
+  html += `<text x="552" y="96" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">в ${speedupWorst}× меньше чтений диска</text>`;
+
+  svg.innerHTML = html;
+
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#fb7185"></span>AVL-дерево (сплошной = L<sub>min</sub>, контур = L<sub>max</sub>)</span>
+    <span><span class="dot" style="background:#34d399"></span>Выбранное B-дерево (B = ${curB})</span>
+    <span><span class="dot" style="background:#38bdf8"></span>Другие значения B</span>
+  `;
+
+  const hddMsAvl = Math.round(avl.lMax * 8.3);
+  const hddMsBt = Math.round(curBt.lMax * 8.3);
+  const hddMsBtCached = Math.round(Math.max(1, curBt.lMax - 1) * 8.3);
+  const cpuPerNode = Math.ceil(Math.log2(2 * curB));
+  const cpuTotal = cpuPerNode * curBt.lMax;
+  const log2n = Math.round(Math.log2(n));
+
+  const compNotes = {
+    2: `При <b>B = 2</b> (2-3-4-дерево) в узле всего 1..3 ключа — выигрыш по высоте умеренный (${curBt.lMin}..${curBt.lMax} уровней против ${avl.lMin}..${avl.lMax} у AVL). Такое B применяют в оперативной памяти (эквивалент красно-чёрного дерева), но не для дисков.`,
+    16: `При <b>B = 16</b> (15..31 ключей в узле — типично для in-memory B-дерева под 1–4 кэш-линии CPU) глубина падает до <b>${curBt.lMin}..${curBt.lMax}</b> уровней — в ${(avl.lMax / curBt.lMax).toFixed(1)}× меньше переходов по указателям, чем в AVL!`,
+    256: `При <b>B = 256</b> (255..511 ключей — типичная 4–16 КиБ страница БД) высота для n = ${nOpt.label} равна <b>h = ${curBt.hMax}</b> (всего <b>${curBt.lMax} уровня</b>, а с корнем в RAM — <b>${Math.max(1, curBt.lMax - 1)} чтений диска</b>!). Вместо ~${hddMsAvl} мс у AVL поиск занимает ~${hddMsBtCached} мс.`,
+    1000: `При <b>B = 1000</b> (999..1999 ключей в узле) на <b>${nOpt.label}</b> записей требуется лишь <b>${curBt.lMax} уровня</b> (h = ${curBt.hMax})! Если корень хранится в RAM, любой поиск требует <b>всего ${Math.max(1, curBt.lMax - 1)} чтений с диска</b> (~${hddMsBtCached} мс на HDD 7200 RPM против ~${hddMsAvl} мс у AVL).`
+  };
+  document.getElementById('explainBox').innerHTML = compNotes[curB];
+
+  // Side bars comparing I/O
+  let barsHtml = '';
+  cols.forEach(c => {
+    const pct = Math.max(4, Math.round((c.lMax / maxLevels) * 100));
+    const op = c.active || c.isAvl ? 1 : 0.6;
+    const ms = Math.round(c.lMax * 8.3);
+    barsHtml += `
+      <div class="bar-row" style="opacity:${op}">
+        <div style="font-weight:${c.active ? 700 : 500};color:${c.active ? '#34d399' : '#e2e8f0'}">${c.label}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${c.color}"></div></div>
+        <div style="text-align:right;font-weight:700">${c.lMax} I/O (~${ms}мс)</div>
+      </div>`;
+  });
+  document.getElementById('sideTop').innerHTML = barsHtml;
+
+  document.getElementById('formulaBox').innerHTML =
+    `<div><b>Высота B-дерева (B=${curB}):</b> h ∈ [${curBt.hMin}, ${curBt.hMax}], уровней L = h+1 ∈ [${curBt.lMin}, ${curBt.lMax}]</div>` +
+    `<div><b>Задача 1 (CPU с бинпоиском):</b> ⌈log₂(2B)⌉ · L<sub>max</sub> = ${cpuPerNode} · ${curBt.lMax} = <b>${cpuTotal}</b> сравнений (≈ log₂ n ≈ ${log2n} — <b>не зависит от B!</b>)</div>`;
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">AVL (худший случай)</div><div class="v" style="color:#fb7185">${avl.lMax} I/O (~${hddMsAvl} мс)</div></div>
+    <div class="metric"><div class="k">B=${curB} (без кэша / корень RAM)</div><div class="v" style="color:#34d399">${curBt.lMax} / ${Math.max(1, curBt.lMax - 1)} I/O</div></div>
+    <div class="metric"><div class="k">HDD 7200 RPM (8.3 мс/I/O)</div><div class="v">~${hddMsBt} мс (кэш: ~${hddMsBtCached} мс)</div></div>
+    <div class="metric"><div class="k">CPU-сравнения (бинпоиск)</div><div class="v" style="color:#38bdf8">${cpuTotal} (log₂ n ≈ ${log2n})</div></div>
+  `;
+}
+
+function render() {
+  renderParamControls();
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === maxStep();
+  document.getElementById('btnLast').disabled = step === maxStep();
+  if (activeTab === 0) renderTab0();
+  else renderTab1();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

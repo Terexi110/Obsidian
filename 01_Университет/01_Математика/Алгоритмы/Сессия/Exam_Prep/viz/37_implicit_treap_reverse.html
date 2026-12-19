@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>37. Неявное декартово дерево: Reverse([1, 4]) и Push — визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; transition: 0.12s; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .phase-pill { padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid transparent; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .array-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+  .array-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center; }
+  @media (max-width: 780px) { .array-rows { grid-template-columns: 1fr; } }
+  .arr-block-title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .arr-cells { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cell { min-width: 56px; background: #0b1220; border: 1.5px solid var(--border); border-radius: 8px; padding: 5px 8px; text-align: center; transition: 0.2s; }
+  .cell .idx { font-size: 0.7rem; color: var(--muted); }
+  .cell .val { font-size: 1.02rem; font-weight: 700; color: #f8fafc; }
+  .cell.seg { border-color: var(--amber); background: #fbbf2414; }
+  .cell.rev { border-color: var(--rose); background: #fb71851a; }
+  .cell.left-tree { border-color: var(--green); background: #34d39914; }
+  .cell.right-tree { border-color: var(--violet); background: #a78bfa14; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.03rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.81rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.55; overflow-x: auto; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; color: #cbd5e1; }
+  .code-line.hi { background: #0284c733; border-left: 3px solid var(--accent); color: #f8fafc; font-weight: 700; }
+  .code-line.hi-rose { background: #fb718526; border-left: 3px solid var(--rose); color: #ffe4e6; font-weight: 700; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.94rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>37. Неявное декартово дерево: <code>Reverse([1, 4])</code> и каскад <code>Push</code></h1>
+  <p class="sub">Исходный массив A = [10, 20, 30, 40, 50, 60] (0-индексация). В каждом узле: значение <code>val</code>, приоритет <code>p</code> (max-heap), размер <code>sz</code> и ленивый флаг <code>rev</code>.</p>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(STEPS.length - 1)">⏭ В конец</button>
+    <span class="phase-pill" id="phasePill">Фаза</span>
+    <span class="progress" id="stepLabel">Шаг 1 / 10</span>
+  </div>
+
+  <div class="array-card">
+    <div class="array-rows">
+      <div>
+        <div class="arr-block-title">Эффективный массив <code>E(T)</code> (с учётом всех <code>rev</code>)</div>
+        <div class="arr-cells" id="effArray"></div>
+      </div>
+      <div>
+        <div class="arr-block-title">Сырой физический <code>Inorder</code> (БЕЗ учёта нераскрытых <code>rev</code>)</div>
+        <div class="arr-cells" id="rawArray"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="panelTitle">Дерево</h2>
+      <svg id="treeSvg" viewBox="0 0 680 390"></svg>
+      <div class="legend">
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span>Активный узел</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span>Отложенный флаг <code>rev=1</code></span>
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span>Левая часть (<code>L</code> / <code>L_out</code>)</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span>Вырезанный отрезок <code>Mid</code></span>
+        <span class="leg-item"><span class="dot" style="background:#a78bfa"></span>Правая часть (<code>R</code> / <code>R_out</code>)</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Алгоритм и состояние</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const CODE_REV = [
+  "Reverse(T, l=1, r=4):",
+  "  (T1, R)  = SplitBySize(T, 5)   // [0..4] и [5]",
+  "  (L, Mid) = SplitBySize(T1, 1)  // [0] и [1..4]",
+  "  Mid.rev ^= 1                   // O(1) лениво!",
+  "  LM = Merge(L, Mid)",
+  "  T' = Merge(LM, R)",
+  "",
+  "Push(v):",
+  "  if !v || !v.rev: return",
+  "  swap(v.left, v.right)",
+  "  if v.left:  v.left.rev  ^= 1",
+  "  if v.right: v.right.rev ^= 1",
+  "  v.rev = 0"
+];
+
+const CODE_SPLIT = [
+  "SplitBySize(T, k): // вырезать первые k",
+  "  if !T: return (null, null)",
+  "  Push(T)                 // ДО sz(T.left)!",
+  "  left_sz = sz(T.left)",
+  "  if left_sz + 1 <= k:",
+  "    (L', R') = SplitBySize(T.right, k - left_sz - 1)",
+  "    T.right = L'; Pull(T); return (T, R')",
+  "  else:",
+  "    (L', R') = SplitBySize(T.left, k)",
+  "    T.left = R';  Pull(T); return (L', T)"
+];
+
+// Утилита конструирования узла
+function N(val, prio, sz, rev, left, right, x, y, role) {
+  return { val, prio, sz, rev, left: left || null, right: right || null, x, y, role: role || 'base' };
+}
+
+function effInorder(node) {
+  if (!node) return [];
+  const seq = [...effInorder(node.left), node.val, ...effInorder(node.right)];
+  return node.rev ? seq.reverse() : seq;
+}
+
+function rawInorder(node) {
+  if (!node) return [];
+  return [...rawInorder(node.left), node.val, ...rawInorder(node.right)];
+}
+
+// 10 шагов: полный цикл Reverse([1, 4]) + последующий SplitBySize(T', 3) с каскадом Push!
+const STEPS = [
+  {
+    phase: "Старт",
+    phaseColor: "#38bdf8",
+    title: "Исходное неявное декартово дерево T (n = 6)",
+    codeMode: "rev",
+    hiLines: [0],
+    hiRose: [],
+    activeVal: null,
+    swapNote: null,
+    trees: [
+      {
+        label: "T [0..5]",
+        labelX: 340,
+        color: "#38bdf8",
+        root: N(60, 90, 6, 0,
+          N(10, 80, 5, 0,
+            null,
+            N(30, 70, 4, 0,
+              N(20, 40, 1, 0, null, null, 200, 265, 'mid'),
+              N(50, 55, 2, 0,
+                N(40, 30, 1, 0, null, null, 390, 335, 'mid'),
+                null, 455, 265, 'mid'),
+              325, 195, 'mid'),
+            235, 125, 'base'),
+          null, 375, 55, 'base')
+      }
+    ],
+    segHighlight: [1, 2, 3, 4],
+    segClass: 'seg',
+    metrics: [
+      { k: "Операция", v: "Reverse(T, l=1, r=4)" },
+      { k: "Целевой отрезок", v: "индексы [1..4]: [20,30,40,50]" },
+      { k: "Флаги rev=1", v: "0 узлов" },
+      { k: "Сравнение обходов", v: "E(T) == Raw Inorder" }
+    ],
+    explain: "В исходном дереве T неявные ключи — это позиции в центрированном обходе Inorder: [10, 20, 30, 40, 50, 60]. Все приоритеты удовлетворяют max-heap (90 > 80 > 70 > 55 > 40 > 30), а поля sz равны размерам поддеревьев. Задача: развернуть отрезок [1, 4] = [20, 30, 40, 50]."
+  },
+  {
+    phase: "Фаза 1: Split",
+    phaseColor: "#34d399",
+    title: "Шаг 1: (T1, R) = SplitBySize(T, r + 1 = 5)",
+    codeMode: "rev",
+    hiLines: [1],
+    hiRose: [],
+    activeVal: 60,
+    cutEdge: { x1: 540, y1: 75, x2: 430, y2: 115 },
+    trees: [
+      {
+        label: "T1: первые 5 эл. [0..4]",
+        labelX: 255,
+        color: "#34d399",
+        root: N(10, 80, 5, 0,
+          null,
+          N(30, 70, 4, 0,
+            N(20, 40, 1, 0, null, null, 185, 260, 'mid'),
+            N(50, 55, 2, 0,
+              N(40, 30, 1, 0, null, null, 345, 330, 'mid'),
+              null, 405, 260, 'mid'),
+            295, 190, 'mid'),
+          195, 115, 'left')
+      },
+      {
+        label: "R: хвост [5]",
+        labelX: 575,
+        color: "#a78bfa",
+        root: N(60, 90, 1, 0, null, null, 575, 115, 'right')
+      }
+    ],
+    segHighlight: [1, 2, 3, 4],
+    segClass: 'seg',
+    metrics: [
+      { k: "Вызов", v: "SplitBySize(T, 5)" },
+      { k: "В корне 60", v: "left_sz=5 → 5+1 > 5 (влево!)" },
+      { k: "Размеры", v: "|T1| = 5, |R| = 1" },
+      { k: "Pull(60)", v: "60.sz: 6 → 1" }
+    ],
+    explain: "Режем дерево справа налево, чтобы не сдвигать индекс во втором Split! В узле 60: left_sz = sz(10) = 5, а 5 + 1 = 6 > 5 → корень 60 уходит в R, спускаемся в левого сына (10) с k = 5. Там все 5 элементов помещаются в T1, и ребро 60–10 разрезается. После Pull(60) имеем |T1|=5 и |R|=1."
+  },
+  {
+    phase: "Фаза 1: Split",
+    phaseColor: "#34d399",
+    title: "Шаг 2: (L, Mid) = SplitBySize(T1, l = 1)",
+    codeMode: "rev",
+    hiLines: [2],
+    hiRose: [],
+    activeVal: 10,
+    trees: [
+      {
+        label: "L: [0]",
+        labelX: 95,
+        color: "#34d399",
+        root: N(10, 80, 1, 0, null, null, 95, 130, 'left')
+      },
+      {
+        label: "Mid: отрезок [1..4]",
+        labelX: 335,
+        color: "#fbbf24",
+        root: N(30, 70, 4, 0,
+          N(20, 40, 1, 0, null, null, 235, 225, 'mid'),
+          N(50, 55, 2, 0,
+            N(40, 30, 1, 0, null, null, 375, 310, 'mid'),
+            null, 435, 225, 'mid'),
+          335, 130, 'mid')
+      },
+      {
+        label: "R: [5]",
+        labelX: 585,
+        color: "#a78bfa",
+        root: N(60, 90, 1, 0, null, null, 585, 130, 'right')
+      }
+    ],
+    segHighlight: [1, 2, 3, 4],
+    segClass: 'seg',
+    metrics: [
+      { k: "Вызов", v: "SplitBySize(T1, 1)" },
+      { k: "В узле 10", v: "left_sz=0 → 0+1 ≤ 1 (в L!)" },
+      { k: "В узле 30", v: "k' = 1 - 1 = 0 → весь в Mid" },
+      { k: "Разбиение", v: "|L|=1, |Mid|=4, |R|=1" }
+    ],
+    explain: "Разрезаем T1 по k = l = 1: в узле 10 left_sz = 0, условие 0 + 1 ≤ 1 истинно → узел 10 уходит в L, а в правое поддерево 30 передаём k' = 1 - 1 = 0. Всё поддерево 30 (4 элемента: [20, 30, 40, 50]) целиком выделено в одно дерево Mid!"
+  },
+  {
+    phase: "Фаза 2: Lazy Reverse",
+    phaseColor: "#fb7185",
+    title: "Шаг 3: applyRev(Mid) — инверсия 30.rev ^= 1 за O(1)!",
+    codeMode: "rev",
+    hiLines: [3],
+    hiRose: [3],
+    activeVal: 30,
+    trees: [
+      {
+        label: "L: [0]",
+        labelX: 95,
+        color: "#34d399",
+        root: N(10, 80, 1, 0, null, null, 95, 130, 'left')
+      },
+      {
+        label: "Mid: rev=1 → E(Mid)=[50,40,30,20]!",
+        labelX: 335,
+        color: "#fb7185",
+        root: N(30, 70, 4, 1,
+          N(20, 40, 1, 0, null, null, 235, 225, 'mid'),
+          N(50, 55, 2, 0,
+            N(40, 30, 1, 0, null, null, 375, 310, 'mid'),
+            null, 435, 225, 'mid'),
+          335, 130, 'rev')
+      },
+      {
+        label: "R: [5]",
+        labelX: 585,
+        color: "#a78bfa",
+        root: N(60, 90, 1, 0, null, null, 585, 130, 'right')
+      }
+    ],
+    segHighlight: [1, 2, 3, 4],
+    segClass: 'rev',
+    metrics: [
+      { k: "Действие", v: "30.rev = 0 ^ 1 = 1" },
+      { k: "Время шага", v: "O(1) — детей не трогали!" },
+      { k: "E(Mid)", v: "[50, 40, 30, 20]" },
+      { k: "Raw Inorder(Mid)", v: "всё ещё [20, 30, 40, 50]" }
+    ],
+    explain: "Вся магия ленивого разворота: меняем ОДИН бит в корне Mid (30.rev ^= 1). Указатели 30.left = 20 и 30.right = 50 НЕ меняются прямо сейчас! Посмотрите на верхнюю панель: эффективный массив E(T) уже стал [10, 50, 40, 30, 20, 60], хотя сырой физический Inorder остался прежним."
+  },
+  {
+    phase: "Фаза 3: Merge",
+    phaseColor: "#38bdf8",
+    title: "Шаг 4: LM = Merge(L, Mid)",
+    codeMode: "rev",
+    hiLines: [4],
+    hiRose: [],
+    activeVal: 10,
+    trees: [
+      {
+        label: "LM = Merge(L, Mid) [0..4]",
+        labelX: 255,
+        color: "#38bdf8",
+        root: N(10, 80, 5, 0,
+          null,
+          N(30, 70, 4, 1,
+            N(20, 40, 1, 0, null, null, 185, 260, 'mid'),
+            N(50, 55, 2, 0,
+              N(40, 30, 1, 0, null, null, 345, 330, 'mid'),
+              null, 405, 260, 'mid'),
+            295, 190, 'rev'),
+          195, 115, 'left')
+      },
+      {
+        label: "R: [5]",
+        labelX: 575,
+        color: "#a78bfa",
+        root: N(60, 90, 1, 0, null, null, 575, 115, 'right')
+      }
+    ],
+    segHighlight: [1, 2, 3, 4],
+    segClass: 'rev',
+    metrics: [
+      { k: "Сравнение prio", v: "10.p (80) > 30.p (70)" },
+      { k: "Push(10)", v: "10.rev == 0 → без изменений" },
+      { k: "Подвешивание", v: "10.right = Mid (30)" },
+      { k: "Флаг 30.rev", v: "остался 1 (лениво!)" }
+    ],
+    explain: "Склеиваем L и Mid: у 10 приоритет 80 > 70, поэтому корнем остаётся 10. Вызываем Push(10) (он пустой), затем 10.right = Merge(null, Mid) = Mid, и Pull(10) → sz=5. Заметьте: в узел 30 мы даже НЕ спускались — его флаг rev=1 остался нераскрытым!"
+  },
+  {
+    phase: "Reverse завершён!",
+    phaseColor: "#34d399",
+    title: "Шаг 5: T' = Merge(LM, R) — Reverse([1, 4]) завершён!",
+    codeMode: "rev",
+    hiLines: [5],
+    hiRose: [],
+    activeVal: 60,
+    trees: [
+      {
+        label: "T' [0..5] — Reverse завершён, 30.rev=1 ждёт своего часа!",
+        labelX: 340,
+        color: "#34d399",
+        root: N(60, 90, 6, 0,
+          N(10, 80, 5, 0,
+            null,
+            N(30, 70, 4, 1,
+              N(20, 40, 1, 0, null, null, 200, 265, 'mid'),
+              N(50, 55, 2, 0,
+                N(40, 30, 1, 0, null, null, 390, 335, 'mid'),
+                null, 455, 265, 'mid'),
+              325, 195, 'rev'),
+            235, 125, 'base'),
+          null, 375, 55, 'base')
+      }
+    ],
+    segHighlight: [1, 2, 3, 4],
+    segClass: 'rev',
+    metrics: [
+      { k: "Сравнение prio", v: "60.p (90) > 10.p (80)" },
+      { k: "Итог Reverse", v: "E(T') = [10,50,40,30,20,60]" },
+      { k: "Сложность", v: "2 Split + 2 Merge = O(log n)" },
+      { k: "Нераскрытые флаги", v: "узел 30 (rev = 1)" }
+    ],
+    explain: "Склеиваем LM и R: 60.p (90) > 10.p (80), 60.left = 10, Pull(60) → sz=6. Операция Reverse([1, 4]) полностью завершена! Дерево физически ещё НЕ перевёрнуто (см. сырой Inorder сверху), но логически представляет [10, 50, 40, 30, 20, 60]. Теперь запустим SplitBySize(T', k=3), чтобы увидеть работу Push!"
+  },
+  {
+    phase: "Фаза 4: Split → Push",
+    phaseColor: "#fbbf24",
+    title: "Шаг 6: SplitBySize(T', k = 3) — спуск в узел 30 (rev = 1)!",
+    codeMode: "split",
+    hiLines: [0, 2],
+    hiRose: [2],
+    activeVal: 30,
+    trees: [
+      {
+        label: "Спуск: 60 (k=3, влево) → 10 (1≤3, вправо k=2) → 30 (rev=1!)",
+        labelX: 340,
+        color: "#fbbf24",
+        root: N(60, 90, 6, 0,
+          N(10, 80, 5, 0,
+            null,
+            N(30, 70, 4, 1,
+              N(20, 40, 1, 0, null, null, 200, 265, 'mid'),
+              N(50, 55, 2, 0,
+                N(40, 30, 1, 0, null, null, 390, 335, 'mid'),
+                null, 455, 265, 'mid'),
+              325, 195, 'rev'),
+            235, 125, 'left'),
+          null, 375, 55, 'right')
+      }
+    ],
+    segHighlight: [0, 1, 2],
+    segClass: 'left-tree',
+    metrics: [
+      { k: "Запрос", v: "SplitBySize(T', 3) → [10,50,40]" },
+      { k: "Путь до 30", v: "60→R_out; 10→L_out (осталось k=2)" },
+      { k: "В узле 30", v: "30.rev == 1! НУЖЕН Push(30)" },
+      { k: "Ловушка без Push", v: "sz(30.left) был бы 1 вместо 2!" }
+    ],
+    explain: "Хотим отрезать первые k = 3 элемента ([10, 50, 40]). В узле 60: left_sz=5 ≥ 3 → 60 идёт в R_out, спуск к 10 (k=3). В узле 10: left_sz=0, 1 ≤ 3 → 10 идёт в L_out, спуск к 30 с k = 2. ВНИМАНИЕ: у узла 30 стоит rev = 1! Если не сделать Push(30) ДО чтения sz(30.left), мы увидим старого левого сына 20 (sz=1) вместо 50 (sz=2)!"
+  },
+  {
+    phase: "⚡ Push(30)!",
+    phaseColor: "#fb7185",
+    title: "Шаг 7: Push(30) меняет местами 20 ↔ 50 и проталкивает rev=1!",
+    codeMode: "rev",
+    hiLines: [7, 9, 10, 11, 12],
+    hiRose: [9, 10, 11],
+    activeVal: 30,
+    swapArc: { x1: 215, x2: 435, y: 235 },
+    trees: [
+      {
+        label: "После Push(30): 30.left = 50[rev=1], 30.right = 20[rev=1], 30.rev = 0",
+        labelX: 340,
+        color: "#fb7185",
+        root: N(60, 90, 6, 0,
+          N(10, 80, 5, 0,
+            null,
+            N(30, 70, 4, 0,
+              N(50, 55, 2, 1,
+                N(40, 30, 1, 0, null, null, 145, 335, 'mid'),
+                null, 210, 265, 'rev'),
+              N(20, 40, 1, 1, null, null, 445, 265, 'rev'),
+              325, 195, 'right'),
+            235, 125, 'left'),
+          null, 375, 55, 'right')
+      }
+    ],
+    segHighlight: [0, 1, 2],
+    segClass: 'left-tree',
+    metrics: [
+      { k: "swap детей 30", v: "left ← 50 (sz=2), right ← 20 (sz=1)" },
+      { k: "Проталкивание", v: "50.rev ^= 1 (→1), 20.rev ^= 1 (→1)" },
+      { k: "Теперь left_sz", v: "sz(50) = 2 → 2+1 > 2 (влево!)" },
+      { k: "Инвариант E(T')", v: "НЕ изменился: [10,50,40,30,20,60]" }
+    ],
+    explain: "Push(30) сработал! Поддеревья 20 и 50 физически поменялись местами, оба получили rev ^= 1, а 30.rev сбросился в 0. Посмотрите на сырой Inorder сверху: он стал [10, 40, 50, 30, 20, 60] (приблизился к истинному!), а эффективный E(T') не изменился ни на элемент! Теперь left_sz = sz(50) = 2, 2+1 > 2 → 30 и 20 уходят в R_out, спускаемся в 50 с k = 2."
+  },
+  {
+    phase: "⚡ Push(50)!",
+    phaseColor: "#fb7185",
+    title: "Шаг 8: Push(50) перекидывает 40 в правого сына и ставит 40.rev = 1!",
+    codeMode: "rev",
+    hiLines: [7, 9, 10, 11, 12],
+    hiRose: [9, 10, 11],
+    activeVal: 50,
+    swapArc: { x1: 155, x2: 265, y: 315 },
+    trees: [
+      {
+        label: "После Push(50): 50.left = null, 50.right = 40[rev=1], 50.rev = 0",
+        labelX: 340,
+        color: "#fb7185",
+        root: N(60, 90, 6, 0,
+          N(10, 80, 5, 0,
+            null,
+            N(30, 70, 4, 0,
+              N(50, 55, 2, 0,
+                null,
+                N(40, 30, 1, 1, null, null, 270, 335, 'rev'),
+                210, 265, 'left'),
+              N(20, 40, 1, 1, null, null, 445, 265, 'rev'),
+              325, 195, 'right'),
+            235, 125, 'left'),
+          null, 375, 55, 'right')
+      }
+    ],
+    segHighlight: [0, 1, 2],
+    segClass: 'left-tree',
+    metrics: [
+      { k: "swap детей 50", v: "left ← null, right ← 40" },
+      { k: "Проталкивание", v: "40.rev ^= 1 (→1), 50.rev = 0" },
+      { k: "В узле 50 (k=2)", v: "left_sz=0, 0+1 ≤ 2 → 50 в L_out!" },
+      { k: "Спуск в 40", v: "k' = 2 - 1 = 1 → Push(40)" }
+    ],
+    explain: "Вошли в узел 50 с rev=1 → снова сработал Push(50)! Узел 40 переехал из левого сына 50 в правого сына (так 40 встал ПОСЛЕ 50!), получил 40.rev = 1, а 50.rev стал 0. Сырой Inorder уже полностью совпал с [10, 50, 40, 30, 20, 60]! В 50: left_sz=0, 1 ≤ 2 → 50 уходит в L_out, спускаемся в 40 с k = 1."
+  },
+  {
+    phase: "Итог SplitBySize(T', 3)",
+    phaseColor: "#34d399",
+    title: "Шаг 9: Push(40), подъём с Pull → L_out = [10,50,40] и R_out = [30,20,60]",
+    codeMode: "split",
+    hiLines: [5, 6, 8, 9],
+    hiRose: [],
+    activeVal: 40,
+    trees: [
+      {
+        label: "L_out (sz=3): [10, 50, 40]",
+        labelX: 190,
+        color: "#34d399",
+        root: N(10, 80, 3, 0,
+          null,
+          N(50, 55, 2, 0,
+            null,
+            N(40, 30, 1, 0, null, null, 285, 290, 'left'),
+            210, 200, 'left'),
+          135, 110, 'left')
+      },
+      {
+        label: "R_out (sz=3): [30, 20, 60]",
+        labelX: 500,
+        color: "#a78bfa",
+        root: N(60, 90, 3, 0,
+          N(30, 70, 2, 0,
+            null,
+            N(20, 40, 1, 1, null, null, 540, 290, 'rev'),
+            465, 200, 'right'),
+          null, 540, 110, 'right')
+      }
+    ],
+    segHighlight: [0, 1, 2],
+    segClass: 'left-tree',
+    metrics: [
+      { k: "L_out (k=3)", v: "[10, 50, 40] — все rev=0" },
+      { k: "R_out (n-k=3)", v: "[30, 20, 60] — 20.rev=1 лениво!" },
+      { k: "Конкатенация", v: "[10, 50, 40, 30, 20, 60] ✓" },
+      { k: "Оба дерева", v: "max-heap и sz корректны ✓" }
+    ],
+    explain: "Push(40) обнулил 40.rev, узел 40 ушёл в L_out; на обратном ходе рекурсии Pull обновил размеры: 50.sz=2, 10.sz=3, 30.sz=2, 60.sz=3. Заметьте: в узел 20 мы так и не заходили, поэтому 20.rev = 1 остался ленивым — работа Push выполняется строго на посещённом пути за O(log n)!"
+  }
+];
+
+let step = 0;
+
+function go(s) {
+  step = Math.max(0, Math.min(STEPS.length - 1, s));
+  render();
+}
+
+function drawTree(svgParts, root, activeVal) {
+  if (!root) return;
+  const ROLE_COLORS = {
+    base:  { stroke: '#64748b', fill: '#0f172a' },
+    left:  { stroke: '#34d399', fill: '#064e3b55' },
+    mid:   { stroke: '#fbbf24', fill: '#78350f44' },
+    right: { stroke: '#a78bfa', fill: '#4c1d9544' },
+    rev:   { stroke: '#fb7185', fill: '#88133766' }
+  };
+
+  function edges(u) {
+    if (!u) return;
+    if (u.left) {
+      const col = u.rev ? '#fb7185' : '#475569';
+      svgParts.push(`<line x1="${u.x}" y1="${u.y + 26}" x2="${u.left.x}" y2="${u.left.y - 26}" stroke="${col}" stroke-width="2" ${u.rev ? 'stroke-dasharray="5 3"' : ''}/>`);
+      svgParts.push(`<text x="${(u.x + u.left.x)/2 - 10}" y="${(u.y + u.left.y)/2}" fill="#64748b" font-size="10" font-weight="700">L</text>`);
+      edges(u.left);
+    }
+    if (u.right) {
+      const col = u.rev ? '#fb7185' : '#475569';
+      svgParts.push(`<line x1="${u.x}" y1="${u.y + 26}" x2="${u.right.x}" y2="${u.right.y - 26}" stroke="${col}" stroke-width="2" ${u.rev ? 'stroke-dasharray="5 3"' : ''}/>`);
+      svgParts.push(`<text x="${(u.x + u.right.x)/2 + 6}" y="${(u.y + u.right.y)/2}" fill="#64748b" font-size="10" font-weight="700">R</text>`);
+      edges(u.right);
+    }
+  }
+
+  function nodes(u) {
+    if (!u) return;
+    const isAct = (u.val === activeVal);
+    const st = ROLE_COLORS[u.rev ? 'rev' : u.role] || ROLE_COLORS.base;
+    const stroke = isAct ? '#38bdf8' : st.stroke;
+    const sw = isAct ? 3 : (u.rev ? 2.5 : 1.7);
+
+    if (isAct) {
+      svgParts.push(`<rect x="${u.x - 46}" y="${u.y - 30}" width="92" height="60" rx="14" fill="none" stroke="#38bdf844" stroke-width="5"/>`);
+    }
+    svgParts.push(`<rect x="${u.x - 42}" y="${u.y - 26}" width="84" height="52" rx="10" fill="${st.fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+    svgParts.push(`<text x="${u.x}" y="${u.y - 8}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800">${u.val}</text>`);
+    svgParts.push(`<text x="${u.x}" y="${u.y + 7}" text-anchor="middle" fill="#cbd5e1" font-size="10">p=${u.prio} · sz=${u.sz}</text>`);
+
+    // Бейдж rev
+    if (u.rev) {
+      svgParts.push(`<rect x="${u.x - 28}" y="${u.y + 15}" width="56" height="16" rx="8" fill="#fb7185" stroke="#0f172a" stroke-width="1.5"/>`);
+      svgParts.push(`<text x="${u.x}" y="${u.y + 26.5}" text-anchor="middle" fill="#0f172a" font-size="9.5" font-weight="800">⇄ rev=1</text>`);
+    } else {
+      svgParts.push(`<text x="${u.x}" y="${u.y + 21}" text-anchor="middle" fill="#64748b" font-size="9">rev=0</text>`);
+    }
+
+    nodes(u.left);
+    nodes(u.right);
+  }
+
+  edges(root);
+  nodes(root);
+}
+
+function render() {
+  const st = STEPS[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${STEPS.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === STEPS.length - 1;
+  document.getElementById('btnLast').disabled = step === STEPS.length - 1;
+
+  const pill = document.getElementById('phasePill');
+  pill.textContent = st.phase;
+  pill.style.background = st.phaseColor + '22';
+  pill.style.color = st.phaseColor;
+  pill.style.borderColor = st.phaseColor + '66';
+
+  document.getElementById('panelTitle').innerHTML = `${st.title}`;
+  document.getElementById('explainBox').textContent = st.explain;
+
+  // Вычисляем массивы прямо из деревьев текущего шага
+  const eff = [];
+  const raw = [];
+  st.trees.forEach(t => {
+    eff.push(...effInorder(t.root));
+    raw.push(...rawInorder(t.root));
+  });
+
+  const renderCells = (arr, isEff) => arr.map((v, i) => {
+    const inSeg = st.segHighlight.includes(i);
+    let cls = '';
+    if (inSeg) {
+      cls = isEff ? st.segClass : (eff[i] !== raw[i] ? 'seg' : st.segClass);
+    }
+    return `<div class="cell ${cls}"><div class="idx">i=${i}</div><div class="val">${v}</div></div>`;
+  }).join('');
+
+  document.getElementById('effArray').innerHTML = renderCells(eff, true);
+  document.getElementById('rawArray').innerHTML = renderCells(raw, false);
+
+  // SVG
+  const parts = [];
+  if (st.swapArc) {
+    const a = st.swapArc;
+    const mx = (a.x1 + a.x2) / 2;
+    parts.push(`<path d="M ${a.x1} ${a.y} Q ${mx} ${a.y - 38} ${a.x2} ${a.y}" fill="none" stroke="#fb7185" stroke-width="2.2" stroke-dasharray="5 3"/>`);
+    parts.push(`<text x="${mx}" y="${a.y - 22}" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="800">⇄ swap(left, right)</text>`);
+  }
+  st.trees.forEach(t => {
+    parts.push(`<text x="${t.labelX}" y="22" text-anchor="middle" fill="${t.color}" font-size="12" font-weight="700">${t.label}</text>`);
+    drawTree(parts, t.root, st.activeVal);
+  });
+  document.getElementById('treeSvg').innerHTML = parts.join('');
+
+  // Code box
+  const lines = st.codeMode === 'rev' ? CODE_REV : CODE_SPLIT;
+  document.getElementById('codeBox').innerHTML = lines.map((ln, idx) => {
+    const cls = st.hiRose.includes(idx) ? 'code-line hi-rose' : (st.hiLines.includes(idx) ? 'code-line hi' : 'code-line');
+    return `<div class="${cls}">${ln.replace(/</g, '&lt;').replace(/>/g, '&gt;') || ' '}</div>`;
+  }).join('');
+
+  // Metrics
+  document.getElementById('metrics').innerHTML = st.metrics.map(m =>
+    `<div class="metric"><div class="k">${m.k}</div><div class="v">${m.v}</div></div>`
+  ).join('');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(STEPS.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

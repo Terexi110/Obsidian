@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>08. Алгоритм Евклида и расширенный алгоритм Евклида — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.89rem; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage-grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .pill-blue { background: #0c4a6e; color: var(--accent); border: 1px solid #38bdf855; }
+  .pill-green { background: #064e3b; color: var(--green); border: 1px solid #10b98155; }
+  .pill-amber { background: #422006; color: var(--amber); border: 1px solid #fbbf2455; }
+  .pill-rose { background: #4c0519; color: var(--rose); border: 1px solid #fb718555; }
+  .pill-violet { background: #2e1065; color: var(--violet); border: 1px solid #a78bfa55; }
+  .stack-list { display: flex; flex-direction: column; gap: 7px; }
+  .frame { background: #0b1220; border: 2px solid var(--border); border-radius: 9px; padding: 9px 12px; display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 10px; transition: 0.2s; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+  .frame.hidden { opacity: 0.16; border-style: dashed; }
+  .frame.down-active { border-color: var(--accent); background: #0c4a6e55; }
+  .frame.base-active { border-color: var(--amber); background: #42200688; }
+  .frame.up-active { border-color: var(--green); background: #064e3b88; transform: scale(1.015); }
+  .frame.solved { border-color: #10b98166; background: #052e1666; }
+  .lvl-tag { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-align: center; background: #1e293b; border-radius: 6px; padding: 3px 5px; }
+  .frame-main { display: flex; flex-direction: column; gap: 2px; }
+  .frame-pair { font-weight: 800; color: #f8fafc; font-size: 0.92rem; }
+  .frame-eq { font-size: 0.79rem; color: var(--muted); }
+  .frame-res { text-align: right; font-weight: 700; font-size: 0.84rem; }
+  .inv-box { background: #052e16; border: 2px solid var(--green); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-family: ui-monospace, monospace; }
+  .inv-box.down-inv { background: #0c4a6e44; border-color: var(--accent); }
+  .inv-box.warn-inv { background: #42200666; border-color: var(--amber); }
+  .inv-title { font-family: system-ui, sans-serif; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--green); font-weight: 800; margin-bottom: 5px; }
+  .inv-box.down-inv .inv-title { color: var(--accent); }
+  .inv-box.warn-inv .inv-title { color: var(--amber); }
+  .inv-formula { font-size: 0.96rem; font-weight: 700; color: #f8fafc; word-break: break-word; }
+  .inv-sub { font-size: 0.82rem; color: #cbd5e1; margin-top: 5px; }
+  .formula-card { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-family: ui-monospace, monospace; font-size: 0.86rem; }
+  .formula-card .ft { font-family: system-ui, sans-serif; font-size: 0.77rem; color: var(--muted); text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  table.itertab { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.82rem; }
+  table.itertab th, table.itertab td { border: 1px solid var(--border); padding: 7px 7px; text-align: center; }
+  table.itertab th { background: #0b1220; color: var(--accent); font-family: system-ui, sans-serif; font-weight: 700; }
+  table.itertab tr.cur { background: #0c4a6e88; font-weight: 700; }
+  table.itertab tr.future { opacity: 0.2; }
+  .norm-box { background: #2e1065; border: 2px solid var(--violet); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-family: ui-monospace, monospace; font-size: 0.9rem; color: #ede9fe; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>08. Алгоритм Евклида и расширенный алгоритм Евклида (спуск, подъём и инварианты)</h1>
+  <p class="sub">Пошаговая визуализация вычисления НОД, подстановки коэффициентов Безу (x, y) и проверки инварианта a·x + b·y = g на каждом шаге.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setTab(0)">1. Обратный 23⁻¹ mod 61 (рекурсия: спуск → подъём)</button>
+    <button class="tab" onclick="setTab(1)">2. gcd(99, 78) = 3 (рекурсия: спуск → подъём)</button>
+    <button class="tab" onclick="setTab(2)">3. Итеративный ExtGCD: 23⁻¹ mod 60 (x &lt; 0 и нормализация)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curLen() - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel"></span>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script>
+function buildRecScenario(a0, b0, isInverse) {
+  const frames = [];
+  let ca = a0, cb = b0;
+  while (cb !== 0) {
+    const q = Math.floor(ca / cb);
+    const r = ca % cb;
+    frames.push({ a: ca, b: cb, q, r, g: null, x: null, y: null, x1: null, y1: null });
+    ca = cb;
+    cb = r;
+  }
+  const g = ca;
+  const baseIdx = frames.length;
+  frames.push({ a: g, b: 0, q: null, r: null, g, x: 1, y: 0, x1: null, y1: null, isBase: true });
+
+  // Fill ascent values
+  let cx = 1, cy = 0;
+  for (let i = baseIdx - 1; i >= 0; i--) {
+    const f = frames[i];
+    f.g = g;
+    f.x1 = cx;
+    f.y1 = cy;
+    f.x = cy;
+    f.y = cx - f.q * cy;
+    cx = f.x;
+    cy = f.y;
+  }
+
+  // Build steps: descent 0..baseIdx-1, then base (baseIdx), then ascent baseIdx-1..0
+  const steps = [];
+  for (let i = 0; i < baseIdx; i++) {
+    const f = frames[i];
+    steps.push({
+      phase: 'down',
+      activeIdx: i,
+      reachedDown: i,
+      solvedFrom: baseIdx + 1,
+      explain: `Прямой ход (спуск, уровень ${i}): делим ${f.a} на ${f.b} с остатком: ${f.a} = ${f.b}·${f.q} + ${f.r} (q = ${f.q}, r = ${f.r}). По лемме Евклида gcd(${f.a}, ${f.b}) = gcd(${f.b}, ${f.r}). Вызываем ExtGCD(${f.b}, ${f.r}).`
+    });
+  }
+  steps.push({
+    phase: 'base',
+    activeIdx: baseIdx,
+    reachedDown: baseIdx,
+    solvedFrom: baseIdx,
+    explain: `База рекурсии (уровень ${baseIdx}): b = 0, пара (${g}, 0). Возвращаем g = ${g}, x = 1, y = 0. Инвариант Безу выполнен тривиально: ${g}·1 + 0·0 = ${g} ✓! Начинаем обратный ход (подъём).`
+  });
+  for (let i = baseIdx - 1; i >= 0; i--) {
+    const f = frames[i];
+    const isTop = i === 0;
+    let tail = '';
+    if (isTop) {
+      if (isInverse && g === 1) {
+        const normX = ((f.x % b0) + b0) % b0;
+        tail = ` ИТОГ: g = 1, значит обратный существует! ${a0}·(${f.x}) + ${b0}·(${f.y}) = 1 ⇒ ${a0}⁻¹ ≡ ${normX} (mod ${b0}), проверка: ${a0}·${normX} = ${a0 * normX} ≡ 1 (mod ${b0}) ✓!`;
+      } else {
+        tail = ` ИТОГ: gcd(${a0}, ${b0}) = ${g}, коэффициенты Безу: x = ${f.x}, y = ${f.y}. Поскольку g = ${g} ≠ 1, обратного к ${a0} по модулю ${b0} не существует!`;
+      }
+    }
+    steps.push({
+      phase: 'up',
+      activeIdx: i,
+      reachedDown: baseIdx,
+      solvedFrom: i,
+      explain: `Обратный ход (подъём, уровень ${i}, пара (${f.a}, ${f.b}), q = ${f.q}): получили снизу (x₁, y₁) = (${f.x1}, ${f.y1}). Подставляем x = y₁ = ${f.x} и y = x₁ − q·y₁ = ${f.x1} − ${f.q}·(${f.y1}) = ${f.y}. Инвариант: ${f.a}·(${f.x}) + ${f.b}·(${f.y}) = ${f.a * f.x} + (${f.b * f.y}) = ${f.a * f.x + f.b * f.y} = g ✓!${tail}`
+    });
+  }
+  return { kind: 'rec', a0, b0, g, isInverse, frames, steps };
+}
+
+function buildIterScenario(a0, b0) {
+  const rows = [];
+  let rp = a0, xp = 1, yp = 0;
+  let rc = b0, xc = 0, yc = 1;
+  let k = 0;
+  while (true) {
+    const q = rc !== 0 ? Math.floor(rp / rc) : null;
+    rows.push({ k, rp, xp, yp, rc, xc, yc, q });
+    if (rc === 0) break;
+    const rn = rp - q * rc;
+    const xn = xp - q * xc;
+    const yn = yp - q * yc;
+    rp = rc; rc = rn;
+    xp = xc; xc = xn;
+    yp = yc; yc = yn;
+    k++;
+  }
+  // Extra final normalization step
+  const last = rows[rows.length - 1];
+  const normX = ((last.xp % b0) + b0) % b0;
+  const steps = rows.map((r, idx) => {
+    if (idx === 0) {
+      return {
+        rowIdx: 0, showNorm: false,
+        explain: `Инициализация (k = 0): prev = (${r.rp}, x=${r.xp}, y=${r.yp}), cur = (${r.rc}, x=${r.xc}, y=${r.yc}). Оба инварианта выполнены сразу: ${a0}·1 + ${b0}·0 = ${a0} и ${a0}·0 + ${b0}·1 = ${b0}. На 1-й итерации q = ⌊${r.rp}/${r.rc}⌋ = ${r.q} просто переставит пару (23, 60) → (60, 23)!`
+      };
+    }
+    const p = rows[idx - 1];
+    if (r.rc === 0) {
+      return {
+        rowIdx: idx, showNorm: false,
+        explain: `Завершение цикла (k = ${idx}, r_cur = 0): вычитаем q = ${p.q} раз текущую строку из предыдущей → получаем r_cur = 0! Ответ лежит в prev: g = ${r.rp}, x = ${r.xp}, y = ${r.yp}. Проверка: ${a0}·(${r.xp}) + ${b0}·(${r.yp}) = ${a0 * r.xp + b0 * r.yp} = 1 ✓. Заметьте: x = ${r.xp} < 0 — на следующем шаге нужна нормализация!`
+      };
+    }
+    return {
+      rowIdx: idx, showNorm: false,
+      explain: `Итерация k = ${idx} (использовали q = ${p.q}): новая строка cur = prev − ${p.q}·cur = (${p.rp}−${p.q}·${p.rc}, ${p.xp}−${p.q}·(${p.xc}), ${p.yp}−${p.q}·(${p.yc})) = (${r.rc}, ${r.xc}, ${r.yc}). Оба инварианта строго сохранены! Следующее частное: q = ⌊${r.rp}/${r.rc}⌋ = ${r.q}.`
+    };
+  });
+  steps.push({
+    rowIdx: rows.length - 1, showNorm: true,
+    explain: `Финальная нормализация обратного в ℤ_${b0}: расширенный Евклид вернул отрицательный коэффициент x = ${last.xp} (т. к. ${a0}·(${last.xp}) + ${b0}·${last.yp} = 1). Приводим к [0, ${b0 - 1}]: ((${last.xp} % ${b0}) + ${b0}) % ${b0} = ${normX}. Проверка: ${a0} · ${normX} = ${a0 * normX} = ${Math.floor((a0 * normX) / b0)}·${b0} + 1 ≡ 1 (mod ${b0}) ✓!`
+  });
+  return { kind: 'iter', a0, b0, g: last.rp, normX, rows, steps };
+}
+
+const SCENARIOS = [
+  buildRecScenario(23, 61, true),
+  buildRecScenario(99, 78, false),
+  buildIterScenario(23, 60)
+];
+
+let curTab = 0;
+let step = 0;
+
+function curLen() {
+  return SCENARIOS[curTab].steps.length;
+}
+
+function setTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(curLen() - 1, s));
+  render();
+}
+
+function fmtSigned(n) {
+  return n < 0 ? `(${n})` : `${n}`;
+}
+
+function renderRec(sc) {
+  const st = sc.steps[step];
+  const f = sc.frames[st.activeIdx];
+
+  const phaseBadge = st.phase === 'down'
+    ? '<span class="pill pill-blue">Прямой ход (спуск)</span>'
+    : (st.phase === 'base' ? '<span class="pill pill-amber">База рекурсии (b = 0)</span>' : '<span class="pill pill-green">Обратный ход (подъём Безу)</span>');
+
+  let stackHtml = '';
+  sc.frames.forEach((fr, idx) => {
+    const visible = idx <= st.reachedDown;
+    const isSolved = idx >= st.solvedFrom;
+    const isActive = idx === st.activeIdx;
+    let cls = '';
+    if (!visible) cls = 'hidden';
+    else if (isActive && st.phase === 'down') cls = 'down-active';
+    else if (isActive && st.phase === 'base') cls = 'base-active';
+    else if (isActive && st.phase === 'up') cls = 'up-active';
+    else if (isSolved) cls = 'solved';
+
+    const eqStr = fr.isBase
+      ? 'b = 0 → база рекурсии'
+      : `${fr.a} = ${fr.b}·${fr.q} + ${fr.r}   (q=${fr.q}, r=${fr.r})`;
+
+    let rightHtml = '<span style="color:var(--muted)">ожидает…</span>';
+    if (!visible) {
+      rightHtml = '<span style="color:var(--muted)">—</span>';
+    } else if (isSolved) {
+      rightHtml = `<span style="color:var(--green)">x=${fr.x}, y=${fr.y}</span><br><span style="font-size:0.74rem;color:#a7f3d0">${fr.a}·${fmtSigned(fr.x)}+${fr.b}·${fmtSigned(fr.y)}=${fr.a * fr.x + fr.b * fr.y} ✓</span>`;
+    }
+
+    stackHtml += `<div class="frame ${cls}">
+      <div class="lvl-tag">ур. ${idx}</div>
+      <div class="frame-main">
+        <div class="frame-pair">ExtGCD(${fr.a}, ${fr.b})</div>
+        <div class="frame-eq">${visible ? eqStr : '…'}</div>
+      </div>
+      <div class="frame-res">${rightHtml}</div>
+    </div>`;
+  });
+
+  // Right panel: invariant + substitution formula
+  let invHtml = '';
+  let formulaHtml = '';
+  if (st.phase === 'down') {
+    invHtml = `<div class="inv-box down-inv">
+      <div class="inv-title">Инвариант НОД на спуске (Лемма Евклида)</div>
+      <div class="inv-formula">gcd(${f.a}, ${f.b}) = gcd(${f.b}, ${f.r}) = ${sc.g} ✓</div>
+      <div class="inv-sub">Деление с остатком: ${f.a} = ${f.b} · ${f.q} + ${f.r} &nbsp;(0 ≤ ${f.r} &lt; ${f.b})</div>
+    </div>`;
+    formulaHtml = `<div class="formula-card">
+      <div class="ft">Шаг спуска</div>
+      <div>q = ⌊${f.a} / ${f.b}⌋ = <strong style="color:var(--amber)">${f.q}</strong></div>
+      <div>r = ${f.a} mod ${f.b} = <strong style="color:var(--accent)">${f.r}</strong></div>
+      <div style="margin-top:6px;color:var(--muted)">Сохраняем (a=${f.a}, b=${f.b}, q=${f.q}) на стеке и спускаемся в ExtGCD(${f.b}, ${f.r}).</div>
+    </div>`;
+  } else if (st.phase === 'base') {
+    invHtml = `<div class="inv-box warn-inv">
+      <div class="inv-title">Инвариант Безу в базе (b = 0)</div>
+      <div class="inv-formula">${f.a} · 1 + 0 · 0 = ${f.a} = g ✓</div>
+      <div class="inv-sub">Найдено g = gcd(${sc.a0}, ${sc.b0}) = ${sc.g}. Стартуем возврат (x = 1, y = 0).</div>
+    </div>`;
+    formulaHtml = `<div class="formula-card">
+      <div class="ft">Возврат из базы</div>
+      <div>if b == 0: return (g = <strong style="color:var(--amber)">${f.a}</strong>, x = <strong style="color:var(--green)">1</strong>, y = <strong style="color:var(--green)">0</strong>)</div>
+    </div>`;
+  } else {
+    const lhs = f.a * f.x + f.b * f.y;
+    invHtml = `<div class="inv-box">
+      <div class="inv-title">Проверка инварианта Безу (a·x + b·y = g)</div>
+      <div class="inv-formula">${f.a} · ${fmtSigned(f.x)} + ${f.b} · ${fmtSigned(f.y)} = ${f.a * f.x} + ${fmtSigned(f.b * f.y)} = ${lhs} == ${sc.g} ✓</div>
+      <div class="inv-sub">Подставлено из уровня ${st.activeIdx + 1}: ${f.b}·${fmtSigned(f.x1)} + ${f.r}·${fmtSigned(f.y1)} = ${sc.g}</div>
+    </div>`;
+    formulaHtml = `<div class="formula-card">
+      <div class="ft">Формула подъёма коэффициентов</div>
+      <div>Дано снизу: x₁ = <strong>${f.x1}</strong>, &nbsp;y₁ = <strong>${f.y1}</strong>, &nbsp;q = ⌊${f.a}/${f.b}⌋ = <strong>${f.q}</strong></div>
+      <div style="margin-top:6px;color:var(--green)">x = y₁ = <strong>${f.x}</strong></div>
+      <div style="color:var(--green)">y = x₁ − q·y₁ = ${f.x1} − ${f.q}·${fmtSigned(f.y1)} = <strong>${f.y}</strong></div>
+      <div style="margin-top:6px;color:var(--muted);font-size:0.79rem">Вывод: b·x₁ + (a − q·b)·y₁ = a·y₁ + b·(x₁ − q·y₁) = g</div>
+    </div>`;
+    if (st.activeIdx === 0) {
+      if (sc.isInverse && sc.g === 1) {
+        const normX = ((f.x % sc.b0) + sc.b0) % sc.b0;
+        formulaHtml += `<div class="norm-box">
+          <strong>ОБРАТНЫЙ НАЙДЕН:</strong> ${sc.a0}⁻¹ mod ${sc.b0} = ((${f.x} % ${sc.b0}) + ${sc.b0}) % ${sc.b0} = <strong>${normX}</strong><br>
+          Проверка: ${sc.a0} · ${normX} = ${sc.a0 * normX} = ${Math.floor((sc.a0 * normX) / sc.b0)}·${sc.b0} + 1 ≡ <strong>1 (mod ${sc.b0}) ✓</strong>
+        </div>`;
+      } else {
+        formulaHtml += `<div class="norm-box" style="background:#4c0519;border-color:var(--rose);color:#ffe4e6">
+          <strong>ОБРАТНОГО НЕТ:</strong> gcd(${sc.a0}, ${sc.b0}) = ${sc.g} ≠ 1!<br>
+          Коэффициенты Безу: ${sc.a0}·${fmtSigned(f.x)} + ${sc.b0}·${fmtSigned(f.y)} = ${sc.g} ✓
+        </div>`;
+      }
+    }
+  }
+
+  document.getElementById('content').innerHTML = `
+    <div class="stage-grid">
+      <div class="card">
+        <h2>Стек рекурсии ExtGCD(${sc.a0}, ${sc.b0}) ${phaseBadge}</h2>
+        <div class="stack-list">${stackHtml}</div>
+      </div>
+      <div class="card">
+        <h2>Инвариант и шаг подстановки</h2>
+        ${invHtml}
+        ${formulaHtml}
+        <div class="explain">${st.explain}</div>
+        <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+      </div>
+    </div>`;
+}
+
+function renderIter(sc) {
+  const st = sc.steps[step];
+  const r = sc.rows[st.rowIdx];
+  const inv1 = sc.a0 * r.xp + sc.b0 * r.yp;
+  const inv2 = sc.a0 * r.xc + sc.b0 * r.yc;
+
+  let rowsHtml = '';
+  sc.rows.forEach((row, idx) => {
+    const cls = idx === st.rowIdx ? 'cur' : (idx > st.rowIdx ? 'future' : '');
+    const c1 = sc.a0 * row.xp + sc.b0 * row.yp;
+    const c2 = sc.a0 * row.xc + sc.b0 * row.yc;
+    rowsHtml += `<tr class="${cls}">
+      <td>${row.k}</td>
+      <td>(${row.rp}, ${row.xp}, ${row.yp})</td>
+      <td>(${row.rc}, ${row.xc}, ${row.yc})</td>
+      <td>${row.q === null ? '—' : row.q}</td>
+      <td style="color:var(--green)">${c1} == ${row.rp} ✓</td>
+      <td style="color:var(--green)">${c2} == ${row.rc} ✓</td>
+    </tr>`;
+  });
+
+  const normBlock = st.showNorm ? `<div class="norm-box">
+    <strong>НОРМАЛИЗАЦИЯ ОТРИЦАТЕЛЬНОГО x В ℤ_${sc.b0}:</strong><br>
+    Получено: ${sc.a0} · (${r.xp}) + ${sc.b0} · ${r.yp} = ${sc.a0 * r.xp} + ${sc.b0 * r.yp} = 1 (x = ${r.xp} &lt; 0!)<br>
+    Приведение: ((${r.xp} % ${sc.b0}) + ${sc.b0}) % ${sc.b0} = <strong>${sc.normX}</strong><br>
+    Проверка: ${sc.a0} · ${sc.normX} = ${sc.a0 * sc.normX} = ${Math.floor((sc.a0 * sc.normX) / sc.b0)}·${sc.b0} + 1 ≡ <strong>1 (mod ${sc.b0}) ✓</strong>
+  </div>` : '';
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <h2>Итеративный ExtGCD(${sc.a0}, ${sc.b0}) — Θ(1) памяти, два инварианта на каждом шаге
+        <span class="pill ${st.showNorm ? 'pill-violet' : (r.rc === 0 ? 'pill-amber' : 'pill-green')}">${st.showNorm ? 'Нормализация x' : (r.rc === 0 ? 'r_cur = 0 (выход)' : 'Итерация k = ' + r.k)}</span>
+      </h2>
+      <div class="inv-box">
+        <div class="inv-title">Оба инварианта Безу на шаге k = ${r.k} (составной модуль m = ${sc.b0})</div>
+        <div class="inv-formula">
+          Инвариант 1 (prev): &nbsp;${sc.a0}·${fmtSigned(r.xp)} + ${sc.b0}·${fmtSigned(r.yp)} = ${inv1} == r_prev (${r.rp}) ✓<br>
+          Инвариант 2 (cur): &nbsp;&nbsp;${sc.a0}·${fmtSigned(r.xc)} + ${sc.b0}·${fmtSigned(r.yc)} = ${inv2} == r_cur (${r.rc}) ✓
+        </div>
+        <div class="inv-sub">На шаге k → k+1: (r_new, x_new, y_new) = prev − q · cur${r.q !== null ? ` (где q = ⌊${r.rp}/${r.rc}⌋ = ${r.q})` : ' (цикл завершён; cur даёт вектор сдвига (60, −23) для всех решений!)'}</div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="itertab">
+          <tr>
+            <th>k</th>
+            <th>prev = (r, x, y)</th>
+            <th>cur = (r, x, y)</th>
+            <th>q = ⌊r_p / r_c⌋</th>
+            <th>23·x_p + 60·y_p</th>
+            <th>23·x_c + 60·y_c</th>
+          </tr>
+          ${rowsHtml}
+        </table>
+      </div>
+      ${normBlock}
+      <div class="explain">${st.explain}</div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>`;
+}
+
+function render() {
+  const n = curLen();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${n}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === n - 1;
+  document.getElementById('btnLast').disabled = step === n - 1;
+
+  const sc = SCENARIOS[curTab];
+  if (sc.kind === 'rec') renderRec(sc);
+  else renderIter(sc);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curLen() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

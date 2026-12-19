@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>42. Фибоначчиева куча: топология узла, Insert, GetMin, Merge</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: var(--accent); }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  svg { width: 100%; height: auto; display: block; background: var(--panel2); border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: var(--panel2); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .explain b { color: #f8fafc; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.04rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .code-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.81rem; margin-top: 10px; overflow-x: auto; }
+  .code-line { padding: 2px 6px; border-radius: 4px; white-space: pre; color: #cbd5e1; }
+  .code-line.hl { background: rgba(56, 189, 248, 0.22); color: #fff; border-left: 3px solid var(--accent); font-weight: 600; }
+  .code-line.hl-green { background: rgba(52, 211, 153, 0.2); color: #ecfdf5; border-left: 3px solid var(--green); font-weight: 600; }
+  .code-line.hl-amber { background: rgba(251, 191, 36, 0.2); color: #fffbeb; border-left: 3px solid var(--amber); font-weight: 600; }
+  .field-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.83rem; }
+  .field-table th, .field-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+  .field-table th { background: var(--panel2); color: var(--muted); font-weight: 600; }
+  .field-table tr.hl td { background: rgba(56, 189, 248, 0.14); color: #f8fafc; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>42. Фибоначчиева куча: топология узла, Insert, GetMin и Merge</h1>
+  <p class="sub">Циклические двусвязные списки (ЦДС), 7 полей узла, 4 перепривязки указателей в ListSplice за Θ(1) и живой расчёт потенциала Φ(H) = t(H) + 2m(H).</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Топология узла и кольца ЦДС</button>
+    <button class="tab" onclick="selectTab(1)">2. Пошаговые Insert и GetMin</button>
+    <button class="tab" onclick="selectTab(2)">3. Пошаговый Merge(H₁, H₂)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="sceneTitle">Схема</h2>
+      <svg id="canvas" viewBox="0 0 680 390"></svg>
+      <div class="legend" id="legendBox">
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span>Список корней (left ↔ right)</span>
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span>H.min / новая связь</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span>mark = true (2 монетки)</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span>Разрываемая связь</span>
+        <span class="leg-item"><span class="dot" style="background:#a78bfa"></span>parent / child</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Потенциал и состояние</h2>
+      <div class="metric-grid" id="metricsBox"></div>
+      <div id="extraPanel"></div>
+      <p class="hint">Управление: кнопки сверху или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const SVG_DEFS = `
+<defs>
+  <marker id="arr-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+  </marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+  </marker>
+  <marker id="arr-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+  </marker>
+  <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+  </marker>
+</defs>`;
+
+function drawNode(x, y, key, opts = {}) {
+  const r = opts.r || 24;
+  const isMin = !!opts.isMin;
+  const marked = !!opts.marked;
+  const highlight = opts.highlight || null;
+  const deg = opts.deg !== undefined ? opts.deg : 0;
+  const fill = marked ? '#451a03' : (isMin ? '#064e3b' : '#1e293b');
+  const stroke = highlight || (isMin ? '#34d399' : (marked ? '#fbbf24' : '#64748b'));
+  const sw = (highlight || isMin || marked) ? 2.8 : 1.8;
+  let s = `<g>`;
+  if (isMin) {
+    s += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.75"/>`;
+  }
+  s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  s += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="700">${key}</text>`;
+  if (opts.showMeta !== false) {
+    const tag = `d=${deg}${marked ? ' ★' : ''}`;
+    s += `<rect x="${x - 24}" y="${y + r + 3}" width="48" height="16" rx="4" fill="#0f172a" stroke="${marked ? '#fbbf24' : '#334155'}" stroke-width="1"/>`;
+    s += `<text x="${x}" y="${y + r + 14}" text-anchor="middle" fill="${marked ? '#fbbf24' : '#94a3b8'}" font-size="10" font-weight="600">${tag}</text>`;
+  }
+  s += `</g>`;
+  return s;
+}
+
+function drawMinPtr(x, y, label = 'H.min') {
+  return `
+    <rect x="${x - 32}" y="${y - 68}" width="64" height="22" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="1.6"/>
+    <text x="${x}" y="${y - 53}" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="700">${label}</text>
+    <line x1="${x}" y1="${y - 46}" x2="${x}" y2="${y - 29}" stroke="#34d399" stroke-width="2" marker-end="url(#arr-green)"/>
+  `;
+}
+
+function drawBiLine(x1, y1, x2, y2, color = '#38bdf8', marker = 'arr-sky', dashed = false, sw = 2) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${sw}" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-start="url(#${marker})" marker-end="url(#${marker})"/>`;
+}
+
+function drawWrapArc(x1, y1, x2, y2, cy, color = '#38bdf8', marker = 'arr-sky', dashed = false, label = '') {
+  const mx = (x1 + x2) / 2;
+  let s = `<path d="M ${x1} ${y1} Q ${mx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="2" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-start="url(#${marker})" marker-end="url(#${marker})"/>`;
+  if (label) {
+    s += `<text x="${mx}" y="${cy + (cy < y1 ? 8 : -2)}" text-anchor="middle" fill="${color}" font-size="11" font-weight="600">${label}</text>`;
+  }
+  return s;
+}
+
+function drawSelfLoop(x, y, r = 24, color = '#38bdf8', marker = 'arr-sky') {
+  return `
+    <path d="M ${x + r} ${y - 6} C ${x + r + 38} ${y - 34}, ${x + r + 38} ${y + 34}, ${x + r} ${y + 6}" fill="none" stroke="${color}" stroke-width="2" marker-end="url(#${marker})"/>
+    <path d="M ${x - r} ${y - 6} C ${x - r - 38} ${y - 34}, ${x - r - 38} ${y + 34}, ${x - r} ${y + 6}" fill="none" stroke="${color}" stroke-width="2" marker-end="url(#${marker})"/>
+    <text x="${x + r + 42}" y="${y + 4}" fill="${color}" font-size="11" font-weight="600">right=self</text>
+    <text x="${x - r - 42}" y="${y + 4}" text-anchor="end" fill="${color}" font-size="11" font-weight="600">left=self</text>
+  `;
+}
+
+function renderCode(lines, hlMap = {}) {
+  return `<div class="code-box">${lines.map((ln, idx) => {
+    const cls = hlMap[idx] ? ` ${hlMap[idx]}` : '';
+    return `<div class="code-line${cls}">${ln.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
+  }).join('')}</div>`;
+}
+
+// ======================= TAB 0: TOPOLOGY =======================
+const TAB0_STEPS = [
+  {
+    title: 'Общая структура кучи FibHeap',
+    metrics: [
+      { k: 'H.min', v: 'узел (4)', c: '#34d399' },
+      { k: 'H.n (всего узлов)', v: '5', c: '#f8fafc' },
+      { k: 't(H) / m(H)', v: 't = 2, m = 1', c: '#fbbf24' },
+      { k: 'Потенциал Φ(H)', v: '2 + 2·1 = 4', c: '#38bdf8' }
+    ],
+    explain: '<b>Фибоначчиева куча</b> — это лес корневых min-деревьев. Дескриптор <code>FibHeap</code> хранит всего два поля: указатель <code>min</code> на минимальный корень и счётчик <code>n</code>. Корни связаны в <b>циклический двусвязный список (ЦДС)</b>, а дети каждого узла — в свой собственный ЦДС.',
+    hlFields: [],
+    focusNode: '4',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += `<text x="20" y="26" fill="#94a3b8" font-size="12" font-weight="700">СПИСОК КОРНЕЙ (ЦДС, t = 2)</text>`;
+      // Root ring 4 <-> 9
+      s += drawBiLine(246, 115, 444, 115, '#38bdf8', 'arr-sky');
+      s += drawWrapArc(218, 92, 472, 92, 48, '#38bdf8', 'arr-sky', false, 'циклическое замыкание (4.left = 9, 9.right = 4)');
+      // Parent/child edges
+      s += `<line x1="212" y1="138" x2="152" y2="232" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-violet)"/>`;
+      s += `<line x1="158" y1="230" x2="216" y2="140" stroke="#64748b" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#arr-muted)"/>`;
+      s += `<line x1="286" y1="230" x2="228" y2="140" stroke="#64748b" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#arr-muted)"/>`;
+      // Child ring 12 <-> 19
+      s += drawBiLine(176, 255, 264, 255, '#38bdf8', 'arr-sky');
+      s += drawWrapArc(150, 282, 290, 282, 340, '#38bdf8', 'arr-sky', false, 'кольцо детей узла 4');
+      // Edge 9 -> 14
+      s += `<line x1="470" y1="140" x2="470" y2="229" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-violet)"/>`;
+      s += drawSelfLoop(470, 255, 24, '#38bdf8', 'arr-sky');
+      // Min ptr
+      s += drawMinPtr(220, 115, 'H.min');
+      // Nodes
+      s += drawNode(220, 115, 4, { isMin: true, deg: 2 });
+      s += drawNode(470, 115, 9, { deg: 1 });
+      s += drawNode(150, 255, 12, { deg: 0, marked: true });
+      s += drawNode(290, 255, 19, { deg: 0 });
+      s += drawNode(470, 255, 14, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Анатомия одного узла Node (7 обязательных полей)',
+    metrics: [
+      { k: 'Узел в фокусе', v: 'Node(key = 4)', c: '#34d399' },
+      { k: 'parent / child', v: 'null / → Node(12)', c: '#a78bfa' },
+      { k: 'left / right', v: '→ Node(9) / → Node(9)', c: '#38bdf8' },
+      { k: 'degree / mark', v: '2 / false (корень)', c: '#f8fafc' }
+    ],
+    explain: 'Каждый узел <code>Node</code> содержит <b>7 полей</b>: ключ <code>key</code>, указатели <code>parent</code>, <code>child</code> (только на <b>одного</b> произвольного ребёнка!), <code>left</code>, <code>right</code>, степень <code>degree</code> и булев флаг <code>mark</code>. На 64-битной платформе это ~48–56 байт на узел.',
+    hlFields: ['key', 'parent', 'child', 'left', 'right', 'degree', 'mark'],
+    focusNode: '4',
+    draw: () => {
+      let s = SVG_DEFS;
+      // Box schematic of Node(4)
+      s += `<rect x="205" y="75" width="270" height="240" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>`;
+      s += `<text x="340" y="102" text-anchor="middle" fill="#38bdf8" font-size="14" font-weight="700">struct Node (узел key = 4)</text>`;
+      const rows = [
+        ['key', '4', '#34d399'],
+        ['parent', 'nullptr (это корень)', '#a78bfa'],
+        ['child', '→ Node(12)  (1 из 2 детей)', '#a78bfa'],
+        ['left', '→ Node(9)  (сосед в ЦДС)', '#38bdf8'],
+        ['right', '→ Node(9)  (сосед в ЦДС)', '#38bdf8'],
+        ['degree', '2  (число прямых детей)', '#f8fafc'],
+        ['mark', 'false  (у корня всегда false)', '#fbbf24']
+      ];
+      rows.forEach((rw, i) => {
+        const ry = 114 + i * 27;
+        s += `<rect x="220" y="${ry}" width="240" height="22" rx="5" fill="#0f172a" stroke="#334155"/>`;
+        s += `<text x="230" y="${ry + 15}" fill="${rw[2]}" font-size="12" font-weight="700" font-family="monospace">${rw[0]}</text>`;
+        s += `<text x="305" y="${ry + 15}" fill="#e2e8f0" font-size="11.5">${rw[1]}</text>`;
+      });
+      // External pointer arrows
+      s += `<line x1="205" y1="206" x2="118" y2="206" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-sky)"/>`;
+      s += drawNode(85, 206, 9, { deg: 1, showMeta: false });
+      s += `<text x="85" y="246" text-anchor="middle" fill="#38bdf8" font-size="11">left → 9</text>`;
+
+      s += `<line x1="475" y1="233" x2="562" y2="233" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr-sky)"/>`;
+      s += drawNode(595, 233, 9, { deg: 1, showMeta: false });
+      s += `<text x="595" y="273" text-anchor="middle" fill="#38bdf8" font-size="11">right → 9</text>`;
+
+      s += `<line x1="340" y1="315" x2="340" y2="342" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-violet)"/>`;
+      s += `<text x="340" y="362" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="700">child → Node(12) ↔ Node(19)</text>`;
+      s += `<line x1="340" y1="75" x2="340" y2="42" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-violet)"/>`;
+      s += `<text x="340" y="32" text-anchor="middle" fill="#94a3b8" font-size="12">parent = nullptr</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Почему список корней — именно циклический двусвязный (ЦДС)',
+    metrics: [
+      { k: 'Вставка нового корня', v: 'Θ(1) (4 указателя)', c: '#34d399' },
+      { k: 'Удаление по Node*', v: 'Θ(1) (нужен left!)', c: '#38bdf8' },
+      { k: 'Склейка 2 списков', v: 'Θ(1) (ListSplice)', c: '#34d399' },
+      { k: 'Одиночный узел', v: 'x.left = x.right = x', c: '#fbbf24' }
+    ],
+    explain: '<b>Двусвязность</b> (<code>left</code> и <code>right</code>) необходима, чтобы удалять произвольный узел по его указателю за Θ(1) в <code>Cut</code> и <code>FibHeapLink</code>. <b>Цикличность</b> устраняет <code>head/tail</code> и проверки на <code>nullptr</code>: склейка двух колец выполняется по одному указателю на каждое кольцо за Θ(1).',
+    hlFields: ['left', 'right'],
+    focusNode: '4',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += `<text x="20" y="26" fill="#38bdf8" font-size="12.5" font-weight="700">КОЛЬЦО ИЗ 3 КОРНЕЙ (H.min служит точкой входа)</text>`;
+      s += drawBiLine(166, 130, 314, 130, '#38bdf8', 'arr-sky', false, 2.5);
+      s += drawBiLine(366, 130, 514, 130, '#38bdf8', 'arr-sky', false, 2.5);
+      s += drawWrapArc(140, 158, 540, 158, 245, '#38bdf8', 'arr-sky', false, '14.left = 23  и  23.right = 14 (нет nullptr!)');
+      s += drawMinPtr(340, 130, 'H.min');
+      s += drawNode(140, 130, 14, { deg: 0 });
+      s += drawNode(340, 130, 4, { isMin: true, deg: 2 });
+      s += drawNode(540, 130, 23, { deg: 1 });
+      // Bottom singleton box
+      s += `<rect x="145" y="265" width="390" height="105" rx="10" fill="#1e293b" stroke="#334155"/>`;
+      s += `<text x="340" y="286" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">Базовый случай: ЦДС из 1 узла (после 1-го Insert)</text>`;
+      s += drawSelfLoop(340, 326, 22, '#fbbf24', 'arr-amber');
+      s += drawNode(340, 326, 15, { isMin: true, deg: 0, r: 22, showMeta: false });
+      return s;
+    }
+  },
+  {
+    title: 'Список детей: один указатель child + родительские ссылки parent',
+    metrics: [
+      { k: 'Узел 4: child', v: '→ Node(12)', c: '#a78bfa' },
+      { k: 'Узел 4: degree', v: '2 (длина кольца детей)', c: '#38bdf8' },
+      { k: '12.parent, 19.parent', v: 'оба → Node(4)', c: '#a78bfa' },
+      { k: 'Порядок детей', v: 'произвольный', c: '#94a3b8' }
+    ],
+    explain: 'Родитель хранит указатель <code>child</code> <b>только на одного произвольного ребёнка</b> (здесь <code>4.child → 12</code>), а все дети образуют собственный ЦДС (<code>12 ↔ 19 ↔ 12</code>). При этом <b>каждый</b> ребёнок хранит <code>parent → 4</code> (это нужно для подъёма вверх в <code>DecreaseKey</code> / <code>CascadingCut</code>).',
+    hlFields: ['parent', 'child', 'degree'],
+    focusNode: '12',
+    draw: () => {
+      let s = SVG_DEFS;
+      // Node 4 at top
+      s += drawNode(340, 90, 4, { isMin: true, deg: 2, highlight: '#a78bfa' });
+      // child pointer from 4 to 12
+      s += `<path d="M 320 112 Q 250 155 215 212" fill="none" stroke="#a78bfa" stroke-width="2.8" marker-end="url(#arr-violet)"/>`;
+      s += `<text x="225" y="156" fill="#a78bfa" font-size="12" font-weight="700">4.child</text>`;
+      // parent pointers up from 12 and 19
+      s += `<path d="M 232 222 Q 290 175 330 116" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arr-green)"/>`;
+      s += `<text x="302" y="182" fill="#34d399" font-size="11" font-weight="600">12.parent</text>`;
+      s += `<path d="M 458 220 Q 410 165 358 112" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arr-green)"/>`;
+      s += `<text x="435" y="162" fill="#34d399" font-size="11" font-weight="600">19.parent</text>`;
+      // Child ring 12 <-> 19
+      s += drawBiLine(238, 240, 442, 240, '#38bdf8', 'arr-sky', false, 2.5);
+      s += drawWrapArc(210, 268, 470, 268, 345, '#38bdf8', 'arr-sky', false, 'ЦДС детей узла 4 (12 ↔ 19 ↔ 12)');
+      s += drawNode(210, 240, 12, { deg: 0, marked: true });
+      s += drawNode(470, 240, 19, { deg: 0 });
+      s += `<text x="340" y="366" text-anchor="middle" fill="#94a3b8" font-size="11.5">Свойство min-кучи: 4 ≤ 12 и 4 ≤ 19 (порядок между братьями 12 и 19 не регламентирован)</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Инвариант флага mark и смысл потенциала Φ(H) = t(H) + 2m(H)',
+    metrics: [
+      { k: 'Узел 12: mark', v: 'true (потерял 1 ребёнка)', c: '#fbbf24' },
+      { k: 'Корни (4, 9): mark', v: 'всегда false!', c: '#34d399' },
+      { k: 'Цена корня в Φ', v: '+1 единица', c: '#38bdf8' },
+      { k: 'Цена mark=true в Φ', v: '+2 единицы', c: '#fbbf24' }
+    ],
+    explain: '<b>Инвариант <code>mark</code>:</b> не-корневой узел (как <code>12</code>) получает <code>mark = true</code>, потеряв <b>первого</b> ребёнка после подвешивания. При потере <b>второго</b> ребёнка он немедленно отрезается в корень (со сбросом <code>mark = false</code>). В потенциале <code>Φ(H) = t(H) + 2m(H)</code> каждый корень несёт <b>1 монетку</b> (для <code>Consolidate</code>), а каждый помеченный узел — <b>2 монетки</b> (1 на работу каскадного среза + 1 на превращение в корень!).',
+    hlFields: ['mark'],
+    focusNode: '12',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawBiLine(246, 115, 444, 115, '#38bdf8', 'arr-sky');
+      s += drawWrapArc(218, 92, 472, 92, 48, '#38bdf8', 'arr-sky');
+      s += `<line x1="212" y1="138" x2="152" y2="232" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-violet)"/>`;
+      s += `<line x1="286" y1="230" x2="228" y2="140" stroke="#64748b" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#arr-muted)"/>`;
+      s += drawBiLine(176, 255, 264, 255, '#38bdf8', 'arr-sky');
+      s += `<line x1="470" y1="140" x2="470" y2="229" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-violet)"/>`;
+      s += drawMinPtr(220, 115, 'H.min');
+      s += drawNode(220, 115, 4, { isMin: true, deg: 2 });
+      s += drawNode(470, 115, 9, { deg: 1 });
+      s += drawNode(150, 255, 12, { deg: 0, marked: true, highlight: '#fbbf24' });
+      s += drawNode(290, 255, 19, { deg: 0 });
+      s += drawNode(470, 255, 14, { deg: 0 });
+      // Coin badges
+      s += `<rect x="246" y="74" width="60" height="20" rx="10" fill="#0284c7"/><text x="276" y="88" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">+1 (t)</text>`;
+      s += `<rect x="496" y="74" width="60" height="20" rx="10" fill="#0284c7"/><text x="526" y="88" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">+1 (t)</text>`;
+      s += `<rect x="55" y="244" width="66" height="22" rx="10" fill="#d97706"/><text x="88" y="259" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">+2 (2m)</text>`;
+      s += `<rect x="165" y="330" width="350" height="36" rx="8" fill="#1e293b" stroke="#fbbf24"/>`;
+      s += `<text x="340" y="353" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="700">Φ(H) = t(H) + 2·m(H) = 2 + 2·1 = 4 ≥ 0</text>`;
+      return s;
+    }
+  }
+];
+
+// ======================= TAB 1: INSERT & GETMIN =======================
+const INSERT_CODE = [
+  'Функция Insert(H, key) -> Node*:',
+  '  x = Node(key, deg=0, parent=null, child=null, mark=false)',
+  '  x.left = x;  x.right = x',
+  '  if H.min == nullptr:',
+  '    H.min = x',
+  '  else:',
+  '    ListInsert(H.min, x)      // 4 перепривязки в ЦДС',
+  '    if x.key < H.min.key:',
+  '      H.min = x',
+  '  H.n = H.n + 1;  return x'
+];
+const GETMIN_CODE = [
+  'Функция GetMin(H) -> Node*:',
+  '  if H.min == nullptr: ошибка("Куча пуста")',
+  '  return H.min                // Θ(1), ΔΦ = 0'
+];
+
+const TAB1_STEPS = [
+  {
+    title: 'Шаг 0: Пустая куча H = MakeHeap()',
+    metrics: [
+      { k: 'H.min / H.n', v: 'nullptr / 0', c: '#94a3b8' },
+      { k: 't(H) / m(H)', v: '0 / 0', c: '#38bdf8' },
+      { k: 'Φ(H) / ΔΦ', v: '0 / —', c: '#34d399' },
+      { k: 'Реальная / Учётная', v: 'O(1) / O*(1)', c: '#fbbf24' }
+    ],
+    code: INSERT_CODE, hl: {},
+    explain: 'Исходное состояние после <code>MakeHeap()</code>: список корней пуст, <code>H.min = nullptr</code>, <code>H.n = 0</code>. Проверяем базовую аксиому метода потенциалов: <b>Φ(H₀) = 0 + 2·0 = 0</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += `<rect x="210" y="140" width="260" height="100" rx="14" fill="#1e293b" stroke="#475569" stroke-dasharray="6 4" stroke-width="2"/>`;
+      s += `<text x="340" y="185" text-anchor="middle" fill="#94a3b8" font-size="15" font-weight="700">Куча H пуста</text>`;
+      s += `<text x="340" y="210" text-anchor="middle" fill="#64748b" font-size="12">H.min = nullptr,  H.n = 0,  Φ(H) = 0</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 1: Insert(H, 15) — вставка в пустую кучу',
+    metrics: [
+      { k: 'H.min / H.n', v: '15 / 1', c: '#34d399' },
+      { k: 't(H) / m(H)', v: '1 / 0', c: '#38bdf8' },
+      { k: 'Φ(H) / ΔΦ', v: '1 / +1', c: '#fbbf24' },
+      { k: 'Учётная a = c + ΔΦ', v: 'O(1) + 1 = O*(1)', c: '#34d399' }
+    ],
+    code: INSERT_CODE, hl: { 1: 'hl', 2: 'hl', 3: 'hl', 4: 'hl-green', 9: 'hl' },
+    explain: 'Создаём одиночный узел <code>15</code> с петлями <code>15.left = 15</code>, <code>15.right = 15</code> и <code>mark = false</code>. Так как <code>H.min == nullptr</code>, сразу ставим <code>H.min = 15</code> и <code>H.n = 1</code>. Число деревьев выросло на 1 → <b>ΔΦ = +1</b> (отложена 1 монетка на будущий <code>Consolidate</code>).',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawSelfLoop(340, 195, 26, '#38bdf8', 'arr-sky');
+      s += drawMinPtr(340, 195, 'H.min');
+      s += drawNode(340, 195, 15, { isMin: true, deg: 0, r: 26 });
+      s += `<text x="340" y="310" text-anchor="middle" fill="#34d399" font-size="12.5" font-weight="600">Новый узел замкнут сам на себя: 15.left = 15, 15.right = 15</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 2: Insert(H, 7) — подготовка вставки в кольцо (4 указателя)',
+    metrics: [
+      { k: 'Вставляем узел', v: 'x = Node(7)', c: '#38bdf8' },
+      { k: 'Разрываемая связь', v: '15.right (= 15)', c: '#fb7185' },
+      { k: 'Сравнение', v: '7 < 15 → обновим min', c: '#34d399' },
+      { k: 'Время вставки', v: 'Θ(1) худшее', c: '#fbbf24' }
+    ],
+    code: INSERT_CODE, hl: { 5: 'hl', 6: 'hl-amber' },
+    explain: 'Чтобы вставить узел <code>x = 7</code> справа от <code>a = H.min = 15</code>, сохраняем <code>a_right = a.right = 15</code> и разрываем петлю <code>(15 ↔ 15)</code>, чтобы вклеить <code>7</code> между <code>15</code> и <code>a_right</code>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawSelfLoop(230, 185, 24, '#fb7185', 'arr-rose');
+      s += drawMinPtr(230, 185, 'H.min');
+      s += drawNode(230, 185, 15, { isMin: true, deg: 0 });
+      // Incoming node 7
+      s += drawNode(470, 185, 7, { deg: 0, highlight: '#fbbf24' });
+      s += `<text x="470" y="145" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">Новый узел x = 7</text>`;
+      s += `<path d="M 442 185 L 330 185" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>`;
+      s += `<text x="340" y="310" text-anchor="middle" fill="#fb7185" font-size="12">Разрываем (15 → 15) и делаем 4 перепривязки: 7.L=15, 7.R=15, 15.R=7, 15.L=7</text>`;
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 3: Insert(H, 7) — 4 перепривязки и обновление H.min = 7',
+    metrics: [
+      { k: 'H.min / H.n', v: '7 / 2', c: '#34d399' },
+      { k: 't(H) / m(H)', v: '2 / 0', c: '#38bdf8' },
+      { k: 'Φ(H) / ΔΦ', v: '2 / +1', c: '#fbbf24' },
+      { k: 'Учётная a', v: 'O(1) + 1 = O*(1)', c: '#34d399' }
+    ],
+    code: INSERT_CODE, hl: { 6: 'hl-green', 7: 'hl', 8: 'hl-green', 9: 'hl' },
+    explain: 'Четыре перепривязки сформировали 2-элементное кольцо <code>15 ↔ 7 ↔ 15</code>. Проверка <code>7 &lt; 15</code> истинна → <code>H.min</code> переезжает на <code>7</code>! Заметьте: оба корня имеют степень 0 — в фибоначчиевой куче <b>никакого склеивания при Insert нет</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawBiLine(246, 185, 434, 185, '#34d399', 'arr-green', false, 2.5);
+      s += drawWrapArc(220, 212, 460, 212, 290, '#34d399', 'arr-green', false, '15.left = 7  и  7.right = 15');
+      s += drawMinPtr(460, 185, 'H.min (обновлён!)');
+      s += drawNode(220, 185, 15, { deg: 0 });
+      s += drawNode(460, 185, 7, { isMin: true, deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 4: Insert(H, 23) — разрыв ребра (7 ↔ 15) и вклейка 23',
+    metrics: [
+      { k: 'a / a_right', v: '7 / 15', c: '#38bdf8' },
+      { k: 'Вставляем', v: 'x = 23 между 7 и 15', c: '#fbbf24' },
+      { k: 'Сравнение', v: '23 < 7? Нет → min=7', c: '#94a3b8' },
+      { k: 'ΔΦ', v: '+1 (t: 2 → 3)', c: '#fbbf24' }
+    ],
+    code: INSERT_CODE, hl: { 6: 'hl-amber', 7: 'hl' },
+    explain: 'Вставляем <code>23</code> справа от <code>H.min = 7</code> (между <code>7</code> и <code>7.right = 15</code>). Разрываем верхнее ребро <code>7 ↔ 15</code> и ставим 4 новых указателя: <code>23.left=7</code>, <code>23.right=15</code>, <code>7.right=23</code>, <code>15.left=23</code>. Так как <code>23 ≥ 7</code>, <code>H.min</code> не меняется.',
+    draw: () => {
+      let s = SVG_DEFS;
+      // Old broken edge dashed rose
+      s += drawBiLine(176, 185, 504, 185, '#fb7185', 'arr-rose', true, 1.8);
+      s += `<text x="340" y="177" text-anchor="middle" fill="#fb7185" font-size="11">разрываем старую связь (7 ↔ 15)</text>`;
+      // New links via 23
+      s += drawBiLine(172, 168, 315, 122, '#34d399', 'arr-green', false, 2.4);
+      s += drawBiLine(365, 122, 508, 168, '#34d399', 'arr-green', false, 2.4);
+      // Bottom untouched wrap link 15.right = 7, 7.left = 15
+      s += drawWrapArc(150, 212, 530, 212, 305, '#38bdf8', 'arr-sky', false, 'нижняя связь (15.right = 7, 7.left = 15) не тронута');
+      s += drawMinPtr(150, 185, 'H.min');
+      s += drawNode(150, 185, 7, { isMin: true, deg: 0 });
+      s += drawNode(340, 115, 23, { deg: 0, highlight: '#fbbf24' });
+      s += drawNode(530, 185, 15, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 5: Insert(H, 23) завершён — чистое кольцо из 3 корней',
+    metrics: [
+      { k: 'H.min / H.n', v: '7 / 3', c: '#34d399' },
+      { k: 't(H) / m(H)', v: '3 / 0', c: '#38bdf8' },
+      { k: 'Φ(H) / ΔΦ', v: '3 / +1', c: '#fbbf24' },
+      { k: 'Время 3 вставок', v: '3·Θ(1), Φ = 3', c: '#34d399' }
+    ],
+    code: INSERT_CODE, hl: { 9: 'hl-green' },
+    explain: 'Список корней стал кольцом <code>7 ↔ 23 ↔ 15 ↔ 7</code> длины <code>t(H) = 3</code>. Ни один узел не помечен (<code>m(H) = 0</code>), потенциал <code>Φ(H) = 3</code>. Все 3 дерева имеют степень 0 — консолидация отложена до первого <code>ExtractMin</code>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawBiLine(176, 175, 314, 175, '#38bdf8', 'arr-sky', false, 2.4);
+      s += drawBiLine(366, 175, 504, 175, '#38bdf8', 'arr-sky', false, 2.4);
+      s += drawWrapArc(150, 202, 530, 202, 295, '#38bdf8', 'arr-sky', false, 'кольцо корней: 7 ↔ 23 ↔ 15 ↔ 7');
+      s += drawMinPtr(150, 175, 'H.min');
+      s += drawNode(150, 175, 7, { isMin: true, deg: 0 });
+      s += drawNode(340, 175, 23, { deg: 0 });
+      s += drawNode(530, 175, 15, { deg: 0 });
+      return s;
+    }
+  },
+  {
+    title: 'Шаг 6: GetMin(H) — чтение минимума за Θ(1) при ΔΦ = 0',
+    metrics: [
+      { k: 'Результат GetMin', v: 'H.min → key = 7', c: '#34d399' },
+      { k: 't(H) / m(H)', v: '3 / 0 (без изм.)', c: '#38bdf8' },
+      { k: 'Φ(H) / ΔΦ', v: '3 / 0', c: '#34d399' },
+      { k: 'Реальная / Учётная', v: 'Θ(1) / O*(1)', c: '#34d399' }
+    ],
+    code: GETMIN_CODE, hl: { 2: 'hl-green' },
+    explain: '<code>GetMin(H)</code> просто возвращает <code>H.min</code> (узел с ключом <code>7</code>) за одно разыменование указателя. Никакие поля не меняются: <code>t(H)</code> и <code>m(H)</code> постоянны, значит <b>ΔΦ = 0</b>, а худшая и амортизированная стоимости равны <b>Θ(1)</b>.',
+    draw: () => {
+      let s = SVG_DEFS;
+      s += drawBiLine(176, 175, 314, 175, '#38bdf8', 'arr-sky', false, 2);
+      s += drawBiLine(366, 175, 504, 175, '#38bdf8', 'arr-sky', false, 2);
+      s += drawWrapArc(150, 202, 530, 202, 295, '#38bdf8', 'arr-sky');
+      s += drawMinPtr(150, 175, 'H.min → return 7!');
+      s += drawNode(150, 175, 7, { isMin: true, deg: 0, highlight: '#34d399' });
+      s += drawNode(340, 175, 23, { deg: 0 });
+      s += drawNode(530, 175, 15, { deg: 0 });
+      s += `<rect x="200" y="318" width="280" height="38" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>`;
+      s += `<text x="340" y="342" text-anchor="middle" fill="#6ee7b7" font-size="13.5" font-weight="700">GetMin(H) вернул 7 за Θ(1), ΔΦ = 0</text>`;
+      return s;
+    }
+  }
+];
+
+// ======================= TAB 2: MERGE(H1, H2) =======================
+const MERGE_CODE = [
+  'Функция Merge(H1, H2) -> FibHeap:',
+  '  // H1, H2 непусты и дизъюнктны (H1 ∩ H2 = ∅)',
+  '  a = H1.min;  b = H2.min',
+  '  a_right = a.right;  b_left = b.left',
+  '  a.right = b;           // перепривязка 1',
+  '  b.left  = a;           // перепривязка 2',
+  '  b_left.right = a_right // перепривязка 3',
+  '  a_right.left = b_left  // перепривязка 4',
+  '  H.min = (a.key <= b.key) ? a : b',
+  '  H.n   = H1.n + H2.n;  обнулить(H1, H2);  return H'
+];
+
+function drawMergeBaseTrees(opts = {}) {
+  let s = SVG_DEFS;
+  // Left heap H1 roots: 7 (x=105, y=135), 23 (x=200, y=135), 15 (x=295, y=135)
+  // Right heap H2 roots: 4 (x=430, y=135) with children 12* (x=395, y=245), 19 (x=465, y=245), and 11 (x=575, y=135)
+  if (opts.showBoxes) {
+    s += `<rect x="42" y="38" width="295" height="295" rx="12" fill="none" stroke="#38bdf8" stroke-dasharray="5 4" opacity="0.55"/>`;
+    s += `<text x="60" y="58" fill="#38bdf8" font-size="12" font-weight="700">Куча H₁ (n₁=3, t₁=3, m₁=0, Φ₁=3)</text>`;
+    s += `<rect x="355" y="38" width="285" height="295" rx="12" fill="none" stroke="#a78bfa" stroke-dasharray="5 4" opacity="0.55"/>`;
+    s += `<text x="372" y="58" fill="#a78bfa" font-size="12" font-weight="700">Куча H₂ (n₂=4, t₂=2, m₂=1, Φ₂=4)</text>`;
+  }
+
+  // Internal unchanged root links in H1: 23 <-> 15, and wrap 15 <-> 7
+  s += drawBiLine(225, 135, 270, 135, '#38bdf8', 'arr-sky');
+  s += drawWrapArc(105, 165, 295, 165, 240, '#38bdf8', 'arr-sky');
+
+  // Internal unchanged root link in H2: 4 <-> 11
+  s += drawBiLine(455, 135, 550, 135, '#a78bfa', 'arr-violet');
+
+  // Children of 4: 12* <-> 19
+  s += `<line x1="420" y1="158" x2="399" y2="220" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arr-violet)"/>`;
+  s += `<line x1="440" y1="158" x2="461" y2="220" stroke="#64748b" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+  s += drawBiLine(420, 245, 442, 245, '#64748b', 'arr-muted');
+
+  // Edge (7 <-> 23) — either intact, breaking, or broken
+  if (opts.edgeA === 'intact') {
+    s += drawBiLine(130, 135, 175, 135, '#38bdf8', 'arr-sky');
+  } else if (opts.edgeA === 'break') {
+    s += drawBiLine(130, 135, 175, 135, '#fb7185', 'arr-rose', true, 2.5);
+    s += `<text x="152" y="122" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">✕ разрыв</text>`;
+  }
+
+  // Edge (11 <-> 4 wrap in H2) — either intact, breaking, or broken
+  if (opts.edgeB === 'intact') {
+    s += drawWrapArc(430, 110, 575, 110, 72, '#a78bfa', 'arr-violet');
+  } else if (opts.edgeB === 'break') {
+    s += drawWrapArc(430, 110, 575, 110, 72, '#fb7185', 'arr-rose', true, '✕ разрыв (11 ↔ 4)');
+  }
+
+  // New cross link 1: 7 <-> 4
+  if (opts.newLink1) {
+    s += `<path d="M 118 111 Q 270 42 418 111" fill="none" stroke="#34d399" stroke-width="2.8" marker-start="url(#arr-green)" marker-end="url(#arr-green)"/>`;
+    s += `<text x="270" y="68" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="700">7.right = 4  и  4.left = 7</text>`;
+  }
+
+  // New cross link 2: 11 <-> 23
+  if (opts.newLink2) {
+    s += `<path d="M 200 165 C 200 355, 575 355, 575 165" fill="none" stroke="#fbbf24" stroke-width="2.8" marker-start="url(#arr-amber)" marker-end="url(#arr-amber)"/>`;
+    s += `<text x="388" y="346" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="700">11.right = 23  и  23.left = 11</text>`;
+  }
+
+  // Min pointers
+  if (opts.minMode === 'both') {
+    s += drawMinPtr(105, 135, 'H₁.min');
+    s += drawMinPtr(430, 135, 'H₂.min');
+  } else if (opts.minMode === 'final') {
+    s += drawMinPtr(430, 135, 'H.min = 4');
+  }
+
+  // Labels a, a_right, b, b_left
+  if (opts.showVars) {
+    s += `<text x="105" y="196" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">a</text>`;
+    s += `<text x="200" y="196" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">a_right</text>`;
+    s += `<text x="430" y="196" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">b</text>`;
+    s += `<text x="575" y="196" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">b_left</text>`;
+  }
+
+  // Nodes
+  s += drawNode(105, 135, 7, { isMin: opts.minMode === 'both', deg: 0, r: 22, highlight: opts.hlA });
+  s += drawNode(200, 135, 23, { deg: 0, r: 22, highlight: opts.hlAR });
+  s += drawNode(295, 135, 15, { deg: 0, r: 22 });
+
+  s += drawNode(430, 135, 4, { isMin: true, deg: 2, r: 22, highlight: opts.hlB });
+  s += drawNode(575, 135, 11, { deg: 0, r: 22, highlight: opts.hlBL });
+  s += drawNode(395, 245, 12, { deg: 0, marked: true, r: 20 });
+  s += drawNode(465, 245, 19, { deg: 0, r: 20 });
+  return s;
+}
+
+const TAB2_STEPS = [
+  {
+    title: 'Шаг 0: Две независимые кучи H₁ и H₂ перед Merge',
+    metrics: [
+      { k: 'Φ(H₁) = t₁ + 2m₁', v: '3 + 2·0 = 3', c: '#38bdf8' },
+      { k: 'Φ(H₂) = t₂ + 2m₂', v: '2 + 2·1 = 4', c: '#a78bfa' },
+      { k: 'Φ(системы) = Φ₁+Φ₂', v: '3 + 4 = 7', c: '#fbbf24' },
+      { k: 'Узлов n₁ + n₂', v: '3 + 4 = 7', c: '#f8fafc' }
+    ],
+    code: MERGE_CODE, hl: { 0: 'hl', 1: 'hl' },
+    explain: 'В системе две дизъюнктные кучи: <code>H₁</code> (кольцо <code>7 ↔ 23 ↔ 15</code>, <code>Φ₁ = 3</code>) и <code>H₂</code> (кольцо <code>4 ↔ 11</code>, причём у корня <code>4</code> есть помеченный ребёнок <code>12★</code>, <code>Φ₂ = 2 + 2·1 = 4</code>). Общий потенциал системы: <b>Φ(S) = Φ(H₁) + Φ(H₂) = 7</b>.',
+    draw: () => drawMergeBaseTrees({ showBoxes: true, edgeA: 'intact', edgeB: 'intact', minMode: 'both' })
+  },
+  {
+    title: 'Шаг 1: Фиксируем 4 опорных узла и 2 разрываемых ребра',
+    metrics: [
+      { k: 'a / a_right', v: '7 / 23', c: '#34d399' },
+      { k: 'b / b_left', v: '4 / 11', c: '#fbbf24' },
+      { k: 'Разрываем рёбра', v: '(7↔23) и (11↔4)', c: '#fb7185' },
+      { k: 'Слияние деревьев?', v: 'НЕТ! (лениво)', c: '#38bdf8' }
+    ],
+    code: MERGE_CODE, hl: { 2: 'hl', 3: 'hl-amber' },
+    explain: 'Запоминаем <code>a = H₁.min = 7</code>, <code>a_right = 7.right = 23</code>, <code>b = H₂.min = 4</code>, <code>b_left = 4.left = 11</code>. Разрываем ровно по одному ребру в каждом кольце: <code>(7 ↔ 23)</code> в H₁ и <code>(11 ↔ 4)</code> в H₂.',
+    draw: () => drawMergeBaseTrees({ showBoxes: true, edgeA: 'break', edgeB: 'break', minMode: 'both', showVars: true, hlA: '#34d399', hlB: '#34d399', hlAR: '#fbbf24', hlBL: '#fbbf24' })
+  },
+  {
+    title: 'Шаг 2: Перепривязки #1 и #2 — соединяем a (7) с b (4)',
+    metrics: [
+      { k: 'Перепривязка #1', v: '7.right = 4', c: '#34d399' },
+      { k: 'Перепривязка #2', v: '4.left = 7', c: '#34d399' },
+      { k: 'Осталось', v: 'замкнуть (11 ↔ 23)', c: '#fbbf24' },
+      { k: 'Работа', v: '2 присваивания', c: '#f8fafc' }
+    ],
+    code: MERGE_CODE, hl: { 4: 'hl-green', 5: 'hl-green' },
+    explain: 'Сшиваем первую пару свободных концов: <code>a.right = b</code> (<code>7.right = 4</code>) и <code>b.left = a</code> (<code>4.left = 7</code>). Теперь при движении направо от <code>7</code> мы попадаем в кольцо H₂ (<code>7 → 4 → 11</code>).',
+    draw: () => drawMergeBaseTrees({ edgeA: 'gone', edgeB: 'gone', newLink1: true, minMode: 'both', showVars: true, hlA: '#34d399', hlB: '#34d399' })
+  },
+  {
+    title: 'Шаг 3: Перепривязки #3 и #4 — замыкаем b_left (11) с a_right (23)',
+    metrics: [
+      { k: 'Перепривязка #3', v: '11.right = 23', c: '#fbbf24' },
+      { k: 'Перепривязка #4', v: '23.left = 11', c: '#fbbf24' },
+      { k: 'Новое кольцо', v: '7↔4↔11↔23↔15↔7', c: '#34d399' },
+      { k: 'Сложность ListSplice', v: 'строго Θ(1)!', c: '#34d399' }
+    ],
+    code: MERGE_CODE, hl: { 6: 'hl-amber', 7: 'hl-amber' },
+    explain: 'Сшиваем вторую пару концов: <code>b_left.right = a_right</code> (<code>11.right = 23</code>) и <code>a_right.left = b_left</code> (<code>23.left = 11</code>). Два кольца превратились в <b>единый корректный ЦДС</b> из 5 корней!',
+    draw: () => drawMergeBaseTrees({ edgeA: 'gone', edgeB: 'gone', newLink1: true, newLink2: true, minMode: 'both', showVars: true, hlAR: '#fbbf24', hlBL: '#fbbf24' })
+  },
+  {
+    title: 'Шаг 4: Выбор нового H.min и обновление H.n',
+    metrics: [
+      { k: 'Сравнение минимумов', v: '4 < 7 ⇒ H.min = 4', c: '#34d399' },
+      { k: 'Размер H.n', v: '3 + 4 = 7', c: '#38bdf8' },
+      { k: 'H₁, H₂ после Merge', v: 'обнулены (destruct)', c: '#fb7185' },
+      { k: 'ΔΦ', v: '7 − (3 + 4) = 0!', c: '#34d399' }
+    ],
+    code: MERGE_CODE, hl: { 8: 'hl-green', 9: 'hl-green' },
+    explain: 'Сравниваем <code>H₁.min.key = 7</code> и <code>H₂.min.key = 4</code>: минимум — узел <code>4</code>, назначаем <code>H.min = 4</code> и <code>H.n = 3 + 4 = 7</code>. Исходные дескрипторы <code>H₁, H₂</code> обнуляются, чтобы избежать двойного владения.',
+    draw: () => drawMergeBaseTrees({ edgeA: 'gone', edgeB: 'gone', newLink1: true, newLink2: true, minMode: 'final' })
+  },
+  {
+    title: 'Шаг 5: Итоговая куча H — единое кольцо и баланс потенциала ΔΦ = 0',
+    metrics: [
+      { k: 't(H) / m(H)', v: '5 / 1 (как t₁+t₂, m₁+m₂)', c: '#38bdf8' },
+      { k: 'Φ(H) = t + 2m', v: '5 + 2·1 = 7', c: '#fbbf24' },
+      { k: 'ΔΦ = Φ(H) − (Φ₁+Φ₂)', v: '7 − 7 = 0', c: '#34d399' },
+      { k: 'Учётная a_Merge', v: 'Θ(1) + 0 = O*(1)', c: '#34d399' }
+    ],
+    code: MERGE_CODE, hl: {},
+    explain: '<b>Итог:</b> в едином кольце <code>4 ↔ 11 ↔ 23 ↔ 15 ↔ 7 ↔ 4</code> ровно <code>t(H) = t₁ + t₂ = 5</code> деревьев и <code>m(H) = m₁ + m₂ = 1</code> помеченный узел (<code>12★</code>). Потенциал системы <b>не изменился</b> (<code>ΔΦ = 0</code>), значит и худшее, и амортизированное время <code>Merge</code> равно <b>Θ(1)</b>!',
+    draw: () => {
+      let s = SVG_DEFS;
+      const xs = [90, 215, 340, 465, 590];
+      const keys = [4, 11, 23, 15, 7];
+      const degs = [2, 0, 0, 0, 0];
+      // Horizontal bi-links
+      for (let i = 0; i < 4; i++) {
+        s += drawBiLine(xs[i] + 24, 130, xs[i + 1] - 24, 130, '#38bdf8', 'arr-sky', false, 2.4);
+      }
+      s += drawWrapArc(xs[0], 103, xs[4], 103, 44, '#38bdf8', 'arr-sky', false, 'единое кольцо корней длины t(H) = 5');
+      // Children of 4
+      s += `<line x1="80" y1="154" x2="62" y2="230" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-violet)"/>`;
+      s += `<line x1="100" y1="154" x2="128" y2="230" stroke="#64748b" stroke-width="1.4" stroke-dasharray="3 3"/>`;
+      s += drawBiLine(82, 252, 110, 252, '#38bdf8', 'arr-sky');
+      s += drawMinPtr(xs[0], 130, 'H.min');
+      for (let i = 0; i < 5; i++) {
+        s += drawNode(xs[i], 130, keys[i], { isMin: i === 0, deg: degs[i], r: 22 });
+      }
+      s += drawNode(60, 252, 12, { deg: 0, marked: true, r: 20 });
+      s += drawNode(132, 252, 19, { deg: 0, r: 20 });
+      s += `<rect x="215" y="245" width="420" height="82" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.6"/>`;
+      s += `<text x="425" y="272" text-anchor="middle" fill="#34d399" font-size="13" font-weight="700">Проверка потенциала системы для Merge:</text>`;
+      s += `<text x="425" y="294" text-anchor="middle" fill="#e2e8f0" font-size="12">До: Φ(H₁) + Φ(H₂) = 3 + (2 + 2·1) = 7</text>`;
+      s += `<text x="425" y="314" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="700">После: Φ(H) = 5 + 2·1 = 7  ⇒  ΔΦ = 0  ⇒  a = Θ(1)</text>`;
+      return s;
+    }
+  }
+];
+
+const ALL_TABS = [
+  { steps: TAB0_STEPS, sideTitle: 'Поля узла Node и потенциал Φ(H)' },
+  { steps: TAB1_STEPS, sideTitle: 'Псевдокод Insert / GetMin и Φ(H)' },
+  { steps: TAB2_STEPS, sideTitle: 'Псевдокод Merge (ListSplice) и ΔΦ' }
+];
+
+const NODE_FIELDS_TABLE = [
+  { f: 'key', desc: 'Приоритет (ключ элемента)' },
+  { f: 'parent', desc: 'Родитель (nullptr у корней)' },
+  { f: 'child', desc: '1 произвольный ребёнок (nullptr у листа)' },
+  { f: 'left', desc: 'Левый брат в ЦДС (никогда не null)' },
+  { f: 'right', desc: 'Правый брат в ЦДС (никогда не null)' },
+  { f: 'degree', desc: 'Число непосредственных детей' },
+  { f: 'mark', desc: 'Терял ли 1 ребёнка после подвешивания' }
+];
+
+let curTab = 0;
+let step = 0;
+
+function maxStep() {
+  return ALL_TABS[curTab].steps.length - 1;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function render() {
+  const tab = ALL_TABS[curTab];
+  const st = tab.steps[step];
+  const total = tab.steps.length;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === total - 1;
+  document.getElementById('btnLast').disabled = step === total - 1;
+
+  document.getElementById('sceneTitle').textContent = st.title;
+  document.getElementById('sideTitle').textContent = tab.sideTitle;
+  document.getElementById('canvas').innerHTML = st.draw();
+  document.getElementById('explainBox').innerHTML = st.explain;
+
+  document.getElementById('metricsBox').innerHTML = st.metrics.map(m => `
+    <div class="metric">
+      <div class="k">${m.k}</div>
+      <div class="v" style="color:${m.c || '#f8fafc'}">${m.v}</div>
+    </div>
+  `).join('');
+
+  if (curTab === 0) {
+    const hlSet = new Set(st.hlFields || []);
+    document.getElementById('extraPanel').innerHTML = `
+      <table class="field-table">
+        <thead><tr><th>Поле</th><th>Роль в структуре</th></tr></thead>
+        <tbody>
+          ${NODE_FIELDS_TABLE.map(r => `<tr class="${hlSet.has(r.f) ? 'hl' : ''}"><td><code>${r.f}</code></td><td>${r.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  } else {
+    document.getElementById('extraPanel').innerHTML = renderCode(st.code, st.hl);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

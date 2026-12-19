@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05. Факторизация и функция Эйлера φ(n) — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: var(--accent); }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .custom-box { display: flex; gap: 6px; align-items: center; margin-left: auto; background: var(--panel); border: 1px solid var(--border); padding: 4px 8px; border-radius: 8px; }
+  .custom-box label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .custom-box input { width: 92px; background: #0b1220; border: 1px solid var(--border); color: #f8fafc; padding: 4px 8px; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } .custom-box { margin-left: 0; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (max-width: 600px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.08rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, monospace; }
+  .metric.hi { border-color: var(--amber); background: #2d1c06; }
+  .metric.ok { border-color: var(--green); background: #063529; }
+  .metric.bad { border-color: var(--rose); background: #3b0a18; }
+  .box { background: #0b1220; border: 1px solid var(--border); border-radius: 9px; padding: 12px; margin-bottom: 12px; }
+  .box-title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; font-weight: 700; }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: ui-monospace, monospace; }
+  .pill { padding: 5px 10px; border-radius: 7px; font-weight: 700; font-size: 0.9rem; border: 1.5px solid var(--border); background: #1e293b; }
+  .pill.cur { border-color: var(--amber); background: #422006; color: #fef3c7; }
+  .pill.prime { border-color: var(--green); background: #064e3b; color: #d1fae5; }
+  .pill.tail { border-color: var(--violet); background: #2e1065; color: #ede9fe; }
+  .pill.skip { border-color: var(--rose); background: #4c0519; color: #ffe4e6; }
+  .arrow { color: var(--muted); font-size: 0.82rem; font-weight: 700; }
+  .factors-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; font-family: ui-monospace, monospace; font-size: 1rem; }
+  .phi-track { background: #1e293b; border: 1px solid var(--border); border-radius: 8px; height: 26px; overflow: hidden; margin: 8px 0 6px; position: relative; }
+  .phi-fill { height: 100%; background: linear-gradient(90deg, #0284c7, #34d399); transition: width 0.35s ease; }
+  .phi-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.82rem; font-weight: 700; color: #f8fafc; text-shadow: 0 1px 2px #000; }
+  .phi-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: ui-monospace, monospace; font-size: 0.86rem; margin-top: 6px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; font-size: 0.92rem; }
+  .explain.warn { border-left-color: var(--amber); }
+  .explain.done { border-left-color: var(--green); }
+  .explain.stop { border-left-color: var(--rose); }
+  .inv-bar { margin-top: 10px; background: #0b1220; border: 1px dashed var(--border); border-radius: 8px; padding: 8px 11px; font-size: 0.84rem; font-family: ui-monospace, monospace; color: var(--green); }
+  .code { background: #0b1220; border: 1px solid var(--border); border-radius: 9px; padding: 10px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; line-height: 1.55; overflow-x: auto; }
+  .cl { padding: 1px 12px; white-space: pre; color: #cbd5e1; border-left: 3px solid transparent; }
+  .cl.act { background: #172554; border-left-color: var(--accent); color: #f8fafc; font-weight: 700; }
+  .cl.act-ok { background: #064e3b; border-left-color: var(--green); color: #ecfdf5; font-weight: 700; }
+  .cl.act-warn { background: #422006; border-left-color: var(--amber); color: #fef3c7; font-weight: 700; }
+  .cl.act-stop { background: #4c0519; border-left-color: var(--rose); color: #ffe4e6; font-weight: 700; }
+  .num-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; margin-top: 8px; }
+  .ncell { height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.84rem; font-weight: 700; border: 1.5px solid var(--border); background: #1e293b; color: #f8fafc; }
+  .ncell.coprime { border-color: var(--green); background: #064e3b; color: #d1fae5; }
+  .ncell.cut { border-color: #334155; background: #0f172a; color: #475569; text-decoration: line-through; }
+  .ncell.cut-now { border-color: var(--rose); background: #4c0519; color: #fda4af; text-decoration: line-through; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>05. Факторизация числа и вычисление функции Эйлера φ(n)</h1>
+  <p class="sub">Пошаговое пробное деление до ⌊√m⌋, сохранение инварианта m · ∏ pᵢ<sup>αᵢ</sup> = n и редукция φ(n) = n · ∏(1 − 1/pᵢ).</p>
+
+  <div class="tabs" id="presetTabs">
+    <button class="tab active" data-n="360" onclick="selectPreset(360)">n = 360 (2³·3²·5)</button>
+    <button class="tab" data-n="84" onclick="selectPreset(84)">n = 84 (2²·3·7)</button>
+    <button class="tab" data-n="276" onclick="selectPreset(276)">n = 276 (пропуск d=4)</button>
+    <button class="tab" data-n="97" onclick="selectPreset(97)">n = 97 (простое)</button>
+    <button class="tab" data-n="12" onclick="selectPreset(12)">n = 12 (сетка 1..12)</button>
+    <div class="custom-box">
+      <label for="customN">Своё n:</label>
+      <input id="customN" type="number" min="1" max="1000000" value="360">
+      <button class="ctrl" style="padding:4px 10px;font-size:0.82rem" onclick="runCustom()">Старт</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2>
+        <span id="leftTitle">Состояние пробного деления</span>
+        <span id="boundBadge" style="font-size:0.8rem;color:var(--muted);font-family:ui-monospace,monospace"></span>
+      </h2>
+
+      <div class="metric-grid" id="metrics"></div>
+
+      <div class="box">
+        <div class="box-title">Текущий шаг разложения (деление m на d)</div>
+        <div class="chain" id="divChain"></div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">Найденная каноническая факторизация</div>
+        <div class="factors-row" id="factorsRow"></div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">Редукция к функции Эйлера: φ(n) = n · ∏(1 − 1/pᵢ)</div>
+        <div class="phi-track">
+          <div class="phi-fill" id="phiFill" style="width:100%"></div>
+          <div class="phi-label" id="phiLabel"></div>
+        </div>
+        <div class="phi-steps" id="phiSteps"></div>
+      </div>
+
+      <div class="box" id="coprimeBox" style="display:none">
+        <div class="box-title" id="coprimeTitle">Числа 1..n: вычёркивание кратных найденных простых pᵢ</div>
+        <div class="num-grid" id="coprimeGrid"></div>
+      </div>
+
+      <div class="explain" id="explainBox"></div>
+      <div class="inv-bar" id="invBar"></div>
+    </div>
+
+    <div class="card">
+      <h2>Псевдокод (совмещённый Factorize + EulerPhi)</h2>
+      <div class="code" id="codeBlock"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.<br>Для любых n ≤ 48 дополнительно отображается сетка чисел 1..n, наглядно показывающая, какие числа отсекаются множителем (1 − 1/pᵢ).</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const CODE_LINES = [
+  "1.  m = n;  res = n;  factors = []",
+  "2.  d = 2",
+  "3.  while d <= m / d:               // d*d <= m без переполнения",
+  "4.      if m % d == 0:",
+  "5.          alpha = 0",
+  "6.          while m % d == 0:",
+  "7.              m = m / d;  alpha += 1",
+  "8.          factors.append((d, alpha))",
+  "9.          res = res - res / d     // res *= (1 - 1/d)",
+  "10.     d = d + 1",
+  "11. if m > 1:                       // хвост m гарантированно прост!",
+  "12.     factors.append((m, 1))",
+  "13.     res = res - res / m",
+  "14. return factors, res"
+];
+
+function sup(k) {
+  const map = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+  return String(k).split('').map(c => map[c] || c).join('');
+}
+
+function buildSteps(n) {
+  const resSteps = [];
+  let m = n;
+  let res = n;
+  const factors = [];
+  const phiTrace = [{ label: `${n}`, val: n }];
+  const appliedPrimes = [];
+
+  resSteps.push({
+    kind: 'init',
+    m, d: 2, condText: `2² = 4 ${4 <= m ? '≤' : '>'} ${m}`, condOk: 4 <= m,
+    res, factors: [], phiTrace: [...phiTrace], appliedPrimes: [], justCut: null,
+    chainHtml: `<span class="pill cur">m = ${n}</span><span class="arrow">→ готовы проверять делители с d = 2</span>`,
+    lines: [0, 1], lineCls: 'act',
+    explain: `Старт для n = ${n}. Полагаем неразложенное частное m = ${n}, накопитель функции Эйлера res = ${n}, список простых степеней factors = [].`,
+    explainCls: ''
+  });
+
+  let d = 2;
+  let skippedRun = [];
+
+  function flushSkips() {
+    if (skippedRun.length === 0) return;
+    if (skippedRun.length <= 3) {
+      skippedRun.forEach(item => {
+        resSteps.push(item);
+      });
+    } else {
+      const first = skippedRun[0];
+      const last = skippedRun[skippedRun.length - 1];
+      resSteps.push({
+        kind: 'skip',
+        m: last.m, d: last.d, condText: `${first.d}..${last.d}: d² ≤ ${last.m}`, condOk: true,
+        res: last.res, factors: last.factors, phiTrace: last.phiTrace, appliedPrimes: last.appliedPrimes, justCut: null,
+        chainHtml: `<span class="pill cur">m = ${last.m}</span><span class="arrow">не делится ни на одно d ∈ [${first.d}..${last.d}]</span>`,
+        lines: [2, 3, 9], lineCls: 'act-warn',
+        explain: `Кандидаты d = ${first.d}, …, ${last.d} (все d² ≤ ${last.m}) не делят m = ${last.m}. Переходим к следующему d = ${last.d + 1}.`,
+        explainCls: 'warn'
+      });
+    }
+    skippedRun = [];
+  }
+
+  while (d <= Math.floor(m / d)) {
+    if (m % d === 0) {
+      flushSkips();
+      const startM = m;
+      const chain = [m];
+      let alpha = 0;
+      while (m % d === 0) {
+        m = Math.floor(m / d);
+        alpha++;
+        chain.push(m);
+      }
+      factors.push([d, alpha]);
+      const chainHtml = chain.map((v, idx) =>
+        (idx > 0 ? `<span class="arrow">÷${d}→</span>` : '') +
+        `<span class="pill ${idx === chain.length - 1 ? 'cur' : ''}">${v}</span>`
+      ).join('') + `<span class="arrow">⇒</span><span class="pill prime">${d}${alpha > 1 ? sup(alpha) : ''}</span>`;
+
+      resSteps.push({
+        kind: 'divide',
+        m, d, condText: `${d}² = ${d*d} ≤ ${startM} ✓`, condOk: true,
+        res, factors: factors.map(x => [...x]), phiTrace: [...phiTrace], appliedPrimes: [...appliedPrimes], justCut: null,
+        chainHtml,
+        lines: [3, 4, 5, 6, 7], lineCls: 'act-ok',
+        explain: `Кандидат d = ${d} (d² = ${d*d} ≤ ${startM}) делит m = ${startM}! По инварианту у m нет простых делителей < ${d}, значит d = ${d} гарантированно простое. Выносим все вхождения: ${startM} = ${d}${alpha > 1 ? sup(alpha) : ''} · ${m} (кратность α = ${alpha}).`,
+        explainCls: ''
+      });
+
+      const oldRes = res;
+      res = res - Math.floor(res / d);
+      appliedPrimes.push(d);
+      phiTrace.push({ p: d, oldVal: oldRes, val: res });
+
+      resSteps.push({
+        kind: 'euler',
+        m, d, condText: `p = ${d} | n`, condOk: true,
+        res, factors: factors.map(x => [...x]), phiTrace: [...phiTrace], appliedPrimes: [...appliedPrimes], justCut: d,
+        chainHtml: `<span class="pill">res = ${oldRes}</span><span class="arrow">− ${oldRes}/${d} (${Math.floor(oldRes/d)}) =</span><span class="pill prime">${res}</span>`,
+        lines: [8], lineCls: 'act',
+        explain: `Шаг функции Эйлера для простого p = ${d}: умножаем накопитель на (1 − 1/${d}) в целых числах без дробей: res ← ${oldRes} − ${oldRes}/${d} = ${oldRes} − ${Math.floor(oldRes/d)} = ${res}. Отбрасывается ровно 1/${d} доля оставшихся чисел.`,
+        explainCls: ''
+      });
+    } else {
+      const isComp = !isPrimeSimple(d);
+      skippedRun.push({
+        kind: 'skip',
+        m, d, condText: `${d}² = ${d*d} ≤ ${m} ✓`, condOk: true,
+        res, factors: factors.map(x => [...x]), phiTrace: [...phiTrace], appliedPrimes: [...appliedPrimes], justCut: null,
+        chainHtml: `<span class="pill cur">m = ${m}</span><span class="arrow">mod ${d} = ${m % d} ≠ 0</span><span class="pill skip">пропуск d = ${d}${isComp ? ' (составное!)' : ''}</span>`,
+        lines: [2, 3, 9], lineCls: 'act-warn',
+        explain: `Проверяем d = ${d} (${d}² = ${d*d} ≤ ${m}): ${m} mod ${d} = ${m % d} ≠ 0 — не делит.` +
+          (isComp ? ` Заметьте: d = ${d} — составное, и оно в принципе не могло разделить m, потому что все его простые делители (< ${d}) уже вынесены из m!` : ''),
+        explainCls: 'warn'
+      });
+    }
+    d++;
+  }
+  flushSkips();
+
+  resSteps.push({
+    kind: 'exit',
+    m, d, condText: `${d}² = ${d*d} > ${m} ✗`, condOk: false,
+    res, factors: factors.map(x => [...x]), phiTrace: [...phiTrace], appliedPrimes: [...appliedPrimes], justCut: null,
+    chainHtml: `<span class="pill cur">m = ${m}</span><span class="arrow">d = ${d}, но d² = ${d*d} > ${m}</span><span class="pill skip">выход из цикла</span>`,
+    lines: [2], lineCls: 'act-stop',
+    explain: `Условие цикла нарушено: при d = ${d} имеем d² = ${d*d} > ${m} = m. Выходим из цикла while! Если бы m > 1 было составным, оно имело бы простой делитель ≤ √${m} < ${d}, что противоречит инварианту.`,
+    explainCls: 'stop'
+  });
+
+  if (m > 1) {
+    const tailP = m;
+    factors.push([tailP, 1]);
+    const oldRes = res;
+    res = res - Math.floor(res / tailP);
+    appliedPrimes.push(tailP);
+    phiTrace.push({ p: tailP, oldVal: oldRes, val: res });
+
+    resSteps.push({
+      kind: 'tail',
+      m: 1, d, condText: `хвост m = ${tailP} > 1`, condOk: true,
+      res, factors: factors.map(x => [...x]), phiTrace: [...phiTrace], appliedPrimes: [...appliedPrimes], justCut: tailP,
+      chainHtml: `<span class="pill tail">хвост m = ${tailP} ∈ ℙ</span><span class="arrow">⇒ (${tailP}, 1)</span><span class="arrow">и res: ${oldRes} − ${Math.floor(oldRes/tailP)} =</span><span class="pill prime">${res}</span>`,
+      lines: [10, 11, 12], lineCls: 'act-ok',
+      explain: `Критическая проверка хвоста: m = ${tailP} > 1, следовательно ${tailP} — простое число кратности 1! Добавляем (${tailP}, 1) в разложение и выполняем последний шаг Эйлера: res ← ${oldRes} − ${oldRes}/${tailP} = ${res}.`,
+      explainCls: ''
+    });
+  }
+
+  const multCheck = factors.length === 0
+    ? 'φ(1) = 1'
+    : factors.map(([p, a]) => `φ(${p}${a > 1 ? sup(a) : ''})`).join(' · ') + ' = ' +
+      factors.map(([p, a]) => `${Math.pow(p, a) - Math.pow(p, a - 1)}`).join(' · ') + ` = ${res}`;
+
+  const factStr = factors.length === 0
+    ? '1 (пустое произведение)'
+    : factors.map(([p, a]) => `${p}${a > 1 ? sup(a) : ''}`).join(' · ');
+
+  resSteps.push({
+    kind: 'done',
+    m: 1, d, condText: 'Готово ✓', condOk: true,
+    res, factors: factors.map(x => [...x]), phiTrace: [...phiTrace], appliedPrimes: [...appliedPrimes], justCut: null,
+    chainHtml: `<span class="pill prime">${n} = ${factStr}</span><span class="arrow">⇒</span><span class="pill prime">φ(${n}) = ${res}</span>`,
+    lines: [13], lineCls: 'act-ok',
+    explain: `Готово! Разложение: ${n} = ${factStr}. Проверка по мультипликативности: ${multCheck}. Всего в {1..${n}} ровно ${res} чисел, взаимно простых с ${n}.`,
+    explainCls: 'done'
+  });
+
+  return resSteps;
+}
+
+function isPrimeSimple(x) {
+  if (x < 2) return false;
+  for (let i = 2; i * i <= x; i++) if (x % i === 0) return false;
+  return true;
+}
+
+let curN = 360;
+let steps = buildSteps(curN);
+let step = 0;
+
+function selectPreset(n) {
+  curN = n;
+  document.getElementById('customN').value = n;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', Number(t.dataset.n) === n));
+  steps = buildSteps(n);
+  step = 0;
+  render();
+}
+
+function runCustom() {
+  const raw = parseInt(document.getElementById('customN').value, 10);
+  if (isNaN(raw) || raw < 1 || raw > 1000000) {
+    alert('Введите целое число n от 1 до 1 000 000.');
+    return;
+  }
+  curN = raw;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', Number(t.dataset.n) === curN));
+  steps = buildSteps(curN);
+  step = 0;
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(steps.length - 1, s));
+  render();
+}
+
+function render() {
+  const st = steps[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+  document.getElementById('leftTitle').textContent = `Факторизация и φ(${curN})`;
+  document.getElementById('boundBadge').textContent = st.condText;
+
+  const dCls = st.kind === 'exit' ? 'bad' : (st.kind === 'divide' || st.kind === 'tail' ? 'ok' : (st.kind === 'skip' ? 'hi' : ''));
+  const resCls = (st.kind === 'euler' || st.kind === 'tail' || st.kind === 'done') ? 'ok' : '';
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Исходное n</div><div class="v">${curN}</div></div>
+    <div class="metric ${st.kind === 'divide' ? 'hi' : ''}"><div class="k">Остаток m</div><div class="v">${st.m}</div></div>
+    <div class="metric ${dCls}"><div class="k">Кандидат d</div><div class="v">${st.kind === 'done' || st.kind === 'tail' ? '—' : st.d}</div></div>
+    <div class="metric ${resCls}"><div class="k">Текущее φ (res)</div><div class="v">${st.res}</div></div>
+  `;
+
+  document.getElementById('divChain').innerHTML = st.chainHtml;
+
+  if (st.factors.length === 0) {
+    document.getElementById('factorsRow').innerHTML = `<span style="color:var(--muted);font-size:0.88rem">${st.kind === 'done' ? '1 (у числа 1 пустое разложение на простые)' : 'пока пусто []'}</span>`;
+  } else {
+    document.getElementById('factorsRow').innerHTML = st.factors.map(([p, a], idx) =>
+      (idx > 0 ? '<span class="arrow">·</span>' : '') +
+      `<span class="pill prime">${p}<sup>${a}</sup></span>`
+    ).join('') + (st.m > 1 ? `<span class="arrow">·</span><span class="pill cur">m=${st.m}</span>` : '');
+  }
+
+  const pct = (st.res / curN) * 100;
+  document.getElementById('phiFill').style.width = `${Math.max(4, pct).toFixed(1)}%`;
+  document.getElementById('phiLabel').textContent = `res = ${st.res} / ${curN} (${pct.toFixed(1)}%)`;
+
+  document.getElementById('phiSteps').innerHTML = st.phiTrace.map((item, idx) => {
+    if (idx === 0) return `<span class="pill">${item.val}</span>`;
+    return `<span class="arrow">×(1−1/${item.p})→</span><span class="pill prime">${item.val}</span>`;
+  }).join('');
+
+  // Optional coprime grid for small n <= 48
+  const cBox = document.getElementById('coprimeBox');
+  if (curN <= 48) {
+    cBox.style.display = 'block';
+    let gridHtml = '';
+    for (let k = 1; k <= curN; k++) {
+      let cutBy = null;
+      for (const p of st.appliedPrimes) {
+        if (k % p === 0) { cutBy = p; break; }
+      }
+      let cls = 'ncell';
+      if (st.justCut && k % st.justCut === 0 && (cutBy === st.justCut)) {
+        cls += ' cut-now';
+      } else if (cutBy !== null) {
+        cls += ' cut';
+      } else if (st.kind === 'done') {
+        cls += ' coprime';
+      }
+      gridHtml += `<div class="${cls}" title="${cutBy ? 'делится на ' + cutBy : 'не вычеркнуто'}">${k}</div>`;
+    }
+    document.getElementById('coprimeGrid').innerHTML = gridHtml;
+    const activeTxt = st.appliedPrimes.length ? `вычеркнуты кратные {${st.appliedPrimes.join(', ')}}` : 'пока ничего не вычеркнуто';
+    document.getElementById('coprimeTitle').textContent = `Числа 1..${curN}: ${activeTxt} (осталось ${st.res})`;
+  } else {
+    cBox.style.display = 'none';
+  }
+
+  const exp = document.getElementById('explainBox');
+  exp.className = 'explain ' + (st.explainCls || '');
+  exp.textContent = st.explain;
+
+  const prodVal = st.factors.reduce((acc, [p, a]) => acc * Math.pow(p, a), 1);
+  const prodStr = st.factors.length ? st.factors.map(([p, a]) => `${p}${a > 1 ? sup(a) : ''}`).join('·') : '1';
+  document.getElementById('invBar').textContent = `Инвариант: m · ∏pᵢ^αᵢ = ${st.m} · (${prodStr}) = ${st.m * prodVal} == ${curN} ✓`;
+
+  document.getElementById('codeBlock').innerHTML = CODE_LINES.map((line, i) => {
+    const active = st.lines.includes(i);
+    return `<div class="cl ${active ? st.lineCls : ''}">${line}</div>`;
+  }).join('');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+    if (e.key === 'Enter') runCustom();
+    return;
+  }
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(steps.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

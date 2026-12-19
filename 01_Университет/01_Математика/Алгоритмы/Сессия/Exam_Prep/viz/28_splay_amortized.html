@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>28. Splay-дерево: zig, zig-zig, zig-zag и Access Lemma — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 0.91rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .subtab { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.84rem; font-weight: 600; }
+  .subtab.active { border-color: var(--green); color: var(--green); background: #064e3b44; }
+  .subtab.warn.active { border-color: var(--rose); color: var(--rose); background: #88133744; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.38fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .formula-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px; margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.6; color: #e2e8f0; }
+  .formula-line { margin: 2px 0; }
+  .ok-pill { color: #34d399; font-weight: 700; }
+  .bad-pill { color: #fb7185; font-weight: 700; }
+  table.ranks { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.82rem; }
+  table.ranks th, table.ranks td { border: 1px solid var(--border); padding: 5px 8px; text-align: center; }
+  table.ranks th { background: #0b1220; color: var(--muted); font-weight: 600; }
+  table.ranks tr.hi td { background: #0c4a6e55; color: #f8fafc; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>28. Splay-дерево: шаги zig / zig-zig / zig-zag и Access Lemma</h1>
+  <p class="sub">Потенциал Φ(T) = Σ r(v), где r(v) = log₂ C(v). Живая проверка неравенства a<sub>step</sub> ≤ 3(r'(x) − r(x)) и уполовинивание глубины бамбука.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Все 3 шага (zig, zig-zig, zig-zag) и проверка Access Lemma</button>
+    <button class="tab" onclick="selectTab(1)">2. Бамбук (7 вершин): Splay(1) vs только zig</button>
+  </div>
+
+  <div class="subtabs" id="subtabsBar" style="display:none;">
+    <button class="subtab active" id="modeSplay" onclick="selectBambooMode(0)">Настоящий Splay(1) с zig-zig (уполовинивает глубину!)</button>
+    <button class="subtab warn" id="modeZigOnly" onclick="selectBambooMode(1)">Только zig / MoveToRoot(1) (оставляет бамбук!)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 8</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="panelTitle">Шаг Splay</h2>
+      <svg id="treeSvg" viewBox="0 0 640 385"></svg>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Расчёт рангов и потенциала</h2>
+      <div class="metric-grid" id="metrics"></div>
+      <div class="formula-box" id="formulaBox"></div>
+      <table class="ranks" id="rankTable"></table>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const log2 = (v) => Math.log(v) / Math.LN2;
+const fmt = (v) => (v >= 0 ? '' : '−') + Math.abs(v).toFixed(3);
+const fmtSign = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3);
+
+// =====================================================================
+// ВКЛАДКА 1: 3 элементарных шага (zig, zig-zig, zig-zag) с поддеревьями A,B,C,D
+// =====================================================================
+function computeLocalStats(nodes, subs) {
+  // Compute C(v) bottom-up via explicit children map
+  const C = {};
+  const subMap = {};
+  subs.forEach(s => { subMap[s.id] = s.size; });
+  const nodeMap = {};
+  nodes.forEach(n => { nodeMap[n.id] = n; });
+
+  function dfs(id) {
+    if (!id) return 0;
+    if (subMap[id] !== undefined) return subMap[id];
+    if (C[id] !== undefined) return C[id];
+    const n = nodeMap[id];
+    C[id] = 1 + dfs(n.l) + dfs(n.r);
+    return C[id];
+  }
+  nodes.forEach(n => dfs(n.id));
+  const r = {};
+  let phi = 0;
+  nodes.forEach(n => {
+    r[n.id] = log2(C[n.id]);
+    phi += r[n.id];
+  });
+  return { C, r, phi };
+}
+
+const STEP_SCENES = [
+  // --- ZIG ---
+  {
+    group: "zig",
+    title: "1a. Шаг zig — ДО поворота (p — корень)",
+    badge: "zig: ДО",
+    badgeColor: "#38bdf8",
+    tCost: 0,
+    isResult: false,
+    nodes: [
+      { id: "p", label: "p", px: 350, py: 74, l: "x", r: "C", role: "p" },
+      { id: "x", label: "x", px: 230, py: 175, l: "A", r: "B", role: "x" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 2, px: 145, py: 285 },
+      { id: "B", label: "B", size: 1, px: 305, py: 285 },
+      { id: "C", label: "C", size: 4, px: 455, py: 185 }
+    ],
+    note: "Случай zig: родитель p является корнем дерева (деда g нет). Размеры внешних поддеревьев: |A|=2, |B|=1, |C|=4. Тогда C(x) = 1+2+1 = 4, C(p) = 1+4+4 = 9. Выполним один правый поворот RotateRight(p)."
+  },
+  {
+    group: "zig",
+    title: "1b. Шаг zig — ПОСЛЕ RotateRight(p)",
+    badge: "zig: ПОСЛЕ (t = 1)",
+    badgeColor: "#34d399",
+    tCost: 1,
+    prevIdx: 0,
+    isResult: true,
+    extraNote: "zig встречается ≤ 1 раза (в самом конце Splay), поэтому аддитивная +1 допустима!",
+    disjointText: "r'(x) = r(p) сокращаются; r'(p) < r'(x) ⇒ a_zig = 1 + r'(p) − r(x) < 1 + 3(r'(x) − r(x))",
+    nodes: [
+      { id: "x", label: "x", px: 290, py: 74, l: "A", r: "p", role: "x" },
+      { id: "p", label: "p", px: 410, py: 175, l: "B", r: "C", role: "p" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 2, px: 185, py: 185 },
+      { id: "B", label: "B", size: 1, px: 335, py: 285 },
+      { id: "C", label: "C", size: 4, px: 495, py: 285 }
+    ],
+    note: "После RotateRight(p): x стал корнем (C'(x) = C(p) = 9, значит r'(x) = r(p)!), p стал правым сыном x (C'(p) = 1+1+4 = 6). Внутренние вершины A, B, C не изменили ранги — в ΔΦ участвуют только x и p!"
+  },
+  // --- ZIG-ZIG ---
+  {
+    group: "zig-zig",
+    title: "2a. Шаг zig-zig — ДО поворотов (x и p оба левые)",
+    badge: "zig-zig: ДО",
+    badgeColor: "#38bdf8",
+    tCost: 0,
+    isResult: false,
+    nodes: [
+      { id: "g", label: "g", px: 430, py: 58, l: "p", r: "D", role: "g" },
+      { id: "p", label: "p", px: 300, py: 145, l: "x", r: "C", role: "p" },
+      { id: "x", label: "x", px: 185, py: 235, l: "A", r: "B", role: "x" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 1, px: 112, py: 332 },
+      { id: "B", label: "B", size: 1, px: 252, py: 332 },
+      { id: "C", label: "C", size: 5, px: 385, py: 242 },
+      { id: "D", label: "D", size: 8, px: 530, py: 155 }
+    ],
+    note: "Случай левый zig-zig: x = p.left и p = g.left. Внешние поддеревья |A|=1, |B|=1, |C|=5, |D|=8 (как в задаче П1 билета!). C(x)=3, C(p)=9, C(g)=18. КРИТИЧЕСКИ ВАЖНО: сначала повернём p вокруг g!"
+  },
+  {
+    group: "zig-zig",
+    title: "2b. Шаг zig-zig — 1-й поворот: RotateRight(g) (подняли p!)",
+    badge: "zig-zig: 1/2 (p вокруг g)",
+    badgeColor: "#fbbf24",
+    tCost: 1,
+    isResult: false,
+    nodes: [
+      { id: "p", label: "p", px: 320, py: 68, l: "x", r: "g", role: "p" },
+      { id: "x", label: "x", px: 185, py: 170, l: "A", r: "B", role: "x" },
+      { id: "g", label: "g", px: 455, py: 170, l: "C", r: "D", role: "g" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 1, px: 112, py: 282 },
+      { id: "B", label: "B", size: 1, px: 252, py: 282 },
+      { id: "C", label: "C", size: 5, px: 388, py: 282 },
+      { id: "D", label: "D", size: 8, px: 528, py: 282 }
+    ],
+    note: "Промежуточное состояние после RotateRight(g): родитель p поднялся на место деда g, а g ушёл вниз с поддеревьями C и D (C'(g) = 1+5+8 = 14). Теперь выполним второй поворот — RotateRight(p), поднимая x наверх!"
+  },
+  {
+    group: "zig-zig",
+    title: "2c. Шаг zig-zig — 2-й поворот: RotateRight(p) (ИТОГ)",
+    badge: "zig-zig: ПОСЛЕ (t = 2)",
+    badgeColor: "#34d399",
+    tCost: 2,
+    prevIdx: 2,
+    isResult: true,
+    disjointText: "Непересекающиеся T_x (до) и T'_g (после): C(x) + C'(g) = 3 + 14 = 17 < 18 = C'(x) ⇒ r(x) + r'(g) ≤ 2r'(x) − 2!",
+    nodes: [
+      { id: "x", label: "x", px: 210, py: 58, l: "A", r: "p", role: "x" },
+      { id: "p", label: "p", px: 335, py: 145, l: "B", r: "g", role: "p" },
+      { id: "g", label: "g", px: 460, py: 235, l: "C", r: "D", role: "g" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 1, px: 112, py: 155 },
+      { id: "B", label: "B", size: 1, px: 245, py: 242 },
+      { id: "C", label: "C", size: 5, px: 385, py: 332 },
+      { id: "D", label: "D", size: 8, px: 535, py: 332 }
+    ],
+    note: "Итог zig-zig: r'(x) = r(g) сокращается; поддеревья T_x (до, размер 3) и T'_g (после, размер 14) НЕ пересекаются и лежат внутри T'_x (18). По Лемме 1 их сумма рангов ≤ 2r'(x) − 2, что ПОЛНОСТЬЮ гасит стоимость t = 2!"
+  },
+  // --- ZIG-ZAG ---
+  {
+    group: "zig-zag",
+    title: "3a. Шаг zig-zag — ДО поворотов (p левый, x правый)",
+    badge: "zig-zag: ДО",
+    badgeColor: "#38bdf8",
+    tCost: 0,
+    isResult: false,
+    nodes: [
+      { id: "g", label: "g", px: 420, py: 58, l: "p", r: "D", role: "g" },
+      { id: "p", label: "p", px: 235, py: 145, l: "A", r: "x", role: "p" },
+      { id: "x", label: "x", px: 330, py: 235, l: "B", r: "C", role: "x" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 2, px: 138, py: 242 },
+      { id: "B", label: "B", size: 1, px: 258, py: 332 },
+      { id: "C", label: "C", size: 1, px: 402, py: 332 },
+      { id: "D", label: "D", size: 6, px: 525, py: 155 }
+    ],
+    note: "Случай лево-правый zig-zag: p = g.left, x = p.right. Внешние поддеревья |A|=2, |B|=1, |C|=1, |D|=6. Тогда C(x)=3, C(p)=6, C(g)=13. Делаем большой поворот: сначала x вокруг p, затем x вокруг g."
+  },
+  {
+    group: "zig-zag",
+    title: "3b. Шаг zig-zag — 1-й поворот: RotateLeft(p)",
+    badge: "zig-zag: 1/2 (x вокруг p)",
+    badgeColor: "#fbbf24",
+    tCost: 1,
+    isResult: false,
+    nodes: [
+      { id: "g", label: "g", px: 425, py: 58, l: "x", r: "D", role: "g" },
+      { id: "x", label: "x", px: 295, py: 145, l: "p", r: "C", role: "x" },
+      { id: "p", label: "p", px: 185, py: 235, l: "A", r: "B", role: "p" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 2, px: 112, py: 332 },
+      { id: "B", label: "B", size: 1, px: 252, py: 332 },
+      { id: "C", label: "C", size: 1, px: 382, py: 242 },
+      { id: "D", label: "D", size: 6, px: 525, py: 155 }
+    ],
+    note: "После первого поворота RotateLeft(p): x поднялся на место p, а p стал левым ребёнком x с поддеревьями A и B (C'(p) = 1+2+1 = 4). Теперь повернём x вокруг g (RotateRight(g))."
+  },
+  {
+    group: "zig-zag",
+    title: "3c. Шаг zig-zag — 2-й поворот: RotateRight(g) (ИТОГ)",
+    badge: "zig-zag: ПОСЛЕ (t = 2)",
+    badgeColor: "#34d399",
+    tCost: 2,
+    prevIdx: 5,
+    isResult: true,
+    disjointText: "Непересекающиеся дети T'_p и T'_g (после): C'(p) + C'(g) = 4 + 8 = 12 < 13 = C'(x) ⇒ r'(p) + r'(g) ≤ 2r'(x) − 2!",
+    nodes: [
+      { id: "x", label: "x", px: 320, py: 68, l: "p", r: "g", role: "x" },
+      { id: "p", label: "p", px: 185, py: 170, l: "A", r: "B", role: "p" },
+      { id: "g", label: "g", px: 455, py: 170, l: "C", r: "D", role: "g" }
+    ],
+    subs: [
+      { id: "A", label: "A", size: 2, px: 112, py: 282 },
+      { id: "B", label: "B", size: 1, px: 252, py: 282 },
+      { id: "C", label: "C", size: 1, px: 388, py: 282 },
+      { id: "D", label: "D", size: 6, px: 528, py: 282 }
+    ],
+    note: "Итог zig-zag: p и g стали левым и правым детьми x! Значит C'(p) + C'(g) = C'(x) − 1 < C'(x). По Лемме 1: r'(p) + r'(g) ≤ 2r'(x) − 2, откуда a_zig-zag ≤ 2(r'(x) − r(x)) ≤ 3(r'(x) − r(x))!"
+  }
+];
+
+// =====================================================================
+// ВКЛАДКА 2: Бамбук на 7 вершинах — реальная симуляция Splay(1) и MoveToRoot(1)
+// =====================================================================
+function makeBamboo7() {
+  const nodes = {};
+  for (let k = 1; k <= 7; k++) {
+    nodes[k] = { key: k, l: k > 1 ? k - 1 : null, r: null, p: k < 7 ? k + 1 : null };
+  }
+  return { root: 7, nodes };
+}
+
+function cloneTree(tr) {
+  const nodes = {};
+  for (const k of Object.keys(tr.nodes)) {
+    nodes[k] = { ...tr.nodes[k] };
+  }
+  return { root: tr.root, nodes };
+}
+
+function rotateInTree(tr, vKey) {
+  const v = tr.nodes[vKey];
+  const p = tr.nodes[v.p];
+  const g = p.p !== null ? tr.nodes[p.p] : null;
+  if (p.l === vKey) {
+    p.l = v.r;
+    if (v.r !== null) tr.nodes[v.r].p = p.key;
+    v.r = p.key;
+  } else {
+    p.r = v.l;
+    if (v.l !== null) tr.nodes[v.l].p = p.key;
+    v.l = p.key;
+  }
+  p.p = vKey;
+  v.p = g ? g.key : null;
+  if (g) {
+    if (g.l === p.key) g.l = vKey;
+    else g.r = vKey;
+  } else {
+    tr.root = vKey;
+  }
+}
+
+function analyzeFullTree(tr) {
+  const C = {}, r = {}, depth = {};
+  let phi = 0, maxDepth = 0;
+  function dfs(k, d) {
+    if (k === null) return 0;
+    depth[k] = d;
+    if (d > maxDepth) maxDepth = d;
+    const nd = tr.nodes[k];
+    const sz = 1 + dfs(nd.l, d + 1) + dfs(nd.r, d + 1);
+    C[k] = sz;
+    r[k] = log2(sz);
+    phi += r[k];
+    return sz;
+  }
+  dfs(tr.root, 0);
+  return { C, r, depth, phi, height: maxDepth };
+}
+
+function buildBambooSteps(zigOnly) {
+  const tr = makeBamboo7();
+  const initStats = analyzeFullTree(tr);
+  const steps = [{
+    tree: cloneTree(tr),
+    stats: initStats,
+    prevStats: initStats,
+    stepCost: 0,
+    cumCost: 0,
+    highlight: [1],
+    badge: "Старт: бамбук h = 6",
+    badgeColor: "#38bdf8",
+    opName: "Исходное дерево",
+    note: `Левый бамбук из 7 вершин (7→6→5→4→3→2→1), полученный вставками Insert(1..7). Глубина вершины 1 равна 6, максимальная высота h = 6, огромный потенциал Φ₀ = log₂(7!) = ${fmt(initStats.phi)}. Поднимаем узел 1 в корень!`
+  }];
+
+  let cum = 0;
+  let stepNum = 0;
+  while (tr.nodes[1].p !== null) {
+    stepNum++;
+    const prevS = analyzeFullTree(tr);
+    const pKey = tr.nodes[1].p;
+    const gKey = tr.nodes[pKey].p;
+    let opName, hi, badgeColor, extra;
+    if (zigOnly || gKey === null) {
+      rotateInTree(tr, 1);
+      cum += 1;
+      opName = `zig(1, ${pKey})`;
+      hi = [1, pKey];
+      badgeColor = zigOnly ? "#fb7185" : "#34d399";
+      const curS = analyzeFullTree(tr);
+      const dPhi = curS.phi - prevS.phi;
+      extra = zigOnly
+        ? `Выполнен одиночный zig: 1 повернулся вокруг ${pKey}. Смотрите на правое поддерево: хвост 7→6→... НЕ складывается, высота остаётся h = ${curS.height}, а ΔΦ = ${fmtSign(dPhi)}!`
+        : `Финальный zig: 1 стал корнем!`;
+      steps.push({
+        tree: cloneTree(tr),
+        stats: curS,
+        prevStats: prevS,
+        stepCost: 1,
+        cumCost: cum,
+        highlight: hi,
+        badge: `Шаг ${stepNum}: ${opName}`,
+        badgeColor,
+        opName,
+        note: extra
+      });
+    } else {
+      // Левый zig-zig: СНАЧАЛА p вокруг g, ПОТОМ 1 вокруг p!
+      rotateInTree(tr, pKey);
+      rotateInTree(tr, 1);
+      cum += 2;
+      opName = `zig-zig(1, ${pKey}, ${gKey})`;
+      hi = [1, pKey, gKey];
+      badgeColor = "#34d399";
+      const curS = analyzeFullTree(tr);
+      const dPhi = curS.phi - prevS.phi;
+      const isDone = tr.nodes[1].p === null;
+      extra = isDone
+        ? `Финальный zig-zig(1, ${pKey}, ${gKey}): сначала повернули ${pKey} вокруг ${gKey}, затем 1 вокруг ${pKey}. ВСЯ высота дерева упала с 6 до ${curS.height} (почти вдвое!), а потенциал резко снизился на ${fmtSign(curS.phi - initStats.phi)} — это и оплатило все 6 поворотов!`
+        : `Выполнен zig-zig(1, ${pKey}, ${gKey}): сначала Rotate(${pKey}), затем Rotate(1). Глубина узла 1 уменьшилась на 2 (до ${curS.depth[1]}), а пройденная часть цепи начала складываться в сбалансированное поддерево (ΔΦ = ${fmtSign(dPhi)})!`;
+      steps.push({
+        tree: cloneTree(tr),
+        stats: curS,
+        prevStats: prevS,
+        stepCost: 2,
+        cumCost: cum,
+        highlight: hi,
+        badge: `Шаг ${stepNum}: ${opName}`,
+        badgeColor,
+        opName,
+        note: extra
+      });
+    }
+  }
+  return steps;
+}
+
+const BAMBOO_SPLAY_STEPS = buildBambooSteps(false);
+const BAMBOO_ZIG_STEPS = buildBambooSteps(true);
+
+let curTab = 0;
+let bambooMode = 0;
+let step = 0;
+
+function currentSteps() {
+  if (curTab === 0) return STEP_SCENES;
+  return bambooMode === 0 ? BAMBOO_SPLAY_STEPS : BAMBOO_ZIG_STEPS;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  document.getElementById('subtabsBar').style.display = idx === 1 ? 'flex' : 'none';
+  render();
+}
+
+function selectBambooMode(m) {
+  bambooMode = m;
+  step = 0;
+  document.getElementById('modeSplay').classList.toggle('active', m === 0);
+  document.getElementById('modeZigOnly').classList.toggle('active', m === 1);
+  render();
+}
+
+function go(s) {
+  const maxS = currentSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function renderLocalScene(sc) {
+  const svg = document.getElementById('treeSvg');
+  const stats = computeLocalStats(sc.nodes, sc.subs);
+  const posMap = {};
+  sc.nodes.forEach(n => { posMap[n.id] = { px: n.px, py: n.py }; });
+  sc.subs.forEach(s => { posMap[s.id] = { px: s.px, py: s.py }; });
+
+  let html = '';
+
+  // Edges
+  sc.nodes.forEach(n => {
+    [n.l, n.r].forEach(ch => {
+      if (!ch || !posMap[ch]) return;
+      const p2 = posMap[ch];
+      const isMain = sc.nodes.some(m => m.id === ch);
+      html += `<line x1="${n.px}" y1="${n.py}" x2="${p2.px}" y2="${p2.py}" stroke="${isMain ? '#38bdf8' : '#64748b'}" stroke-width="${isMain ? 2.8 : 1.8}"/>`;
+    });
+  });
+
+  // Subtree triangles A, B, C, D
+  sc.subs.forEach(s => {
+    const pts = `${s.px},${s.py - 26} ${s.px - 32},${s.py + 28} ${s.px + 32},${s.py + 28}`;
+    html += `<polygon points="${pts}" fill="#1e293b" stroke="#475569" stroke-width="1.8"/>`;
+    html += `<text x="${s.px}" y="${s.py + 6}" text-anchor="middle" fill="#cbd5e1" font-size="13" font-weight="700">${s.label}</text>`;
+    html += `<text x="${s.px}" y="${s.py + 21}" text-anchor="middle" fill="#94a3b8" font-size="10.5">|${s.label}| = ${s.size}</text>`;
+  });
+
+  // Main nodes x, p, g
+  const roleColors = {
+    x: { stroke: '#38bdf8', fill: '#0c4a6e', text: '#7dd3fc' },
+    p: { stroke: '#fbbf24', fill: '#78350f66', text: '#fde68a' },
+    g: { stroke: '#a78bfa', fill: '#4c1d9566', text: '#ddd6fe' }
+  };
+  sc.nodes.forEach(n => {
+    const col = roleColors[n.role];
+    if (n.role === 'x') {
+      html += `<circle cx="${n.px}" cy="${n.py}" r="36" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.45"/>`;
+    }
+    html += `<circle cx="${n.px}" cy="${n.py}" r="30" fill="${col.fill}" stroke="${col.stroke}" stroke-width="2.6"/>`;
+    html += `<text x="${n.px}" y="${n.py - 8}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800">${n.label}</text>`;
+    html += `<text x="${n.px}" y="${n.py + 7}" text-anchor="middle" fill="${col.text}" font-size="10.5" font-weight="700">C = ${stats.C[n.id]}</text>`;
+    html += `<text x="${n.px}" y="${n.py + 20}" text-anchor="middle" fill="#e2e8f0" font-size="9.5">r = ${stats.r[n.id].toFixed(2)}</text>`;
+  });
+
+  svg.innerHTML = html;
+
+  // Metrics & Formula verification
+  let deltaPhiStr = '—', amortStr = '—', boundStr = '—', checkHtml = '<span style="color:var(--muted)">Перейдите к шагу «ПОСЛЕ» для проверки Access Lemma</span>';
+  let prevStats = null;
+  if (sc.isResult) {
+    prevStats = computeLocalStats(STEP_SCENES[sc.prevIdx].nodes, STEP_SCENES[sc.prevIdx].subs);
+    const dPhi = stats.phi - prevStats.phi;
+    const amort = sc.tCost + dPhi;
+    const rxBefore = prevStats.r.x;
+    const rxAfter = stats.r.x;
+    const addOne = sc.group === 'zig' ? 1 : 0;
+    const bound = addOne + 3 * (rxAfter - rxBefore);
+    deltaPhiStr = fmtSign(dPhi);
+    amortStr = fmt(amort);
+    boundStr = fmt(bound);
+    const ok = amort <= bound + 1e-9;
+    checkHtml = `
+      <div class="formula-line"><strong>Проверка Access Lemma (${sc.group}):</strong></div>
+      <div class="formula-line">ΔΦ = Φ' − Φ = ${fmt(stats.phi)} − ${fmt(prevStats.phi)} = <strong>${fmtSign(dPhi)}</strong></div>
+      <div class="formula-line">a<sub>step</sub> = t + ΔΦ = ${sc.tCost} + (${fmtSign(dPhi)}) = <strong>${fmt(amort)}</strong></div>
+      <div class="formula-line">Граница = ${addOne ? '1 + ' : ''}3·(r'(x) − r(x)) = ${addOne ? '1 + ' : ''}3·(${fmt(rxAfter)} − ${fmt(rxBefore)}) = <strong>${fmt(bound)}</strong></div>
+      <div class="formula-line">${sc.disjointText}</div>
+      <div class="formula-line" style="margin-top:4px;"><span class="${ok ? 'ok-pill' : 'bad-pill'}">${fmt(amort)} ≤ ${fmt(bound)} ${ok ? '✓ ВЫПОЛНЕНО!' : '✗ НАРУШЕНО'}</span></div>
+    `;
+  } else {
+    checkHtml = `
+      <div class="formula-line"><strong>Локальный потенциал Φ<sub>loc</sub> = Σ<sub>v∈{x,p${sc.nodes.length===3?',g':''}}</sub> r(v):</strong></div>
+      <div class="formula-line">Φ<sub>loc</sub> = ${sc.nodes.map(n => `log₂(${stats.C[n.id]})`).join(' + ')} = <strong>${fmt(stats.phi)}</strong></div>
+      <div class="formula-line" style="color:var(--muted)">Ранги всех вершин внутри поддеревьев A, B, C${sc.subs.length===4?', D':''} не меняются и в ΔΦ сокращаются!</div>
+    `;
+  }
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Φ<sub>loc</sub> (x, p${sc.nodes.length===3?', g':''})</div><div class="v">${fmt(stats.phi)}</div></div>
+    <div class="metric"><div class="k">Поворотов t / ΔΦ</div><div class="v">${sc.tCost} / <span style="color:var(--amber)">${deltaPhiStr}</span></div></div>
+    <div class="metric"><div class="k">Учётная a<sub>step</sub></div><div class="v" style="color:var(--accent)">${amortStr}</div></div>
+    <div class="metric"><div class="k">Граница Access Lemma</div><div class="v" style="color:var(--green)">${boundStr}</div></div>
+  `;
+  document.getElementById('formulaBox').innerHTML = checkHtml;
+
+  // Rank table
+  let tbl = `<thead><tr><th>Узел</th><th>C(v)</th><th>r(v) = log₂ C(v)</th>${prevStats ? '<th>Было r(v)</th><th>Δr(v)</th>' : ''}</tr></thead><tbody>`;
+  sc.nodes.forEach(n => {
+    const hi = n.id === 'x' ? ' class="hi"' : '';
+    const extraCols = prevStats
+      ? `<td>${fmt(prevStats.r[n.id])}</td><td>${fmtSign(stats.r[n.id] - prevStats.r[n.id])}</td>`
+      : '';
+    tbl += `<tr${hi}><td>${n.label}</td><td>${stats.C[n.id]}</td><td>${fmt(stats.r[n.id])}</td>${extraCols}</tr>`;
+  });
+  tbl += '</tbody>';
+  document.getElementById('rankTable').innerHTML = tbl;
+}
+
+function renderBambooScene(bs, allSteps) {
+  const svg = document.getElementById('treeSvg');
+  const tr = bs.tree;
+  const st = bs.stats;
+  const initSt = allSteps[0].stats;
+
+  // Coordinate mapping: x by key (1..7 -> in-order!), y by depth (0..6)
+  const pos = {};
+  for (let k = 1; k <= 7; k++) {
+    pos[k] = {
+      px: 72 + (k - 1) * 82,
+      py: 42 + st.depth[k] * 52
+    };
+  }
+
+  let html = '';
+  // Horizontal depth grid lines 0..6
+  for (let d = 0; d <= 6; d++) {
+    const y = 42 + d * 52;
+    const activeLevel = d <= st.height;
+    html += `<line x1="28" y1="${y}" x2="615" y2="${y}" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>`;
+    html += `<text x="14" y="${y + 4}" fill="${activeLevel ? '#94a3b8' : '#334155'}" font-size="10.5" font-weight="700">d=${d}</text>`;
+  }
+
+  // Edges
+  for (let k = 1; k <= 7; k++) {
+    const nd = tr.nodes[k];
+    [nd.l, nd.r].forEach(ch => {
+      if (ch === null) return;
+      const hiEdge = bs.highlight.includes(k) && bs.highlight.includes(ch);
+      html += `<line x1="${pos[k].px}" y1="${pos[k].py}" x2="${pos[ch].px}" y2="${pos[ch].py}" stroke="${hiEdge ? bs.badgeColor : '#64748b'}" stroke-width="${hiEdge ? 3 : 2}"/>`;
+    });
+  }
+
+  // Nodes
+  for (let k = 1; k <= 7; k++) {
+    const p = pos[k];
+    const isX = (k === 1);
+    const isHi = bs.highlight.includes(k);
+    let stroke = '#64748b', fill = '#1e293b';
+    if (isHi) { stroke = bs.badgeColor; fill = '#1e293b'; }
+    if (isX) { stroke = '#38bdf8'; fill = '#0c4a6e'; }
+
+    if (isX) {
+      html += `<circle cx="${p.px}" cy="${p.py}" r="27" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.5"/>`;
+    }
+    html += `<circle cx="${p.px}" cy="${p.py}" r="22" fill="${fill}" stroke="${stroke}" stroke-width="${isX ? 2.8 : (isHi ? 2.4 : 1.7)}"/>`;
+    html += `<text x="${p.px}" y="${p.py - 2}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">${k}</text>`;
+    html += `<text x="${p.px}" y="${p.py + 12}" text-anchor="middle" fill="${isX ? '#7dd3fc' : '#94a3b8'}" font-size="9.5">C=${st.C[k]}</text>`;
+  }
+  svg.innerHTML = html;
+
+  const dPhiStep = st.phi - bs.prevStats.phi;
+  const dPhiTotal = st.phi - initSt.phi;
+  const aStep = bs.stepCost + dPhiStep;
+  const aTotal = bs.cumCost + dPhiTotal;
+  const boundTotal = (bambooMode === 0 ? 0 : step) + 3 * (st.r[1] - initSt.r[1]);
+  const splayBound = 1 + 3 * log2(7);
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Высота дерева h(T)</div><div class="v" style="color:${st.height < 6 ? 'var(--green)' : 'var(--rose)'}">${st.height} <span style="font-size:0.78rem;color:var(--muted)">(было 6)</span></div></div>
+    <div class="metric"><div class="k">Полный потенциал Φ(T)</div><div class="v">${fmt(st.phi)} <span style="font-size:0.78rem;color:var(--amber)">(${fmtSign(dPhiTotal)})</span></div></div>
+    <div class="metric"><div class="k">Поворотов (шаг / всего)</div><div class="v">${bs.stepCost} / ${bs.cumCost}</div></div>
+    <div class="metric"><div class="k">Сумм. учётная a = t + ΔΦ</div><div class="v" style="color:${bambooMode===0 ? 'var(--green)' : 'var(--rose)'}">${fmt(aTotal)}</div></div>
+  `;
+
+  if (bambooMode === 0) {
+    const stepBound = 3 * (st.r[1] - bs.prevStats.r[1]);
+    document.getElementById('formulaBox').innerHTML = `
+      <div class="formula-line"><strong>Настоящий Splay(1) через zig-zig:</strong></div>
+      <div class="formula-line">На этом шаге: a<sub>step</sub> = ${bs.stepCost} + (${fmtSign(dPhiStep)}) = <strong>${fmt(aStep)}</strong> ≤ 3·(r'(1)−r(1)) = <strong>${fmt(stepBound)}</strong> <span class="ok-pill">✓</span></div>
+      <div class="formula-line">Телескоп с начала: Σa = ${bs.cumCost} + (${fmtSign(dPhiTotal)}) = <strong>${fmt(aTotal)}</strong> ≤ 3·log₂(7) = <strong>${fmt(3 * log2(7))}</strong> <span class="ok-pill">✓</span></div>
+      <div class="formula-line" style="color:#34d399">Высота упала 6 → ${st.height}: накопленный потенциал бамбука (${fmt(initSt.phi)}) оплатил работу!</div>
+    `;
+  } else {
+    document.getElementById('formulaBox').innerHTML = `
+      <div class="formula-line"><strong>Только zig (MoveToRoot) — ПОЛОМКА АМОРТИЗАЦИИ:</strong></div>
+      <div class="formula-line">На каждом zig: ΔΦ = <strong>${fmtSign(dPhiStep)}</strong>, поэтому a<sub>step</sub> = 1 + (${fmtSign(dPhiStep)}) = <strong>${fmt(aStep)}</strong></div>
+      <div class="formula-line">Суммарная учётная: a<sub>total</sub> = ${bs.cumCost} + (${fmtSign(dPhiTotal)}) = <strong>${fmt(aTotal)}</strong> (при 100% сохранении h = ${st.height}!)</div>
+      <div class="formula-line"><span class="bad-pill">Граница для k шагов zig: k + 3·log₂ n = O(h), а цикл 1..n даёт Ω(n²) на n запросов!</span></div>
+    `;
+  }
+
+  let tbl = '<thead><tr><th>Узел v</th><th>Глубина d(v)</th><th>C(v)</th><th>r(v) = log₂ C(v)</th></tr></thead><tbody>';
+  for (let k = 1; k <= 7; k++) {
+    const hi = k === 1 ? ' class="hi"' : '';
+    tbl += `<tr${hi}><td>${k}</td><td>${st.depth[k]}</td><td>${st.C[k]}</td><td>${fmt(st.r[k])}</td></tr>`;
+  }
+  tbl += '</tbody>';
+  document.getElementById('rankTable').innerHTML = tbl;
+}
+
+function render() {
+  const steps = currentSteps();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  if (curTab === 0) {
+    const sc = steps[step];
+    document.getElementById('panelTitle').innerHTML = `${sc.title} <span class="badge" style="background:${sc.badgeColor}22;color:${sc.badgeColor}">${sc.badge}</span>`;
+    document.getElementById('sideTitle').textContent = 'Проверка неравенства Access Lemma';
+    document.getElementById('explainBox').textContent = sc.note;
+    renderLocalScene(sc);
+  } else {
+    const bs = steps[step];
+    const modeLabel = bambooMode === 0 ? 'Splay(1) на бамбуке (zig-zig)' : 'MoveToRoot(1) (только zig)';
+    document.getElementById('panelTitle').innerHTML = `${modeLabel} <span class="badge" style="background:${bs.badgeColor}22;color:${bs.badgeColor}">${bs.badge}</span>`;
+    document.getElementById('sideTitle').textContent = 'Динамика высоты и потенциала Φ(T)';
+    document.getElementById('explainBox').textContent = bs.note;
+    renderBambooScene(bs, steps);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

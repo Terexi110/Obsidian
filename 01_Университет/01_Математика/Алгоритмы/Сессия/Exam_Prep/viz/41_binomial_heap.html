@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>41. Биномиальная куча: Merge (двоичное сложение) и ExtractMin</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: #64748b; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain b, .explain strong { color: #f8fafc; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.0rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.81rem; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  table.bin { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table.bin th, table.bin td { border: 1px solid var(--border); padding: 5px 6px; text-align: center; }
+  table.bin th { background: #0b1220; color: var(--muted); font-weight: 700; }
+  table.bin td.act { background: #fbbf2424; color: #fde68a; font-weight: 800; border-color: #fbbf24; }
+  table.bin td.carry { color: #fb7185; font-weight: 800; }
+  table.bin td.done { background: #34d39920; color: #6ee7b7; font-weight: 800; }
+  .pipeline { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 7px; }
+  .pipeline li { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.84rem; color: var(--muted); }
+  .pipeline li.active { border-color: var(--accent); color: #f8fafc; background: #0284c722; }
+  .pipeline li.done { border-color: #34d39966; color: #a7f3d0; }
+  .code-pill { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #0b1220; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; margin-top: 10px; color: #cbd5e1; white-space: pre-wrap; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>41. Биномиальная куча: Merge(H₁, H₂) как двоичное сложение и ExtractMin(H)</h1>
+  <p class="sub">Пошаговое слияние списков корней с разбором всех 4 случаев CLRS (включая 3 дерева одного порядка при переносе carry!), а также ExtractMin с разворотом списка детей B<sub>k-1</sub>..B<sub>0</sub> → B<sub>0</sub>..B<sub>k-1</sub>.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tabBtn0" onclick="selectTab(0)">1. Merge(H₁, H₂): 7 + 5 = 12 (двоичное сложение с переносом)</button>
+    <button class="tab" id="tabBtn1" onclick="selectTab(1)">2. ExtractMin(H): удаление минимума, разворот детей и Merge</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(maxStep())">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 7</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Биномиальная куча</h2>
+      <svg id="mainSvg" viewBox="0 0 700 410"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="sideTitle">Двоичное сложение и состояние</h2>
+      <div id="sideContent"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// === Reusable tree constructors (children in LCRS order: B_{k-1} .. B_0) ===
+const T_B0_12 = { key: 12, deg: 0, src: 1, children: [] };
+const T_B1_7  = { key: 7,  deg: 1, src: 1, children: [{ key: 25, deg: 0, src: 1, children: [] }] };
+const T_B2_3  = { key: 3,  deg: 2, src: 1, children: [
+  { key: 10, deg: 1, src: 1, children: [{ key: 18, deg: 0, src: 1, children: [] }] },
+  { key: 15, deg: 0, src: 1, children: [] }
+]};
+
+const T_B0_6  = { key: 6,  deg: 0, src: 2, children: [] };
+const T_B2_4  = { key: 4,  deg: 2, src: 2, children: [
+  { key: 11, deg: 1, src: 2, children: [{ key: 20, deg: 0, src: 2, children: [] }] },
+  { key: 14, deg: 0, src: 2, children: [] }
+]};
+
+// Linked combinations
+const T_B1_6  = { key: 6, deg: 1, src: 0, children: [T_B0_12] };
+const T_B2_6  = { key: 6, deg: 2, src: 0, children: [T_B1_7, T_B0_12] };
+const T_B3_3  = { key: 3, deg: 3, src: 0, children: [T_B2_4, T_B2_3.children[0], T_B2_3.children[1]] };
+const T_B3_4  = { key: 4, deg: 3, src: 0, children: [T_B2_6, T_B2_4.children[0], T_B2_4.children[1]] };
+
+// Subtrees of B3(3) when root 3 is removed
+const T_B1_10 = T_B2_3.children[0];
+const T_B0_15 = T_B2_3.children[1];
+
+// Compute exact CLRS non-crossing layout inside local column grid [0..cols-1]
+function layoutBinomialTree(root) {
+  function colsOf(deg) { return deg <= 1 ? 1 : (1 << (deg - 1)); }
+  const nodes = [];
+  const edges = [];
+
+  function rec(node, colOff, depth) {
+    const c = colsOf(node.deg);
+    const rootCol = colOff + c - 1;
+    const myIdx = nodes.length;
+    nodes.push({ key: node.key, deg: node.deg, src: node.src, col: rootCol, depth });
+
+    // Children are in decreasing degree order: deg-1, deg-2, ..., 0
+    // In CLRS layout, leftmost child (deg-1) occupies leftmost columns, rightmost child (0) sits directly below root!
+    let curCol = colOff;
+    node.children.forEach((ch) => {
+      const chCols = colsOf(ch.deg);
+      const chIdx = rec(ch, curCol, depth + 1);
+      edges.push([myIdx, chIdx]);
+      if (ch.deg >= 1) curCol += chCols;
+      // Note: if ch.deg === 0 and parent.deg === 1, child shares column curCol (= rootCol);
+      // if parent.deg >= 2, child B_0 sits at rootCol = colOff + c - 1, and previous children summed to c - 1 cols!
+    });
+    return myIdx;
+  }
+
+  rec(root, 0, 0);
+  return { nodes, edges, cols: colsOf(root.deg) };
+}
+
+// === TAB 0 STEPS: Merge(H1 (n=7), H2 (n=5)) -> H (n=12) ===
+const TAB0_STEPS = [
+  {
+    mode: 'two_heaps',
+    title: 'Шаг 1: Исходные кучи H₁ (n₁=7) и H₂ (n₂=5)',
+    badge: '7 + 5 = 12',
+    badgeCol: '#38bdf8',
+    h1: [T_B0_12, T_B1_7, T_B2_3],
+    h2: [T_B0_6, T_B2_4],
+    bin: { activeBit: -1, carry: ['0', '0', '0', '0'], res: ['?', '?', '?', '?'], clrsCase: 'Исходные кучи', iters: '0 / 4' },
+    note: 'Даны две валидные биномиальные кучи: <b>H₁</b> размера 7 = (0111)₂ = {B₀(12), B₁(7), B₂(3)} и <b>H₂</b> размера 5 = (0101)₂ = {B₀(6), B₂(4)}. Слияние <code>Merge(H₁, H₂)</code> воспроизводит двоичное сложение <b>0111₂ + 0101₂ = 1100₂</b>!'
+  },
+  {
+    mode: 'list',
+    title: 'Шаг 2: Фаза 1 (MergeRootLists) — слияние списков по степеням',
+    badge: 'Фаза 1: L = 5 корней',
+    badgeCol: '#38bdf8',
+    trees: [T_B0_12, T_B0_6, T_B1_7, T_B2_3, T_B2_4],
+    ptrs: { prev: -1, cur: 0, next: 1 },
+    hlBox: null,
+    bin: { activeBit: 0, carry: ['0', '0', '0', '0'], res: ['?', '?', '?', '?'], clrsCase: 'Фаза 1 завершена', iters: '0 / 4' },
+    note: '<b>Фаза 1:</b> сливаем два отсортированных списка корней по неубыванию степеней за O(log n): <code>[B₀(12), B₀(6), B₁(7), B₂(3), B₂(4)]</code>. Ставим указатели Фазы 2: <code>prev = null</code>, <code>cur = B₀(12)</code>, <code>next = B₀(6)</code>.'
+  },
+  {
+    mode: 'list',
+    title: 'Шаг 3: Итерация 1 — Случай 4 CLRS (B₀ + B₀ → B₁, carry в разряд 1!)',
+    badge: 'Случай 4: 12 > 6',
+    badgeCol: '#fb7185',
+    trees: [T_B1_6, T_B1_7, T_B2_3, T_B2_4],
+    ptrs: { prev: -1, cur: 0, next: 1 },
+    hlBox: { indices: [0], col: '#fb7185', label: 'Link(12, 6) → B₁(6) [carry!]' },
+    bin: { activeBit: 0, carry: ['0', '0', '1', '0'], res: ['?', '?', '?', '0'], clrsCase: 'Случай 4 (Link cur→next)', iters: '1 / 4' },
+    note: 'Было <code>cur=B₀(12), next=B₀(6)</code>, причём <code>next.sib=B₁(7)</code> (deg 1 ≠ 0) и <code>12 &gt; 6</code> → <b>Случай 4</b>! Подвешиваем <code>12</code> к <code>6</code>: получили <b>B₁(6)</b>! В разряде 0: <code>1 + 1 = 0</code> и <b>перенос carry = 1 в разряд 1</b>!'
+  },
+  {
+    mode: 'list',
+    title: 'Шаг 4: Итерация 2 — Случай 3 CLRS (B₁ + B₁ → B₂, carry в разряд 2!)',
+    badge: 'Случай 3: 6 ≤ 7',
+    badgeCol: '#34d399',
+    trees: [T_B2_6, T_B2_3, T_B2_4],
+    ptrs: { prev: -1, cur: 0, next: 1 },
+    hlBox: { indices: [0], col: '#34d399', label: 'Link(7, 6) → B₂(6) [carry!]' },
+    bin: { activeBit: 1, carry: ['0', '1', '1', '0'], res: ['?', '?', '0', '0'], clrsCase: 'Случай 3 (Link next→cur)', iters: '2 / 4' },
+    note: 'Было <code>cur=B₁(6), next=B₁(7)</code>, <code>next.sib=B₂(3)</code> (deg 2 ≠ 1) и <code>6 ≤ 7</code> → <b>Случай 3</b>! Подвешиваем <code>B₁(7)</code> к <code>B₁(6)</code>: получили <b>B₂(6)</b>! В разряде 1: <code>1 + 0 + carry = 0</code> и <b>перенос carry = 1 в разряд 2</b> — теперь в списке ТРИ дерева B₂ подряд!'
+  },
+  {
+    mode: 'list',
+    title: 'Шаг 5: Итерация 3 — Случай 2 CLRS (ТРИ дерева B₂ подряд!)',
+    badge: 'Случай 2: 3 × B₂!',
+    badgeCol: '#fbbf24',
+    trees: [T_B2_6, T_B2_3, T_B2_4],
+    ptrs: { prev: 0, cur: 1, next: 2 },
+    hlBox: { indices: [0, 1, 2], col: '#fbbf24', label: '1 + 1 + carry = 3 = (11)₂: оставляем B₂(6), сдвигаем окно!' },
+    bin: { activeBit: 2, carry: ['0', '1', '1', '0'], res: ['?', '1', '0', '0'], clrsCase: 'Случай 2 (пропуск 1-го из 3)', iters: '3 / 4' },
+    note: '<b>Ключевой момент — Случай 2!</b> В списке три B₂ подряд: <code>B₂(6), B₂(3), B₂(4)</code> (разряд 2: <code>1 + 1 + carry = 3 = (11)₂</code>). Нельзя сливать первые два (получили бы B₃ левее B₂!). Оставляем <b>B₂(6)</b> на месте (бит 2 = 1!) и сдвигаем указатели: <code>prev=B₂(6), cur=B₂(3), next=B₂(4)</code>.'
+  },
+  {
+    mode: 'list',
+    title: 'Шаг 6: Итерация 4 — Случай 3 CLRS (B₂(3) + B₂(4) → B₃(3)!)',
+    badge: 'Случай 3: 3 ≤ 4',
+    badgeCol: '#34d399',
+    trees: [T_B2_6, T_B3_3],
+    ptrs: { prev: 0, cur: 1, next: -1 },
+    hlBox: { indices: [1], col: '#34d399', label: 'Link(4, 3) → B₃(3) [carry в разряд 3!]' },
+    bin: { activeBit: 3, carry: ['1', '1', '1', '0'], res: ['1', '1', '0', '0'], clrsCase: 'Случай 3 (Link next→cur)', iters: '4 / 4' },
+    note: 'Для двух правых деревьев <code>cur=B₂(3), next=B₂(4)</code> (<code>next.sib=null</code>, <code>3 ≤ 4</code>) срабатывает <b>Случай 3</b>: <code>BinomialLink(4, 3)</code> даёт <b>B₃(3)</b> (перенос в разряд 3 → бит 3 = 1)! Теперь <code>next = null</code> → выход из цикла!'
+  },
+  {
+    mode: 'list',
+    title: 'Шаг 7: Итог Merge — валидная куча на n = 12 = (1100)₂ элементах!',
+    badge: 'Готово: O(log n)',
+    badgeCol: '#34d399',
+    trees: [T_B2_6, T_B3_3],
+    ptrs: { prev: -1, cur: -1, next: -1 },
+    hlBox: { indices: [0, 1], col: '#38bdf8', label: 'Степени строго возрастают: 2 < 3 (4 + 8 = 12)' },
+    bin: { activeBit: -1, carry: ['1', '1', '1', '0'], res: ['1', '1', '0', '0'], clrsCase: 'Завершено (4 = L−1 итер.)', iters: '4 / 4' },
+    note: '<b>Готово!</b> Результирующая куча <code>H = {B₂(6), B₃(3)}</code> содержит 4 + 8 = 12 = (1100)₂ элементов. Все степени строго возрастают (2 &lt; 3), каждое дерево min-heap-упорядочено, выполнено ровно <b>L − 1 = 4</b> итерации за <b>O(log(n₁ + n₂))</b>!'
+  }
+];
+
+// === TAB 1 STEPS: ExtractMin on H = [B2(6), B3(3)] (n = 12 -> 11) ===
+const TAB1_STEPS = [
+  {
+    mode: 'list',
+    phaseIdx: 0,
+    title: 'Шаг 1: Поиск минимального корня в H = {B₂(6), B₃(3)}',
+    badge: 'n = 12 = (1100)₂',
+    badgeCol: '#38bdf8',
+    trees: [T_B2_6, T_B3_3],
+    ptrs: { prev: -1, cur: -1, next: -1 },
+    hlBox: { indices: [1], col: '#fb7185', label: 'Минимум найден: корень 3 (B₃) < 6' },
+    note: '<b>Этап 1 (O(log n)):</b> проходим односвязный список корней <code>H.head</code> (длины ≤ ⌊log₂ n⌋ + 1). Сравниваем корни <code>6</code> и <code>3</code> → глобальный минимум лежит в корне <b>x = 3</b> дерева <b>B₃</b>!'
+  },
+  {
+    mode: 'cut_desc',
+    phaseIdx: 1,
+    title: 'Шаг 2: Вырезаем корень 3 (B₃) — дети в убывающем порядке B₂, B₁, B₀!',
+    badge: 'ans = 3, осталось 11',
+    badgeCol: '#fb7185',
+    remTrees: [T_B2_6],
+    childTrees: [T_B2_4, T_B1_10, T_B0_15],
+    reversed: false,
+    note: '<b>Этап 2 (O(1)):</b> удаляем <code>B₃(3)</code> из списка корней — остаётся <code>H_rem = {B₂(6)}</code> (4 эл.). Дети корня <code>3</code> в представлении LCRS идут в порядке <b>УБЫВАНИЯ</b> степеней: <code>B₂(4) → B₁(10) → B₀(15)</code> — передавать их в <code>Merge</code> в таком виде <b>НЕЛЬЗЯ</b>!'
+  },
+  {
+    mode: 'cut_desc',
+    phaseIdx: 2,
+    title: 'Шаг 3: Разворот списка детей (B₂..B₀ → B₀..B₂) + parent = null!',
+    badge: 'H_ch = {B₀, B₁, B₂} (7 эл.)',
+    badgeCol: '#a78bfa',
+    remTrees: [T_B2_6],
+    childTrees: [T_B0_15, T_B1_10, T_B2_4],
+    reversed: true,
+    note: '<b>Этап 3 (O(k) = O(log n)):</b> in-place разворачиваем односвязный список детей и обнуляем у каждого <code>parent = nullptr</code>! Получаем валидную биномиальную кучу <code>H_ch = [B₀(15) → B₁(10) → B₂(4)]</code> (степени строго возрастают: 0 &lt; 1 &lt; 2, размер 1+2+4 = 7 = (0111)₂).'
+  },
+  {
+    mode: 'list',
+    phaseIdx: 3,
+    title: 'Шаг 4: Merge(H_rem, H_ch) — Фаза 1 (слияние списков корней)',
+    badge: '4 + 7 = 11',
+    badgeCol: '#38bdf8',
+    trees: [T_B0_15, T_B1_10, T_B2_6, T_B2_4],
+    ptrs: { prev: -1, cur: 0, next: 1 },
+    hlBox: null,
+    note: '<b>Этап 4 — Merge Фаза 1:</b> сливаем <code>H_rem = [B₂(6)]</code> и <code>H_ch = [B₀(15), B₁(10), B₂(4)]</code> по неубыванию степеней: <code>[B₀(15), B₁(10), B₂(6), B₂(4)]</code>. Ставим <code>cur = B₀(15), next = B₁(10)</code>.'
+  },
+  {
+    mode: 'list',
+    phaseIdx: 3,
+    title: 'Шаг 5: Merge итерация 1 — Случай 1 CLRS (deg 0 ≠ deg 1 ⇒ сдвиг)',
+    badge: 'Случай 1: 0 ≠ 1',
+    badgeCol: '#fbbf24',
+    trees: [T_B0_15, T_B1_10, T_B2_6, T_B2_4],
+    ptrs: { prev: 0, cur: 1, next: 2 },
+    hlBox: { indices: [0], col: '#fbbf24', label: 'B₀(15) уникален → остаётся' },
+    note: 'Степени <code>cur=B₀(15)</code> (deg 0) и <code>next=B₁(10)</code> (deg 1) различны → <b>Случай 1 CLRS</b>! Просто сдвигаем все три указателя вправо: <code>prev = B₀(15), cur = B₁(10), next = B₂(6)</code>.'
+  },
+  {
+    mode: 'list',
+    phaseIdx: 3,
+    title: 'Шаг 6: Merge итерация 2 — Случай 1 CLRS (deg 1 ≠ deg 2 ⇒ сдвиг)',
+    badge: 'Случай 1: 1 ≠ 2',
+    badgeCol: '#fbbf24',
+    trees: [T_B0_15, T_B1_10, T_B2_6, T_B2_4],
+    ptrs: { prev: 1, cur: 2, next: 3 },
+    hlBox: { indices: [2, 3], col: '#fb7185', label: 'Два B₂ подряд: готовы к склейке!' },
+    note: 'Степени <code>cur=B₁(10)</code> (deg 1) и <code>next=B₂(6)</code> (deg 2) снова различны → <b>Случай 1 CLRS</b>! Сдвигаем окно: <code>prev = B₁(10), cur = B₂(6), next = B₂(4)</code>. Теперь встретились два дерева B₂!'
+  },
+  {
+    mode: 'list',
+    phaseIdx: 4,
+    title: 'Шаг 7: Merge итерация 3 — Случай 4 (Link(6, 4) → B₃(4)) и итог!',
+    badge: 'n = 11 = (1011)₂',
+    badgeCol: '#34d399',
+    trees: [T_B0_15, T_B1_10, T_B3_4],
+    ptrs: { prev: 1, cur: 2, next: -1 },
+    hlBox: { indices: [2], col: '#34d399', label: 'Link(6, 4) → B₃(4)! Новый min = 4' },
+    note: '<b>Завершение ExtractMin!</b> Для <code>B₂(6)</code> и <code>B₂(4)</code> (<code>6 &gt; 4</code>) сработал <b>Случай 4</b>: <code>B₂(6)</code> подвешено к <code>B₂(4)</code> → <b>B₃(4)</b>. Итог: <code>[B₀(15), B₁(10), B₃(4)]</code> (1 + 2 + 8 = 11 = (1011)₂), возвращено <b>3</b>, время <b>O(log n)</b>!'
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function maxStep() {
+  return (curTab === 0 ? TAB0_STEPS : TAB1_STEPS).length - 1;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.getElementById('tabBtn0').classList.toggle('active', idx === 0);
+  document.getElementById('tabBtn1').classList.toggle('active', idx === 1);
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(maxStep(), s));
+  render();
+}
+
+function svgDefs() {
+  return `<defs>
+    <marker id="arrCyan" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrAmber" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrGreen" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrRose" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#fb7185"/>
+    </marker>
+  </defs>`;
+}
+
+function nodeColor(src) {
+  if (src === 1) return { fill: '#0c4a6e', stroke: '#38bdf8' }; // H1 cyan
+  if (src === 2) return { fill: '#3b0764', stroke: '#a78bfa' }; // H2 violet
+  return { fill: '#064e3b', stroke: '#34d399' };                // linked emerald
+}
+
+// Render a horizontal root list of binomial trees at baseline y0, centered inside [xMin, xMax]
+function drawForest(trees, y0, xMin, xMax, opts = {}) {
+  const dx = opts.dx || 54;
+  const dy = opts.dy || 74;
+  const R = opts.R || 17;
+  const gap = opts.gap || 36;
+  const arrowCol = opts.arrowCol || '#38bdf8';
+  const arrowMark = opts.arrowMark || 'arrCyan';
+
+  const layouts = trees.map(t => layoutBinomialTree(t));
+  const widths = layouts.map(l => (l.cols - 1) * dx + 2 * R);
+  const totalW = widths.reduce((a, b) => a + b, 0) + Math.max(0, trees.length - 1) * gap;
+  let curX = xMin + ((xMax - xMin) - totalW) / 2;
+
+  let html = '';
+  const boxes = [];
+  const rootPos = [];
+
+  layouts.forEach((lay, ti) => {
+    const w = widths[ti];
+    const originX = curX + R;
+    const pts = lay.nodes.map(n => ({
+      x: originX + n.col * dx,
+      y: y0 + n.depth * dy,
+      key: n.key,
+      deg: n.deg,
+      src: n.src
+    }));
+    const xs = pts.map(p => p.x);
+    const ys = pts.map(p => p.y);
+    boxes.push({
+      x1: Math.min(...xs) - R - 8,
+      x2: Math.max(...xs) + R + 8,
+      y1: Math.min(...ys) - R - 10,
+      y2: Math.max(...ys) + R + 10
+    });
+    rootPos.push({ x: pts[0].x, y: pts[0].y, deg: trees[ti].deg, key: trees[ti].key });
+    curX += w + gap;
+  });
+
+  // Optional highlight box spanning indices
+  if (opts.hlBox && opts.hlBox.indices.length > 0) {
+    const idxs = opts.hlBox.indices;
+    const x1 = Math.min(...idxs.map(i => boxes[i].x1)) - 4;
+    const x2 = Math.max(...idxs.map(i => boxes[i].x2)) + 4;
+    const y1 = Math.min(...idxs.map(i => boxes[i].y1)) - 12;
+    const y2 = Math.max(...idxs.map(i => boxes[i].y2)) + 6;
+    const c = opts.hlBox.col;
+    html += `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="12" fill="${c}12" stroke="${c}" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+    if (opts.hlBox.label) {
+      html += `<text x="${(x1 + x2) / 2}" y="${y2 + 16}" text-anchor="middle" fill="${c}" font-size="11.5" font-weight="700">${opts.hlBox.label}</text>`;
+    }
+  }
+
+  // Root-list sibling arrows
+  for (let i = 0; i + 1 < rootPos.length; i++) {
+    const a = rootPos[i], b = rootPos[i + 1];
+    html += `<line x1="${a.x + R + 3}" y1="${a.y}" x2="${b.x - R - 7}" y2="${b.y}" stroke="${arrowCol}" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#${arrowMark})"/>`;
+  }
+
+  // Draw each tree's edges and nodes
+  curX = xMin + ((xMax - xMin) - totalW) / 2;
+  layouts.forEach((lay, ti) => {
+    const w = widths[ti];
+    const originX = curX + R;
+    const pts = lay.nodes.map(n => ({
+      x: originX + n.col * dx,
+      y: y0 + n.depth * dy,
+      key: n.key,
+      deg: n.deg,
+      src: n.src
+    }));
+
+    lay.edges.forEach(([p, c]) => {
+      html += `<line x1="${pts[p].x}" y1="${pts[p].y}" x2="${pts[c].x}" y2="${pts[c].y}" stroke="#64748b" stroke-width="2"/>`;
+    });
+
+    pts.forEach((p, idx) => {
+      const style = nodeColor(p.src);
+      const isRoot = idx === 0;
+      html += `<circle cx="${p.x}" cy="${p.y}" r="${R}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="${isRoot ? 2.8 : 1.9}"/>`;
+      html += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">${p.key}</text>`;
+    });
+
+    // Degree tag directly above root
+    const rp = pts[0];
+    html += `<text x="${rp.x}" y="${rp.y - R - 6}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="700">B${trees[ti].deg}</text>`;
+
+    curX += w + gap;
+  });
+
+  // Draw pointer pills (prev, cur, next) cleanly above root degree tags
+  if (opts.ptrs) {
+    const drawPtr = (idx, label, col, yPill) => {
+      if (idx < 0 || idx >= rootPos.length) return;
+      const rx = rootPos[idx].x;
+      html += `<rect x="${rx - 22}" y="${yPill}" width="44" height="19" rx="5" fill="${col}28" stroke="${col}"/>`;
+      html += `<text x="${rx}" y="${yPill + 13}" text-anchor="middle" fill="${col}" font-size="11" font-weight="800">${label}</text>`;
+      html += `<line x1="${rx}" y1="${yPill + 19}" x2="${rx}" y2="${y0 - R - 20}" stroke="${col}" stroke-width="1.6"/>`;
+    };
+    drawPtr(opts.ptrs.prev, 'prev', '#94a3b8', 22);
+    drawPtr(opts.ptrs.cur,  'cur',  '#fbbf24', 22);
+    drawPtr(opts.ptrs.next, 'next', '#fb7185', 22);
+  }
+
+  return { html, rootPos, boxes };
+}
+
+function renderTab0() {
+  const st = TAB0_STEPS[step];
+  const svg = document.getElementById('mainSvg');
+  let html = svgDefs();
+
+  if (st.mode === 'two_heaps') {
+    // Top band: H1
+    html += `<rect x="16" y="14" width="668" height="186" rx="10" fill="#0f172a" stroke="#38bdf844"/>`;
+    html += `<text x="30" y="36" fill="#38bdf8" font-size="12.5" font-weight="800">H₁ (n₁ = 7 = 0111₂): B₀(12) → B₁(7) → B₂(3)</text>`;
+    html += drawForest(st.h1, 68, 30, 670, { dx: 52, dy: 52, R: 15, gap: 46, arrowCol: '#38bdf8', arrowMark: 'arrCyan' }).html;
+
+    // Bottom band: H2
+    html += `<rect x="16" y="212" width="668" height="184" rx="10" fill="#0f172a" stroke="#a78bfa44"/>`;
+    html += `<text x="30" y="234" fill="#a78bfa" font-size="12.5" font-weight="800">H₂ (n₂ = 5 = 0101₂): B₀(6) → B₂(4)</text>`;
+    html += drawForest(st.h2, 266, 30, 670, { dx: 52, dy: 52, R: 15, gap: 58, arrowCol: '#a78bfa', arrowMark: 'arrCyan' }).html;
+  } else {
+    html += drawForest(st.trees, 112, 24, 676, {
+      dx: 54, dy: 72, R: 17, gap: 36,
+      ptrs: st.ptrs, hlBox: st.hlBox
+    }).html;
+  }
+
+  svg.innerHTML = html;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeCol}22;color:${st.badgeCol}">${st.badge}</span>`;
+  document.getElementById('explainBox').innerHTML = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#38bdf8"></span>Узлы из H₁</span>
+    <span><span class="dot" style="background:#a78bfa"></span>Узлы из H₂</span>
+    <span><span class="dot" style="background:#34d399"></span>Объединённый корень после BinomialLink</span>
+    <span><span class="dot" style="background:#fbbf24"></span><code>cur</code> / <span class="dot" style="background:#fb7185;margin-left:3px"></span><code>next</code></span>`;
+
+  // Side Panel: Binary addition table + metrics
+  const b = st.bin;
+  const h1Bits = ['0', '1', '1', '1'];
+  const h2Bits = ['0', '1', '0', '1'];
+  const bitIdx = [3, 2, 1, 0];
+
+  const cellCls = (k, kind) => {
+    if (k === b.activeBit) return 'act';
+    if (kind === 'carry' && b.carry[3 - k] === '1') return 'carry';
+    if (kind === 'res' && b.res[3 - k] !== '?') return 'done';
+    return '';
+  };
+
+  document.getElementById('sideTitle').textContent = 'Изоморфизм: Merge = двоичное сложение';
+  document.getElementById('sideContent').innerHTML = `
+    <table class="bin">
+      <tr>
+        <th>Разряд / B<sub>k</sub></th>
+        ${bitIdx.map(k => `<th>B<sub>${k}</sub> (2<sup>${k}</sup>=${1 << k})</th>`).join('')}
+      </tr>
+      <tr>
+        <td style="color:#fb7185;font-weight:700">carry →</td>
+        ${bitIdx.map(k => `<td class="${cellCls(k, 'carry')}">${b.carry[3 - k]}</td>`).join('')}
+      </tr>
+      <tr>
+        <td style="color:#38bdf8;font-weight:700">H₁ = 7</td>
+        ${bitIdx.map(k => `<td class="${k === b.activeBit ? 'act' : ''}">${h1Bits[3 - k]}</td>`).join('')}
+      </tr>
+      <tr>
+        <td style="color:#a78bfa;font-weight:700">+ H₂ = 5</td>
+        ${bitIdx.map(k => `<td class="${k === b.activeBit ? 'act' : ''}">${h2Bits[3 - k]}</td>`).join('')}
+      </tr>
+      <tr>
+        <td style="color:#34d399;font-weight:800">= H (12)</td>
+        ${bitIdx.map(k => `<td class="${cellCls(k, 'res')}">${b.res[3 - k]}</td>`).join('')}
+      </tr>
+    </table>
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Активный случай CLRS</div><div class="v" style="color:${st.badgeCol};font-size:0.88rem">${b.clrsCase}</div></div>
+      <div class="metric"><div class="k">Итераций Фазы 2</div><div class="v" style="color:#38bdf8">${b.iters} (= L−1)</div></div>
+      <div class="metric"><div class="k">Размер входа</div><div class="v">n₁=7, n₂=5 → 12</div></div>
+      <div class="metric"><div class="k">Время Merge</div><div class="v" style="color:#34d399">O(log(n₁ + n₂))</div></div>
+    </div>
+    <div class="code-pill">4 случая CLRS в цикле Фазы 2:
+1. deg(cur) ≠ deg(next) → сдвиг окна
+2. deg(cur) = deg(next) = deg(next.sib) → пропуск 1-го!
+3. deg равны, cur.key ≤ next.key → Link(next, cur)
+4. deg равны, cur.key &gt; next.key → Link(cur, next)</div>`;
+}
+
+function renderTab1() {
+  const st = TAB1_STEPS[step];
+  const svg = document.getElementById('mainSvg');
+  let html = svgDefs();
+
+  if (st.mode === 'cut_desc') {
+    // Left zone: H_rem = [B2(6)]
+    html += `<rect x="16" y="18" width="184" height="374" rx="10" fill="#0f172a" stroke="#38bdf844"/>`;
+    html += `<text x="108" y="42" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="800">H_rem = {B₂(6)} (4 эл.)</text>`;
+    html += drawForest(st.remTrees, 128, 22, 194, { dx: 52, dy: 70, R: 17, gap: 24 }).html;
+
+    // Right zone: extracted root 3 (faded) + children list (before or after reverse!)
+    const rCol = st.reversed ? '#34d399' : '#fb7185';
+    html += `<rect x="216" y="18" width="468" height="374" rx="10" fill="#0f172a" stroke="${rCol}55"/>`;
+    const rTitle = st.reversed
+      ? 'H_ch после РАЗВОРОТА: B₀(15) → B₁(10) → B₂(4) (0 < 1 < 2 ✓)'
+      : 'Дети удалённого корня 3 (LCRS): B₂(4) → B₁(10) → B₀(15) (2 > 1 > 0 ✗)';
+    html += `<text x="450" y="42" text-anchor="middle" fill="${rCol}" font-size="11.8" font-weight="800">${rTitle}</text>`;
+
+    // Draw faded cut root '3' at top if not reversed yet
+    if (!st.reversed) {
+      html += `<circle cx="450" cy="80" r="17" fill="#4c0519" stroke="#fb7185" stroke-width="2" stroke-dasharray="4 3" opacity="0.8"/>`;
+      html += `<text x="450" y="85" text-anchor="middle" fill="#fda4af" font-size="13" font-weight="800">3 ✕</text>`;
+    }
+
+    const res = drawForest(st.childTrees, 162, 232, 668, {
+      dx: 52, dy: 68, R: 17, gap: 40,
+      arrowCol: st.reversed ? '#34d399' : '#fb7185',
+      arrowMark: st.reversed ? 'arrGreen' : 'arrRose'
+    });
+    // Broken red parent lines from cut root 3 to children in Step 1
+    if (!st.reversed) {
+      res.rootPos.forEach(rp => {
+        html += `<line x1="450" y1="97" x2="${rp.x}" y2="${rp.y - 26}" stroke="#fb7185" stroke-opacity="0.5" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+      });
+    } else {
+      res.rootPos.forEach(rp => {
+        html += `<text x="${rp.x}" y="${rp.y - 36}" text-anchor="middle" fill="#6ee7b7" font-size="10" font-weight="700">parent=null</text>`;
+      });
+    }
+    html += res.html;
+  } else {
+    html += drawForest(st.trees, 112, 24, 676, {
+      dx: 54, dy: 72, R: 17, gap: 36,
+      ptrs: st.ptrs, hlBox: st.hlBox
+    }).html;
+  }
+
+  svg.innerHTML = html;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeCol}22;color:${st.badgeCol}">${st.badge}</span>`;
+  document.getElementById('explainBox').innerHTML = st.note;
+  document.getElementById('legendBox').innerHTML = `
+    <span><span class="dot" style="background:#38bdf8"></span>Узлы из исходной H₁</span>
+    <span><span class="dot" style="background:#a78bfa"></span>Узлы из исходной H₂</span>
+    <span><span class="dot" style="background:#34d399"></span>Объединённый корень / валидный порядок</span>
+    <span><span class="dot" style="background:#fb7185"></span>Удаляемый минимум / убывающий порядок до разворота</span>`;
+
+  const phases = [
+    '1. Найти минимальный корень x в H.head — O(log n)',
+    '2. Вырезать дерево B_k с корнем x из списка корней — O(1)',
+    '3. Развернуть список детей B_{k-1}..B₀ → B₀..B_{k-1} и занулить parent — O(k)',
+    '4. Вызвать Merge(H_rem, H_ch) — O(log n)'
+  ];
+  const pHtml = phases.map((txt, i) => {
+    const cls = i < st.phaseIdx ? 'done' : (i === st.phaseIdx ? 'active' : '');
+    const pref = i < st.phaseIdx ? '✓ ' : (i === st.phaseIdx ? '▶ ' : '• ');
+    return `<li class="${cls}">${pref}${txt}</li>`;
+  }).join('');
+
+  document.getElementById('sideTitle').textContent = 'Конвейер ExtractMin(H) за O(log n)';
+  document.getElementById('sideContent').innerHTML = `
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Извлекаемый минимум</div><div class="v" style="color:#fb7185">3 (из B₃)</div></div>
+      <div class="metric"><div class="k">Размер кучи</div><div class="v" style="color:#34d399">12 → 11 эл.</div></div>
+      <div class="metric"><div class="k">Разложение в двоичке</div><div class="v" style="font-size:0.86rem">4 (0100) + 7 (0111)</div></div>
+      <div class="metric"><div class="k">Итог (11 = 1011₂)</div><div class="v" style="color:#38bdf8">{B₀, B₁, B₃}</div></div>
+    </div>
+    <ul class="pipeline">${pHtml}</ul>
+    <div class="code-pill">Почему ОБЯЗАТЕЛЕН разворот детей?
+Дети в LCRS хранятся по УБЫВАНИЮ степеней (B₂→B₁→B₀),
+чтобы BinomialLink вставлял нового ребёнка за O(1).
+Но Merge требует ВОЗРАСТАЮЩИЙ список корней (B₀→B₁→B₂)!</div>`;
+}
+
+function render() {
+  const m = maxStep();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${m + 1}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === m;
+  document.getElementById('btnLast').disabled = step === m;
+  if (curTab === 0) renderTab0();
+  else renderTab1();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(maxStep());
+});
+
+render();
+</script>
+</body>
+</html>

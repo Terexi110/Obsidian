@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>27. Декартово дерево (Treap): Split и Merge — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 0.92rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.42fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.96rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.81rem; line-height: 1.55; overflow-x: auto; margin-top: 8px; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; color: #cbd5e1; }
+  .code-line.hi { background: #0284c733; border-left: 3px solid var(--accent); color: #f8fafc; font-weight: 700; }
+  .stack-box { margin-top: 12px; }
+  .stack-item { background: #0b1220; border: 1px solid var(--border); border-left: 3px solid var(--violet); border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; }
+  .stack-item.top { border-left-color: var(--accent); background: #0f243b; color: #f8fafc; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>27. Декартово дерево (Treap): операции Split и Merge</h1>
+  <p class="sub">Конвенция семинара (max-heap по приоритету y, BST по ключу x). Узел хранит пару (x ; y). Эталонное дерево из 7 узлов.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Рекурсивный Split(T, k = 2)</button>
+    <button class="tab" onclick="selectTab(1)">2. Рекурсивный Merge(L, R)</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 8</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="panelTitle">Split(T, k = 2)</h2>
+      <svg id="treeSvg" viewBox="0 0 640 360"></svg>
+      <div class="legend">
+        <span class="leg-item"><span class="dot" style="background:#38bdf8"></span>Активный узел</span>
+        <span class="leg-item"><span class="dot" style="background:#34d399"></span>Левое дерево L (x ≤ 2)</span>
+        <span class="leg-item"><span class="dot" style="background:#fbbf24"></span>Правое дерево R (x &gt; 2)</span>
+        <span class="leg-item"><span class="dot" style="background:#fb7185"></span>Разрезаемое / переподвешиваемое ребро</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Стек рекурсии и псевдокод</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="stack-box">
+        <div style="font-size:0.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Активный стек вызовов (сверху — текущий)</div>
+        <div id="stackList"></div>
+      </div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const SPLIT_CODE = [
+  "pair<Node*,Node*> Split(T, k):",
+  "  if T == null: return (null, null)",
+  "  if T.x <= k:",
+  "    (L', R') = Split(T.right, k)",
+  "    T.right = L'",
+  "    return (T, R')",
+  "  else: // T.x > k",
+  "    (L', R') = Split(T.left, k)",
+  "    T.left = R'",
+  "    return (L', T)"
+];
+
+const MERGE_CODE = [
+  "Node* Merge(L, R): // max(L) < min(R)",
+  "  if L == null: return R",
+  "  if R == null: return L",
+  "  if L.y > R.y: // max-heap по y!",
+  "    L.right = Merge(L.right, R)",
+  "    return L",
+  "  else:         // R.y >= L.y",
+  "    R.left = Merge(L, R.left)",
+  "    return R"
+];
+
+// Базовые координаты узлов в исходном дереве
+const BASE_NODES = {
+  4: { x: 4, y: 6, px: 320, py: 58 },
+  2: { x: 2, y: 4, px: 175, py: 152 },
+  6: { x: 6, y: 5, px: 465, py: 152 },
+  1: { x: 1, y: 0, px: 100, py: 256 },
+  3: { x: 3, y: 1, px: 250, py: 256 },
+  5: { x: 5, y: 2, px: 390, py: 256 },
+  7: { x: 7, y: 3, px: 540, py: 256 }
+};
+
+// Координаты после разделения на L (слева) и R (справа)
+const SPLIT_POS = {
+  2: { px: 120, py: 90 },
+  1: { px: 62,  py: 196 },
+  4: { px: 410, py: 66 },
+  3: { px: 295, py: 162 },
+  6: { px: 515, py: 162 },
+  5: { px: 452, py: 264 },
+  7: { px: 578, py: 264 }
+};
+
+const SPLIT_STEPS = [
+  {
+    badge: "Старт",
+    badgeColor: "#38bdf8",
+    hiLines: [0],
+    active: [],
+    groups: {},
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "normal" }, { u: 4, v: 6, st: "normal" },
+      { u: 2, v: 1, st: "normal" }, { u: 2, v: 3, st: "normal" },
+      { u: 6, v: 5, st: "normal" }, { u: 6, v: 7, st: "normal" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: ["Ожидание вызова Split(T=(4;6), k=2)"],
+    phase: "Инициализация",
+    cmp: "k = 2",
+    ret: "—",
+    invar: "BST по x ✓ | Max-Heap по y ✓",
+    note: "Исходное декартово дерево из 7 узлов (эталон из семинара). Хотим выполнить Split(T, 2): получить дерево L с ключами x ≤ 2 и дерево R с ключами x > 2, сохранив оба инварианта."
+  },
+  {
+    badge: "Спуск 1",
+    badgeColor: "#fbbf24",
+    hiLines: [6, 7],
+    active: [4],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 2, v: 1, st: "normal" }, { u: 2, v: 3, st: "normal" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: ["Split(T=(4;6), k=2)  [4 > 2 → идём в left]"],
+    phase: "Спуск вниз",
+    cmp: "T.x = 4 > 2",
+    ret: "ждём Split((2;4), 2)",
+    invar: "(4;6) и правое поддерево → R",
+    note: "В корне (4; 6): ключ 4 > 2. Значит (4; 6) и всё его правое поддерево {(5;2), (6;5), (7;3)} точно попадают в R! Ребро (4;6) — (2;4) временно разрезаем (✂) и рекурсивно вызываем Split((2;4), 2)."
+  },
+  {
+    badge: "Спуск 2",
+    badgeColor: "#34d399",
+    hiLines: [2, 3],
+    active: [2],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R", 2: "L", 1: "L" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 2, v: 1, st: "L" }, { u: 2, v: 3, st: "cut" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: [
+      "Split(T=(2;4), k=2)  [2 ≤ 2 → идём в right]",
+      "Split(T=(4;6), k=2)  [ждёт L', R']"
+    ],
+    phase: "Спуск вниз",
+    cmp: "T.x = 2 ≤ 2",
+    ret: "ждём Split((3;1), 2)",
+    invar: "(2;4) и левое поддерево → L",
+    note: "В узле (2; 4): ключ 2 ≤ 2. Значит (2; 4) и всё его левое поддерево {(1;0)} точно идут в L! Ребро (2;4) — (3;1) разрезаем (✂) и спускаемся в правого сына: Split((3;1), 2)."
+  },
+  {
+    badge: "Спуск 3",
+    badgeColor: "#fbbf24",
+    hiLines: [6, 7],
+    active: [3],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R", 2: "L", 1: "L", 3: "R" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 2, v: 1, st: "L" }, { u: 2, v: 3, st: "cut" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [{ from: 3, px: 205, py: 325, label: "∅" }],
+    divider: null,
+    stack: [
+      "Split(T=(3;1), k=2)  [3 > 2 → идём в left=∅]",
+      "Split(T=(2;4), k=2)  [ждёт L', R']",
+      "Split(T=(4;6), k=2)  [ждёт L', R']"
+    ],
+    phase: "Спуск вниз",
+    cmp: "T.x = 3 > 2",
+    ret: "ждём Split(∅, 2)",
+    invar: "(3;1) → R",
+    note: "В узле (3; 1): ключ 3 > 2. Узел (3; 1) отправляется в R, а мы спускаемся в его левого ребёнка (он пуст — ∅)."
+  },
+  {
+    badge: "База рекурсии",
+    badgeColor: "#a78bfa",
+    hiLines: [1],
+    active: [],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R", 2: "L", 1: "L", 3: "R" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 2, v: 1, st: "L" }, { u: 2, v: 3, st: "cut" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [{ from: 3, px: 205, py: 325, label: "∅ → (∅,∅)", hi: true }],
+    divider: null,
+    stack: [
+      "Split(∅, 2)  → return (∅, ∅)",
+      "Split(T=(3;1), k=2)",
+      "Split(T=(2;4), k=2)",
+      "Split(T=(4;6), k=2)"
+    ],
+    phase: "База рекурсии",
+    cmp: "T == null",
+    ret: "(∅, ∅)",
+    invar: "глубина стека = 4 ≤ h(T)+1",
+    note: "Достигнута база рекурсии: T == null. Возвращаем пару пустых деревьев (∅, ∅) и начинаем обратный ход — переподвешивание указателей!"
+  },
+  {
+    badge: "Возврат 1",
+    badgeColor: "#a78bfa",
+    hiLines: [8, 9],
+    active: [3],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R", 2: "L", 1: "L", 3: "R" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 2, v: 1, st: "L" }, { u: 2, v: 3, st: "cut" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: [
+      "Split((3;1), 2): (3;1).left = ∅ → return (∅, (3;1))",
+      "Split(T=(2;4), k=2)",
+      "Split(T=(4;6), k=2)"
+    ],
+    phase: "Обратный ход (сборка)",
+    cmp: "L'=∅, R'=∅",
+    ret: "(∅, (3;1))",
+    invar: "(3;1).left ← R' = ∅",
+    note: "Возвращаемся в (3; 1): присваиваем (3;1).left = R' = ∅ и возвращаем вверх пару (L', T) = (∅, (3;1))."
+  },
+  {
+    badge: "Возврат 2",
+    badgeColor: "#34d399",
+    hiLines: [4, 5],
+    active: [2],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R", 2: "L", 1: "L", 3: "R" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 2, v: 1, st: "L" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: [
+      "Split((2;4), 2): (2;4).right = ∅ → return ((2;4), (3;1))",
+      "Split(T=(4;6), k=2)"
+    ],
+    phase: "Обратный ход (сборка)",
+    cmp: "L'=∅, R'=(3;1)",
+    ret: "((2;4), (3;1))",
+    invar: "(2;4).right ← L' = ∅",
+    note: "Возвращаемся в (2; 4): из рекурсии пришло L' = ∅ и R' = (3;1). Привязываем (2;4).right = L' = ∅ (отцепляем (3;1) окончательно!) и отдаём наверх пару ((2;4), (3;1))."
+  },
+  {
+    badge: "Возврат 3 + Итог",
+    badgeColor: "#34d399",
+    hiLines: [8, 9],
+    active: [4],
+    groups: { 4: "R", 6: "R", 5: "R", 7: "R", 2: "L", 1: "L", 3: "R" },
+    pos: SPLIT_POS,
+    edges: [
+      { u: 2, v: 1, st: "L" },
+      { u: 4, v: 3, st: "new" }, { u: 4, v: 6, st: "R" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: { x: 215, leftLabel: "L (все x ≤ 2)", rightLabel: "R (все x > 2)" },
+    stack: ["Готово: (4;6).left = R' = (3;1) → return (L, R)"],
+    phase: "Завершено",
+    cmp: "L'=(2;4), R'=(3;1)",
+    ret: "L={(1;0),(2;4)}, R={(3;1)..(7;3)}",
+    invar: "BST ✓ | Max-Heap ✓ (y: 1 < 6)",
+    note: "Возвращаемся в (4; 6): привязываем (4;6).left = R' = (3;1)! Новое ребро (4;6)→(3;1) корректно: 3 < 4 (BST) и приоритет 1 < 6 (max-heap, т.к. (3;1) был потомком (4;6)). Split завершён за O(h)!"
+  }
+];
+
+const MERGE_STEPS = [
+  {
+    badge: "Старт Merge",
+    badgeColor: "#38bdf8",
+    hiLines: [0],
+    active: [2, 4],
+    groups: { 2: "L", 1: "L", 4: "R", 3: "R", 6: "R", 5: "R", 7: "R" },
+    pos: SPLIT_POS,
+    edges: [
+      { u: 2, v: 1, st: "L" },
+      { u: 4, v: 3, st: "R" }, { u: 4, v: 6, st: "R" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: { x: 215, leftLabel: "L (max x = 2)", rightLabel: "R (min x = 3)" },
+    stack: ["Merge(L=(2;4), R=(4;6))"],
+    phase: "Проверка предусловия",
+    cmp: "max(L)=2 < 3=min(R) ✓",
+    ret: "—",
+    invar: "Ключи x НЕ сравниваются в коде!",
+    note: "Даны два декартовых дерева L и R с предусловием max(L) = 2 < 3 = min(R). Хотим склеить их обратно в единое декартово дерево, сравнивая ТОЛЬКО приоритеты y!"
+  },
+  {
+    badge: "Шаг 1: y_L < y_R",
+    badgeColor: "#fbbf24",
+    hiLines: [6, 7],
+    active: [4],
+    groups: { 2: "L", 1: "L", 4: "R", 3: "R", 6: "R", 5: "R", 7: "R" },
+    pos: SPLIT_POS,
+    edges: [
+      { u: 2, v: 1, st: "L" },
+      { u: 4, v: 3, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: { x: 215, leftLabel: "L", rightLabel: "R (корень 4;6 выбран!)" },
+    stack: ["Merge(L=(2;4), R=(4;6))  [4 < 6 → корень (4;6)]"],
+    phase: "Выбор корня по max y",
+    cmp: "L.y = 4 < 6 = R.y",
+    ret: "ждём Merge((2;4), (3;1))",
+    invar: "(4;6) и правое (6;5) фиксированы",
+    note: "Сравниваем приоритеты корней: L.y = 4 < 6 = R.y. Значит (4; 6) обязан стать корнем итогового дерева! Его правое поддерево (6;5) остаётся нетронутым, а левым станет Merge(L=(2;4), R.left=(3;1))."
+  },
+  {
+    badge: "Шаг 2: y_L > y_R",
+    badgeColor: "#34d399",
+    hiLines: [3, 4],
+    active: [2],
+    groups: { 2: "L", 1: "L", 4: "R", 3: "R", 6: "R", 5: "R", 7: "R" },
+    pos: SPLIT_POS,
+    edges: [
+      { u: 2, v: 1, st: "L" },
+      { u: 4, v: 3, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [{ from: 2, px: 168, py: 196, label: "∅" }],
+    divider: null,
+    stack: [
+      "Merge(L=(2;4), R=(3;1))  [4 > 1 → корень (2;4)]",
+      "Merge(L=(2;4), R=(4;6))  [ждёт R.left]"
+    ],
+    phase: "Выбор корня по max y",
+    cmp: "L.y = 4 > 1 = R.y",
+    ret: "ждём Merge(∅, (3;1))",
+    invar: "(2;4) и левое (1;0) фиксированы",
+    note: "Внутри рекурсии Merge((2;4), (3;1)): приоритет L.y = 4 > 1 = R.y! Корнем поддерева становится (2; 4), его левое поддерево (1;0) не трогаем, а правым станет Merge((2;4).right = ∅, (3;1))."
+  },
+  {
+    badge: "База рекурсии",
+    badgeColor: "#a78bfa",
+    hiLines: [1],
+    active: [3],
+    groups: { 2: "L", 1: "L", 4: "R", 3: "R", 6: "R", 5: "R", 7: "R" },
+    pos: SPLIT_POS,
+    edges: [
+      { u: 2, v: 1, st: "L" },
+      { u: 4, v: 3, st: "cut" }, { u: 4, v: 6, st: "R" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [{ from: 2, px: 168, py: 196, label: "L=∅ → return (3;1)", hi: true }],
+    divider: null,
+    stack: [
+      "Merge(∅, (3;1))  → return (3;1)",
+      "Merge(L=(2;4), R=(3;1))",
+      "Merge(L=(2;4), R=(4;6))"
+    ],
+    phase: "База рекурсии",
+    cmp: "L == null",
+    ret: "(3;1)",
+    invar: "глубина стека = 3 ≤ h(L)+h(R)+1",
+    note: "Левый аргумент пуст (L == null) → сразу возвращаем правое поддерево (3; 1). Начинаем обратный ход — привязываем собранные поддеревья!"
+  },
+  {
+    badge: "Склейка 1",
+    badgeColor: "#34d399",
+    hiLines: [4, 5],
+    active: [2],
+    groups: { 2: "L", 1: "L", 3: "L", 4: "R", 6: "R", 5: "R", 7: "R" },
+    pos: {
+      2: { px: 155, py: 120 },
+      1: { px: 90,  py: 226 },
+      3: { px: 220, py: 226 },
+      4: { px: 425, py: 66 },
+      6: { px: 515, py: 162 },
+      5: { px: 452, py: 264 },
+      7: { px: 578, py: 264 }
+    },
+    edges: [
+      { u: 2, v: 1, st: "L" },
+      { u: 2, v: 3, st: "new" },
+      { u: 4, v: 6, st: "R" },
+      { u: 6, v: 5, st: "R" }, { u: 6, v: 7, st: "R" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: [
+      "Merge((2;4), (3;1)): (2;4).right = (3;1) → return (2;4)",
+      "Merge(L=(2;4), R=(4;6))"
+    ],
+    phase: "Обратный ход (склейка)",
+    cmp: "2 < 3 (BST) | 4 > 1 (Heap)",
+    ret: "поддерево (2;4)[(1;0), (3;1)]",
+    invar: "Оба инварианта сохранены ✓",
+    note: "Возвращаемся в (2; 4): подвешиваем (3; 1) как правого сына (2; 4). Ключ 3 > 2 (по предусловию max(L) < min(R)), приоритет 1 < 4 (т.к. мы выбрали (2;4) как максимум)."
+  },
+  {
+    badge: "Склейка 2 + Итог",
+    badgeColor: "#34d399",
+    hiLines: [7, 8],
+    active: [4],
+    groups: { 4: "ok", 2: "ok", 6: "ok", 1: "ok", 3: "ok", 5: "ok", 7: "ok" },
+    pos: {},
+    edges: [
+      { u: 4, v: 2, st: "new" }, { u: 4, v: 6, st: "ok" },
+      { u: 2, v: 1, st: "ok" }, { u: 2, v: 3, st: "ok" },
+      { u: 6, v: 5, st: "ok" }, { u: 6, v: 7, st: "ok" }
+    ],
+    nulls: [],
+    divider: null,
+    stack: ["Готово: (4;6).left = (2;4) → return (4;6)"],
+    phase: "Завершено",
+    cmp: "max(2;4)=3 < 4 | 4 < 6",
+    ret: "Исходное дерево T восстановлено!",
+    invar: "Единственность Treap: Merge(Split(T)) == T ✓",
+    note: "Возвращаемся в (4; 6): подвешиваем поддерево (2; 4) как левого сына (4; 6). По теореме единственности мы получили в точности исходное декартово дерево T за O(h(L)+h(R))!"
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function currentSteps() {
+  return curTab === 0 ? SPLIT_STEPS : MERGE_STEPS;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  const maxS = currentSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function nodePos(id, st) {
+  if (st.pos && st.pos[id]) return st.pos[id];
+  return { px: BASE_NODES[id].px, py: BASE_NODES[id].py };
+}
+
+function renderSvg(st) {
+  const svg = document.getElementById('treeSvg');
+  let html = '';
+
+  // Optional divider line between L and R
+  if (st.divider) {
+    html += `<line x1="${st.divider.x}" y1="16" x2="${st.divider.x}" y2="344" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+    html += `<text x="${st.divider.x - 12}" y="30" text-anchor="end" fill="#34d399" font-size="12" font-weight="700">${st.divider.leftLabel}</text>`;
+    html += `<text x="${st.divider.x + 12}" y="30" text-anchor="start" fill="#fbbf24" font-size="12" font-weight="700">${st.divider.rightLabel}</text>`;
+  }
+
+  // Edges
+  st.edges.forEach(e => {
+    const p1 = nodePos(e.u, st);
+    const p2 = nodePos(e.v, st);
+    let color = '#64748b', width = 2, dash = '';
+    if (e.st === 'L' || e.st === 'ok') { color = '#34d399'; width = 2.4; }
+    if (e.st === 'R') { color = '#fbbf24'; width = 2.4; }
+    if (e.st === 'cut') { color = '#fb7185'; width = 2.6; dash = '6 4'; }
+    if (e.st === 'new') { color = '#fb7185'; width = 3.2; }
+    html += `<line x1="${p1.px}" y1="${p1.py}" x2="${p2.px}" y2="${p2.py}" stroke="${color}" stroke-width="${width}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+    if (e.st === 'cut') {
+      const mx = (p1.px + p2.px) / 2, my = (p1.py + p2.py) / 2;
+      html += `<circle cx="${mx}" cy="${my}" r="11" fill="#0f172a" stroke="#fb7185" stroke-width="1.6"/>`;
+      html += `<text x="${mx}" y="${my + 4}" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="700">✂</text>`;
+    }
+    if (e.st === 'new') {
+      const mx = (p1.px + p2.px) / 2, my = (p1.py + p2.py) / 2;
+      html += `<rect x="${mx - 24}" y="${my - 10}" width="48" height="20" rx="6" fill="#0f172a" stroke="#fb7185" stroke-width="1.4"/>`;
+      html += `<text x="${mx}" y="${my + 4}" text-anchor="middle" fill="#fb7185" font-size="10" font-weight="700">new</text>`;
+    }
+  });
+
+  // Null leaf markers
+  (st.nulls || []).forEach(nl => {
+    const p = nodePos(nl.from, st);
+    html += `<line x1="${p.px}" y1="${p.py}" x2="${nl.px}" y2="${nl.py}" stroke="${nl.hi ? '#a78bfa' : '#475569'}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    const w = nl.label.length > 4 ? 116 : 30;
+    html += `<rect x="${nl.px - w/2}" y="${nl.py - 13}" width="${w}" height="26" rx="7" fill="#0f172a" stroke="${nl.hi ? '#a78bfa' : '#475569'}" stroke-width="${nl.hi ? 2 : 1.4}"/>`;
+    html += `<text x="${nl.px}" y="${nl.py + 4}" text-anchor="middle" fill="${nl.hi ? '#c4b5fd' : '#94a3b8'}" font-size="11" font-weight="700">${nl.label}</text>`;
+  });
+
+  // Nodes
+  Object.keys(BASE_NODES).forEach(k => {
+    const id = Number(k);
+    const n = BASE_NODES[id];
+    const p = nodePos(id, st);
+    const isAct = st.active.includes(id);
+    const grp = st.groups[id];
+    let stroke = '#64748b', fill = '#1e293b', subColor = '#94a3b8';
+    if (grp === 'L' || grp === 'ok') { stroke = '#34d399'; fill = '#064e3b66'; subColor = '#6ee7b7'; }
+    if (grp === 'R') { stroke = '#fbbf24'; fill = '#78350f66'; subColor = '#fde68a'; }
+    if (isAct) { stroke = '#38bdf8'; fill = '#0c4a6e'; subColor = '#7dd3fc'; }
+
+    if (isAct) {
+      html += `<circle cx="${p.px}" cy="${p.py}" r="33" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.45"/>`;
+    }
+    html += `<circle cx="${p.px}" cy="${p.py}" r="27" fill="${fill}" stroke="${stroke}" stroke-width="${isAct ? 3 : 2}"/>`;
+    html += `<text x="${p.px}" y="${p.py - 3}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">x = ${n.x}</text>`;
+    html += `<text x="${p.px}" y="${p.py + 13}" text-anchor="middle" fill="${subColor}" font-size="11" font-weight="600">y = ${n.y}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const steps = currentSteps();
+  const st = steps[step];
+  const code = curTab === 0 ? SPLIT_CODE : MERGE_CODE;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === steps.length - 1;
+  document.getElementById('btnLast').disabled = step === steps.length - 1;
+
+  const titlePrefix = curTab === 0 ? 'Split(T, k = 2)' : 'Merge(L, R)';
+  document.getElementById('panelTitle').innerHTML = `${titlePrefix} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.note;
+
+  renderSvg(st);
+
+  document.getElementById('codeBox').innerHTML = code.map((line, i) => {
+    const cls = st.hiLines.includes(i) ? 'code-line hi' : 'code-line';
+    return `<div class="${cls}">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
+  }).join('');
+
+  document.getElementById('stackList').innerHTML = st.stack.map((item, idx) =>
+    `<div class="stack-item${idx === 0 ? ' top' : ''}">${item.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('');
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Фаза</div><div class="v">${st.phase}</div></div>
+    <div class="metric"><div class="k">Сравнение</div><div class="v" style="color:var(--amber)">${st.cmp}</div></div>
+    <div class="metric"><div class="k">Возврат / ждём</div><div class="v" style="font-size:0.86rem;color:var(--accent)">${st.ret}</div></div>
+    <div class="metric"><div class="k">Инвариант</div><div class="v" style="font-size:0.84rem;color:var(--green)">${st.invar}</div></div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

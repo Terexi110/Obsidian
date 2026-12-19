@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>38. Дерево Фенвика (0-индексация): f(i), g(i), PrefixSum и Add — визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 0.92rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.52fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.03rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+  .bit-panel { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  .bit-title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .bit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84rem; }
+  .bit-lbl { color: #cbd5e1; min-width: 132px; }
+  .bits { display: flex; gap: 4px; }
+  .bit { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 5px; font-weight: 800; font-size: 0.9rem; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; }
+  .bit.npbe { background: #fb718533; border-color: var(--rose); color: #fda4af; }
+  .bit.zeroed { background: #38bdf822; border-color: var(--accent); color: #7dd3fc; }
+  .bit.flip0 { background: #fbbf2433; border-color: var(--amber); color: #fde68a; }
+  .bit.flip1 { background: #34d39933; border-color: var(--green); color: #6ee7b7; }
+  .bit.low1 { background: #a78bfa33; border-color: var(--violet); color: #ddd6fe; }
+  .bit-dec { color: var(--muted); min-width: 58px; text-align: right; font-weight: 700; }
+  .bit-sep { border-top: 1px dashed #334155; margin: 8px 0; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.94rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .formula-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; color: #cbd5e1; margin-top: 10px; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>38. Дерево Фенвика (0-индексация): <code>f(i) = i &amp; (i + 1)</code> и <code>g(i) = i | (i + 1)</code></h1>
+  <p class="sub">Массив длины n = 12: A = [3, 2, 5, 1, 4, 6, 2, 3, 7, 1, 4, 2]. Каждая ячейка хранит F[i] = Σ A[f(i)..i].</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Покрытие [f(i), i], PrefixSum(10) и RangeSum(3, 10)</button>
+    <button class="tab" onclick="selectTab(1)">2. Обновление Add(pos = 5, +4) и критерий f(j) ≤ 5 ≤ j</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(curSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 7</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="panelTitle">Покрытие отрезками [f(i), i]</h2>
+      <svg id="fenwickSvg" viewBox="0 0 724 404"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Побитовый разбор и состояние</h2>
+      <div class="bit-panel" id="bitPanel"></div>
+      <div class="formula-box" id="formulaBox"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const N = 12;
+const BASE_A = [3, 2, 5, 1, 4, 6, 2, 3, 7, 1, 4, 2];
+
+function fFn(i) { return i & (i + 1); }
+function gFn(i) { return i | (i + 1); }
+
+function buildFenwick(arr) {
+  const F = arr.slice();
+  for (let i = 0; i < arr.length; i++) {
+    const j = gFn(i);
+    if (j < arr.length) F[j] += F[i];
+  }
+  return F;
+}
+
+const BASE_F = buildFenwick(BASE_A);
+
+function bin4(x) {
+  if (x < 0) return '----';
+  return x.toString(2).padStart(4, '0');
+}
+
+function popcount(x) {
+  let c = 0, v = x;
+  while (v > 0) { v &= (v - 1); c++; }
+  return c;
+}
+
+// Помощник рендеринга 4-битной строки с индивидуальными классами
+function renderBitRow(label, num, classes, decText) {
+  const str = bin4(num);
+  const cells = str.split('').map((ch, idx) =>
+    `<span class="bit ${classes[idx] || ''}">${ch}</span>`
+  ).join('');
+  return `<div class="bit-row"><span class="bit-lbl">${label}</span><span class="bits">${cells}</span><span class="bit-dec">${decText}</span></div>`;
+}
+
+// Классы подсветки НПБЕ (trailing ones) числа i
+function npbeClasses(i, cls) {
+  const s = bin4(i);
+  const res = ['', '', '', ''];
+  for (let k = 3; k >= 0; k--) {
+    if (s[k] === '1') res[k] = cls;
+    else break;
+  }
+  return res;
+}
+
+// Классы подсветки младшего 0 числа j (для g(j))
+function lowZeroClass(j, cls) {
+  const s = bin4(j);
+  const res = ['', '', '', ''];
+  for (let k = 3; k >= 0; k--) {
+    if (s[k] === '0') { res[k] = cls; break; }
+  }
+  return res;
+}
+
+// Классы подсветки младшей 1 числа y (для y & (y - 1))
+function lowOneClass(y, cls) {
+  const s = bin4(y);
+  const res = ['', '', '', ''];
+  for (let k = 3; k >= 0; k--) {
+    if (s[k] === '1') { res[k] = cls; break; }
+  }
+  return res;
+}
+
+const TAB0_STEPS = [
+  {
+    title: "Дерево Фенвика (n = 12): разбиение на отрезки [f(i), i]",
+    activeRow: null,
+    posRows: [],
+    negRows: [],
+    targetCols: [0,1,2,3,4,5,6,7,8,9,10],
+    targetColor: "#38bdf8",
+    bitHtml: () =>
+      `<div class="bit-title">Определение функций (0-индексация Войтенко)</div>` +
+      renderBitRow("пример i = 7", 7, npbeClasses(7, 'npbe'), "= 7") +
+      renderBitRow("f(7) = 7 & 8", fFn(7), npbeClasses(7, 'zeroed'), "= 0") +
+      `<div class="bit-sep"></div>` +
+      `<div style="font-size:0.82rem;color:#94a3b8;">Длина отрезка [f(i), i] равна <b>2<sup>p</sup></b>, где p — длина НПБЕ (суффикса единиц) числа i. Чётные i (p=0) покрывают 1 элемент; i = 2<sup>p</sup>−1 (0, 1, 3, 7) покрывают весь префикс [0..i]!</div>`,
+    formula: "Цель: PrefixSum(10) = Σ A[0..10], затем RangeSum(3, 10) = Pref(10) − Pref(2)",
+    metrics: [
+      { k: "Размер массива", v: "n = 12 (память 1×n)" },
+      { k: "Инвариант ячейки", v: "F[i] = Σ A[f(i)..i]" },
+      { k: "Переход PrefixSum", v: "i ← (i & (i+1)) − 1" },
+      { k: "Число шагов Pref(10)", v: "popcount(10+1) = 3" }
+    ],
+    explain: "Перед нами все 12 отрезков [f(i), i] дерева Фенвика на A[0..11]. Пошагово выполним запрос PrefixSum(10) (переходы 10 → 9 → 7 → -1), а затем вычтем PrefixSum(2) (переходы 2 → 1 → -1), чтобы получить RangeSum(3, 10)."
+  },
+  {
+    title: "PrefixSum(10) — шаг 1: i = 10 (1010₂) → берём F[10] = 4",
+    activeRow: 10,
+    posRows: [10],
+    negRows: [],
+    targetCols: [0,1,2,3,4,5,6,7,8,9,10],
+    targetColor: "#34d399",
+    bitHtml: () =>
+      `<div class="bit-title">Шаг 1: i = 10 → f(10) − 1 = 9</div>` +
+      renderBitRow("i = 10", 10, ['', '', '', ''], "= 10 (p=0)") +
+      renderBitRow("i + 1 = 11", 11, lowOneClass(11, 'low1'), "pop=3") +
+      renderBitRow("f(10) = i&(i+1)", 10, ['', '', '', ''], "= 10") +
+      renderBitRow("i' = f(10) − 1", 9, ['', '', '', ''], "= 9") +
+      `<div class="bit-sep"></div>` +
+      renderBitRow("y' = i'+1 = 10", 10, ['', '', '', 'zeroed'], "pop=2 (-1!)"),
+    formula: "ans = F[10] = 4   |   покрыто: [10..10]   |   далее i = f(10) − 1 = 9",
+    metrics: [
+      { k: "Текущий индекс i", v: "10 (1010₂), НПБЕ p = 0" },
+      { k: "Взятый отрезок", v: "[10, 10] → F[10] = 4" },
+      { k: "Накоплено ans", v: "4" },
+      { k: "y = i+1 (доказат.)", v: "11 (1011₂) → 10 (1010₂)" }
+    ],
+    explain: "Начинаем с i = 10 (1010₂): число чётное, НПБЕ пуст (p = 0), поэтому f(10) = 10 и ячейка F[10] = 4 покрывает [10, 10]. Прибавляем 4 к ans и переходим к i' = f(10) − 1 = 9. В терминах y = i + 1: число 11 (1011₂) потеряло младшую единицу и стало 10 (1010₂)."
+  },
+  {
+    title: "PrefixSum(10) — шаг 2: i = 9 (1001₂) → берём F[9] = 8",
+    activeRow: 9,
+    posRows: [10, 9],
+    negRows: [],
+    targetCols: [0,1,2,3,4,5,6,7,8,9,10],
+    targetColor: "#34d399",
+    bitHtml: () =>
+      `<div class="bit-title">Шаг 2: i = 9 → f(9) − 1 = 7 (ЛОВУШКА!)</div>` +
+      renderBitRow("i = 9", 9, npbeClasses(9, 'npbe'), "= 9 (p=1)") +
+      renderBitRow("i + 1 = 10", 10, lowOneClass(10, 'low1'), "pop=2") +
+      renderBitRow("f(9) = i&(i+1)", 8, npbeClasses(9, 'zeroed'), "= 8") +
+      renderBitRow("i' = f(9) − 1", 7, ['', 'flip0', 'flip0', 'flip0'], "= 7 (p=3!)") +
+      `<div class="bit-sep"></div>` +
+      renderBitRow("y' = i'+1 = 8", 8, ['', '', 'zeroed', ''], "pop=1 (-1!)"),
+    formula: "ans = 4 + F[9] = 4 + 8 = 12   |   покрыто: [8..9] ⊔ [10..10]   |   далее i = 7",
+    metrics: [
+      { k: "Текущий индекс i", v: "9 (1001₂), НПБЕ p = 1" },
+      { k: "Взятый отрезок", v: "[8, 9] → F[9] = 8" },
+      { k: "Накоплено ans", v: "4 + 8 = 12" },
+      { k: "Внимание на i vs y!", v: "pop(i): 2→3 ↑, но pop(i+1): 2→1 ↓" }
+    ],
+    explain: "У i = 9 (1001₂) НПБЕ длины p = 1: f(9) = 8 (1000₂) зануляет правую единицу, так что F[9] = 8 покрывает [8, 9] ровно стык-в-стык с [10, 10]! Вычитание 1 даёт i' = 7 (0111₂): обратите внимание на экзаменационную ловушку — число единиц в самом i ВЫРОСЛО (2 → 3), зато длина НПБЕ выросла (1 → 3), а popcount(y = i + 1) строго упал (2 → 1)!"
+  },
+  {
+    title: "PrefixSum(10) — шаг 3: i = 7 (0111₂) → берём F[7] = 26, СТОП!",
+    activeRow: 7,
+    posRows: [10, 9, 7],
+    negRows: [],
+    targetCols: [0,1,2,3,4,5,6,7,8,9,10],
+    targetColor: "#34d399",
+    bitHtml: () =>
+      `<div class="bit-title">Шаг 3: i = 7 → f(7) − 1 = −1 (завершение!)</div>` +
+      renderBitRow("i = 7", 7, npbeClasses(7, 'npbe'), "= 7 (p=3)") +
+      renderBitRow("i + 1 = 8", 8, lowOneClass(8, 'low1'), "pop=1") +
+      renderBitRow("f(7) = i&(i+1)", 0, npbeClasses(7, 'zeroed'), "= 0") +
+      renderBitRow("i' = f(7) − 1", -1, [], "= −1 (< 0!)") +
+      `<div class="bit-sep"></div>` +
+      renderBitRow("y' = i'+1 = 0", 0, ['zeroed', '', '', ''], "pop=0 → стоп"),
+    formula: "Pref(10) = F[10] + F[9] + F[7] = 4 + 8 + 26 = 38   |   [0..7] ⊔ [8..9] ⊔ [10..10] = [0..10]",
+    metrics: [
+      { k: "Текущий индекс i", v: "7 (0111₂), НПБЕ p = 3" },
+      { k: "Взятый отрезок", v: "[0, 7] → F[7] = 26" },
+      { k: "Итог PrefixSum(10)", v: "38 (проверка: Σ A[0..10] = 38)" },
+      { k: "Всего итераций", v: "3 = popcount(11) ✓" }
+    ],
+    explain: "В i = 7 (0111₂) НПБЕ состоит из 3 единиц: f(7) = 7 & 8 = 0, поэтому F[7] = 26 покрывает весь остаток [0, 7]! Следующее значение i' = 0 − 1 = −1 < 0 завершает цикл. Три непересекающихся отрезка [0..7], [8..9], [10..10] точно разбили [0..10], дав Pref(10) = 38."
+  },
+  {
+    title: "RangeSum(3, 10) — считаем Pref(2), шаг 1: i = 2 (0010₂)",
+    activeRow: 2,
+    posRows: [10, 9, 7],
+    negRows: [2],
+    targetCols: [0,1,2],
+    targetColor: "#fb7185",
+    bitHtml: () =>
+      `<div class="bit-title">Вычитаемый префикс Pref(2): шаг 1 (i = 2)</div>` +
+      renderBitRow("i = 2", 2, ['', '', '', ''], "= 2 (p=0)") +
+      renderBitRow("i + 1 = 3", 3, lowOneClass(3, 'low1'), "pop=2") +
+      renderBitRow("f(2) = 2 & 3", 2, ['', '', '', ''], "= 2") +
+      renderBitRow("i' = f(2) − 1", 1, ['', '', '', 'flip0'], "= 1") +
+      `<div class="bit-sep"></div>` +
+      renderBitRow("y' = i'+1 = 2", 2, ['', '', '', 'zeroed'], "pop=1 (-1!)"),
+    formula: "Pref(2): берём F[2] = 5 ([2..2])   |   далее i = f(2) − 1 = 1",
+    metrics: [
+      { k: "Цель", v: "RangeSum(3, 10) = Pref(10) − Pref(2)" },
+      { k: "Уже известно", v: "Pref(10) = 38" },
+      { k: "Текущий шаг Pref(2)", v: "i = 2 → F[2] = 5 ([2, 2])" },
+      { k: "Накоплено Pref(2)", v: "5" }
+    ],
+    explain: "Чтобы найти сумму на отрезке [3, 10], нужно вычесть префикс [0, 2] из [0, 10] (здесь используется обратимость сложения!). Запускаем PrefixSum(2): при i = 2 (0010₂) получаем f(2) = 2, берём F[2] = 5 ([2, 2]) и переходим к i' = 1."
+  },
+  {
+    title: "RangeSum(3, 10) — считаем Pref(2), шаг 2: i = 1 (0001₂)",
+    activeRow: 1,
+    posRows: [10, 9, 7],
+    negRows: [2, 1],
+    targetCols: [0,1,2],
+    targetColor: "#fb7185",
+    bitHtml: () =>
+      `<div class="bit-title">Вычитаемый префикс Pref(2): шаг 2 (i = 1)</div>` +
+      renderBitRow("i = 1", 1, npbeClasses(1, 'npbe'), "= 1 (p=1)") +
+      renderBitRow("i + 1 = 2", 2, lowOneClass(2, 'low1'), "pop=1") +
+      renderBitRow("f(1) = 1 & 2", 0, npbeClasses(1, 'zeroed'), "= 0") +
+      renderBitRow("i' = f(1) − 1", -1, [], "= −1 (< 0!)") +
+      `<div class="bit-sep"></div>` +
+      renderBitRow("y' = i'+1 = 0", 0, ['', '', 'zeroed', ''], "pop=0 → стоп"),
+    formula: "Pref(2) = F[2] + F[1] = 5 + 5 = 10   |   [0..1] ⊔ [2..2] = [0..2]",
+    metrics: [
+      { k: "Текущий шаг Pref(2)", v: "i = 1 → F[1] = 5 ([0, 1])" },
+      { k: "Итог Pref(2)", v: "5 + 5 = 10" },
+      { k: "Шагов для Pref(2)", v: "2 = popcount(3) ✓" },
+      { k: "Осталось", v: "Вычесть 38 − 10" }
+    ],
+    explain: "При i = 1 (0001₂) НПБЕ длины 1 зануляется: f(1) = 0, F[1] = 5 покрывает [0, 1], следующий индекс i' = −1 завершает цикл. Получили Pref(2) = 10 за 2 шага."
+  },
+  {
+    title: "Итог: RangeSum(3, 10) = Pref(10) − Pref(2) = 38 − 10 = 28",
+    activeRow: null,
+    posRows: [10, 9, 7],
+    negRows: [2, 1],
+    targetCols: [3,4,5,6,7,8,9,10],
+    targetColor: "#fbbf24",
+    bitHtml: () =>
+      `<div class="bit-title">Итоговая формула разности префиксов</div>` +
+      `<div style="font-size:0.86rem;line-height:1.7;font-family:ui-monospace,monospace;">` +
+      `<div style="color:#34d399;">+ Pref(10) = F[10]+F[9]+F[7] = 4+8+26 = <b>38</b></div>` +
+      `<div style="color:#fb7185;">− Pref(2)  = F[2]+F[1]       = 5+5    = <b>10</b></div>` +
+      `<div class="bit-sep"></div>` +
+      `<div style="color:#fbbf24;">= RangeSum(3, 10) = 38 − 10 = <b>28</b></div>` +
+      `<div style="color:#94a3b8;font-size:0.78rem;margin-top:4px;">Проверка напрямую: A[3..10] = 1+4+6+2+3+7+1+4 = 28 ✓</div></div>`,
+    formula: "Время RangeSum(l, r): popcount(r+1) + popcount(l) ≤ 2(⌊log₂ n⌋ + 1) = O(log n)",
+    metrics: [
+      { k: "Pref(10) ([0..10])", v: "38 (3 обращения)" },
+      { k: "Pref(2) ([0..2])", v: "10 (2 обращения)" },
+      { k: "RangeSum(3, 10)", v: "28 ✓" },
+      { k: "Суммарно чтений F", v: "5 из 12 (O(log n))" }
+    ],
+    explain: "Отрезки [0..10] (зелёные: F[7], F[9], F[10]) минус отрезки [0..2] (розовые: F[1], F[2]) оставляют ровно жёлтый целевой отрезок [3..10] с суммой 28! Заметьте: для операции без обратного элемента (например, min) такой переход невозможен."
+  }
+];
+
+const TAB1_STEPS = [
+  {
+    title: "Старт Add(pos = 5, +4): какие отрезки [f(j), j] содержат pos = 5?",
+    probeCol: 5,
+    activeRow: null,
+    updatedRows: [],
+    deltaApplied: false,
+    bitHtml: () =>
+      `<div class="bit-title">Критерий обновления (Теорема 2)</div>` +
+      renderBitRow("pos = 5", 5, lowZeroClass(5, 'flip0'), "= 5 (pop=2)") +
+      `<div class="bit-sep"></div>` +
+      `<div style="font-size:0.83rem;color:#cbd5e1;line-height:1.55;">Посмотрите на вертикальную линию <b>pos = 5</b> слева:<br>` +
+      `из всех 12 отрезков [f(j), j] точку 5 пересекают <b>ТОЛЬКО два</b>:<br>` +
+      `• <span style="color:#fbbf24;font-weight:700;">j = 5</span>: [4, 5] (0101₂)<br>` +
+      `• <span style="color:#fbbf24;font-weight:700;">j = 7</span>: [0, 7] (0111₂)<br>` +
+      `Проверим, пройдёт ли цикл j ← j | (j + 1) ровно по {5, 7}!</div>`,
+    formula: "A[5]: 6 → 10 (+4)   |   Нужно обновить все F[j] с f(j) ≤ 5 ≤ j",
+    metrics: [
+      { k: "Позиция обновления", v: "pos = 5 (0101₂)" },
+      { k: "Приращение Δ", v: "+4 (A[5]: 6 → 10)" },
+      { k: "Затронуто отрезков", v: "ровно 2 (j = 5 и j = 7)" },
+      { k: "Правило перехода", v: "j ← g(j) = j | (j + 1)" }
+    ],
+    explain: "Увеличиваем A[5] на +4 (с 6 до 10). Вертикальный столбец pos = 5 наглядно показывает все ячейки, в чью сумму входит A[5]: меткой «∋ 5» отмечены ТОЛЬКО строки j = 5 ([4..5]) и j = 7 ([0..7]). Все остальные 10 отрезков не пересекают столбец 5!"
+  },
+  {
+    title: "Шаг 1: j = 5 (0101₂) → F[5] += 4 (10 → 14), затем g(5) = 7",
+    probeCol: 5,
+    activeRow: 5,
+    updatedRows: [5],
+    deltaApplied: true,
+    bitHtml: () =>
+      `<div class="bit-title">Шаг 1: установка младшего нуля в 1 (5 → 7)</div>` +
+      renderBitRow("j = 5", 5, lowZeroClass(5, 'flip0'), "= 5 (pop=2)") +
+      renderBitRow("j + 1 = 6", 6, lowZeroClass(5, 'flip1'), "= 6") +
+      renderBitRow("g(5) = 5 | 6", 7, lowZeroClass(5, 'flip1'), "= 7 (pop=3!)") +
+      `<div class="bit-sep"></div>` +
+      `<div style="font-size:0.81rem;color:#94a3b8;">Самый правый ноль числа 0101₂ (бит 1) стал 1 → получили 0111₂ = 7. Длина НПБЕ выросла с 1 до 3, и f(7)=0 ≤ f(5)=4 ≤ 5 < 7!</div>`,
+    formula: "F[5]: 10 + 4 = 14 ([4..5])   |   следующий j = 5 | 6 = 7 (< 12)",
+    metrics: [
+      { k: "Текущий j", v: "5 (0101₂)" },
+      { k: "Обновление", v: "F[5]: 10 → 14 (+4)" },
+      { k: "Следующий g(5)", v: "7 (0111₂) < 12" },
+      { k: "popcount(j)", v: "2 → 3 (+1 за шаг!)" }
+    ],
+    explain: "На первой итерации обновляем F[5] (отрезок [4, 5]): 10 → 14. Вычисляем следующий индекс по формуле g(5) = 5 | 6 = 0101₂ | 0110₂ = 0111₂ = 7. Побитовое ИЛИ заменило ровно самый правый ноль (разряд 1) на единицу, пропустив j = 6 ([6, 6] не содержит 5)!"
+  },
+  {
+    title: "Шаг 2: j = 7 (0111₂) → F[7] += 4 (26 → 30), затем g(7) = 15",
+    probeCol: 5,
+    activeRow: 7,
+    updatedRows: [5, 7],
+    deltaApplied: true,
+    bitHtml: () =>
+      `<div class="bit-title">Шаг 2: установка младшего нуля в 1 (7 → 15)</div>` +
+      renderBitRow("j = 7", 7, lowZeroClass(7, 'flip0'), "= 7 (pop=3)") +
+      renderBitRow("j + 1 = 8", 8, lowZeroClass(7, 'flip1'), "= 8") +
+      renderBitRow("g(7) = 7 | 8", 15, lowZeroClass(7, 'flip1'), "= 15 (≥ 12!)") +
+      `<div class="bit-sep"></div>` +
+      `<div style="font-size:0.81rem;color:#94a3b8;">Самый правый ноль числа 0111₂ (бит 3) стал 1 → получили 1111₂ = 15. Индексы 8, 9, 10, 11 имеют старший бит 1 (у всех f(j) ≥ 8 > 5) и пропущены!</div>`,
+    formula: "F[7]: 26 + 4 = 30 ([0..7])   |   следующий j = 7 | 8 = 15 (≥ n = 12!)",
+    metrics: [
+      { k: "Текущий j", v: "7 (0111₂)" },
+      { k: "Обновление", v: "F[7]: 26 → 30 (+4)" },
+      { k: "Следующий g(7)", v: "15 (1111₂) ≥ 12 → стоп" },
+      { k: "popcount(j)", v: "3 → 4 (+1 за шаг!)" }
+    ],
+    explain: "На второй итерации обновляем F[7] (отрезок [0, 7]): 26 → 30. Следующий индекс g(7) = 7 | 8 = 1111₂ = 15 (при большем массиве [0, 15] тоже содержал бы 5!). Так как 15 ≥ n = 12, цикл завершается."
+  },
+  {
+    title: "Завершение Add(5, +4): затронуты В ТОЧНОСТИ все отрезки с pos = 5!",
+    probeCol: 5,
+    activeRow: null,
+    updatedRows: [5, 7],
+    deltaApplied: true,
+    bitHtml: () =>
+      `<div class="bit-title">Визуальное доказательство Главной теоремы</div>` +
+      renderBitRow("j₀ = 5", 5, ['', '', 'flip0', ''], "[4..5] ∋ 5 ✓") +
+      renderBitRow("j₁ = g(5) = 7", 7, ['', '', 'flip1', ''], "[0..7] ∋ 5 ✓") +
+      renderBitRow("j₂ = g²(5) = 15", 15, ['flip1', '', '', ''], "≥ 12 (выход)") +
+      `<div class="bit-sep"></div>` +
+      `<div style="font-size:0.81rem;color:#34d399;line-height:1.5;">` +
+      `• У любого j ∈ {5, 7}: биты выше НПБЕ совпадают с 5, а НПБЕ заполнен 1 → достижим из 5 через g<sup>k</sup>!<br>` +
+      `• Проверка нового Pref(10) = F[10]+F[9]+F[7] = 4+8+30 = <b>42</b> (= 38 + 4 ✓).</div>`,
+    formula: "Время Add: popcount(j) растёт на +1 за шаг → ≤ ⌊log₂ n⌋ + 1 = O(log n)",
+    metrics: [
+      { k: "Обновлённые ячейки", v: "{5, 7} — 100% совпадение" },
+      { k: "Пропущено / лишних", v: "0 пропущено, 0 лишних ✓" },
+      { k: "Новый Pref(10)", v: "4 + 8 + 30 = 42 (+4 ✓)" },
+      { k: "Новый Pref(4)", v: "4 + 11 = 15 (без изм. ✓)" }
+    ],
+    explain: "Все 2 отрезка, пронзённые вертикальной линией pos = 5, обновлены (F[5]=14, F[7]=30), и ни один из 10 остальных отрезков не задет! Поскольку на каждом шаге g(j) устанавливает ровно один 0-бит в 1, число итераций не превышает количества битов в числе n — строго O(log n)."
+  }
+];
+
+let curTab = 0;
+let step = 0;
+
+function curSteps() {
+  return curTab === 0 ? TAB0_STEPS : TAB1_STEPS;
+}
+
+function selectTab(t) {
+  curTab = t;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', i === t));
+  render();
+}
+
+function go(s) {
+  const arr = curSteps();
+  step = Math.max(0, Math.min(arr.length - 1, s));
+  render();
+}
+
+function renderSvg(st) {
+  const svg = document.getElementById('fenwickSvg');
+  const parts = [];
+  const leftX = 92;
+  const colW = 48;
+  const topY = 66;
+  const rowH = 26;
+
+  // Текущие значения A и F (в Таб 2 после обновления A[5] и F[5], F[7] меняются)
+  const A = BASE_A.slice();
+  const F = BASE_F.slice();
+  if (curTab === 1 && st.deltaApplied) {
+    A[5] += 4;
+  }
+  if (curTab === 1 && st.updatedRows) {
+    st.updatedRows.forEach(idx => { F[idx] += 4; });
+  }
+
+  // Вертикальный фон-зона целевых столбцов (Таб 1) или probeCol (Таб 2)
+  if (curTab === 0 && st.targetCols && st.targetCols.length > 0) {
+    const minC = Math.min(...st.targetCols);
+    const maxC = Math.max(...st.targetCols);
+    const rx = leftX + minC * colW;
+    const rw = (maxC - minC + 1) * colW;
+    parts.push(`<rect x="${rx}" y="8" width="${rw}" height="${topY + N * rowH - 2}" rx="6" fill="${st.targetColor}14" stroke="${st.targetColor}44" stroke-dasharray="4 3"/>`);
+  }
+  if (curTab === 1 && st.probeCol !== undefined) {
+    const px = leftX + st.probeCol * colW;
+    parts.push(`<rect x="${px}" y="8" width="${colW}" height="${topY + N * rowH - 2}" rx="6" fill="#fbbf241e" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5 3"/>`);
+  }
+
+  // Сетка столбцов и шапка массива A[0..11]
+  parts.push(`<text x="82" y="24" text-anchor="end" fill="#94a3b8" font-size="10.5" font-weight="700">индекс i</text>`);
+  parts.push(`<text x="82" y="40" text-anchor="end" fill="#64748b" font-size="9.5">двоич.</text>`);
+  parts.push(`<text x="82" y="56" text-anchor="end" fill="#38bdf8" font-size="10.5" font-weight="700">A[i]</text>`);
+
+  for (let c = 0; c < N; c++) {
+    const cx = leftX + c * colW;
+    const mid = cx + colW / 2;
+    parts.push(`<line x1="${cx}" y1="${topY}" x2="${cx}" y2="${topY + N * rowH}" stroke="#1e293b" stroke-width="1"/>`);
+    const isProbe = (curTab === 1 && c === st.probeCol);
+    parts.push(`<text x="${mid}" y="24" text-anchor="middle" fill="${isProbe ? '#fbbf24' : '#e2e8f0'}" font-size="11.5" font-weight="800">${c}</text>`);
+    parts.push(`<text x="${mid}" y="39" text-anchor="middle" fill="${isProbe ? '#fde68a' : '#64748b'}" font-size="9" font-family="ui-monospace,monospace">${bin4(c)}</text>`);
+    parts.push(`<rect x="${cx + 5}" y="44" width="${colW - 10}" height="17" rx="4" fill="${isProbe && st.deltaApplied ? '#34d39933' : '#1e293b'}" stroke="${isProbe ? '#fbbf24' : '#334155'}"/>`);
+    parts.push(`<text x="${mid}" y="56" text-anchor="middle" fill="${isProbe && st.deltaApplied ? '#6ee7b7' : '#f8fafc'}" font-size="11" font-weight="700">${A[c]}</text>`);
+  }
+  parts.push(`<line x1="${leftX + N * colW}" y1="${topY}" x2="${leftX + N * colW}" y2="${topY + N * rowH}" stroke="#1e293b" stroke-width="1"/>`);
+
+  // 12 строк-отрезков [f(j), j]
+  for (let j = 0; j < N; j++) {
+    const y = topY + j * rowH;
+    const l = fFn(j);
+    const bx = leftX + l * colW + 2;
+    const bw = (j - l + 1) * colW - 4;
+    const containsProbe = (curTab === 1 && l <= st.probeCol && st.probeCol <= j);
+
+    // Определение стиля полосы
+    let fill = '#1e293b';
+    let stroke = '#475569';
+    let textCol = '#cbd5e1';
+    let sw = 1.2;
+
+    if (curTab === 0) {
+      if (st.negRows && st.negRows.includes(j)) {
+        fill = '#88133799'; stroke = '#fb7185'; textCol = '#ffe4e6'; sw = 2;
+      } else if (st.posRows && st.posRows.includes(j)) {
+        fill = '#064e3b99'; stroke = '#34d399'; textCol = '#d1fae5'; sw = 2;
+      }
+      if (st.activeRow === j) {
+        stroke = '#38bdf8'; sw = 2.8;
+        fill = (st.negRows && st.negRows.includes(j)) ? '#9f1239cc' : '#0369a1cc';
+        textCol = '#ffffff';
+      }
+    } else {
+      if (st.updatedRows && st.updatedRows.includes(j)) {
+        fill = '#065f46aa'; stroke = '#34d399'; textCol = '#ecfdf5'; sw = 2.2;
+      } else if (containsProbe) {
+        fill = '#78350f66'; stroke = '#fbbf24'; textCol = '#fef3c7'; sw = 1.8;
+      }
+      if (st.activeRow === j) {
+        fill = '#0284c7cc'; stroke = '#38bdf8'; textCol = '#ffffff'; sw = 2.8;
+      }
+    }
+
+    // Подпись строки слева
+    const lblCol = (st.activeRow === j) ? '#38bdf8' : (containsProbe ? '#fbbf24' : '#94a3b8');
+    parts.push(`<text x="82" y="${y + 16}" text-anchor="end" fill="${lblCol}" font-size="10.5" font-family="ui-monospace,monospace" font-weight="${st.activeRow === j || containsProbe ? 800 : 500}">F[${j}] ${bin4(j)}</text>`);
+
+    // Полоса отрезка [f(j), j]
+    parts.push(`<rect x="${bx}" y="${y + 3}" width="${bw}" height="${rowH - 6}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+    const labelStr = (j - l >= 1) ? `[${l}..${j}] = ${F[j]}` : `${F[j]}`;
+    parts.push(`<text x="${bx + bw / 2}" y="${y + 16}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-weight="700">${labelStr}</text>`);
+
+    // Маркер справа для Таб 2 (доказательство f(j) <= 5 <= j)
+    if (curTab === 1) {
+      const rx = leftX + N * colW + 8;
+      if (containsProbe) {
+        const done = st.updatedRows && st.updatedRows.includes(j);
+        parts.push(`<text x="${rx}" y="${y + 16}" fill="${done ? '#34d399' : '#fbbf24'}" font-size="10.5" font-weight="800">${done ? '✓ +4' : '∋ 5'}</text>`);
+      } else {
+        parts.push(`<text x="${rx}" y="${y + 16}" fill="#475569" font-size="10">·</text>`);
+      }
+    }
+  }
+
+  // Подпись внизу SVG
+  const footText = curTab === 0
+    ? "Горизонтальная полоса в строке F[i] показывает отрезок [f(i), i], хранимый в ячейке i."
+    : "Вертикальная полоса pos = 5 пересекает РОВНО строки j = 5 ([4..5]) и j = 7 ([0..7]).";
+  parts.push(`<text x="362" y="395" text-anchor="middle" fill="#64748b" font-size="10.5">${footText}</text>`);
+
+  svg.innerHTML = parts.join('');
+}
+
+function render() {
+  const arr = curSteps();
+  const st = arr[step];
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${arr.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === arr.length - 1;
+  document.getElementById('btnLast').disabled = step === arr.length - 1;
+
+  document.getElementById('panelTitle').textContent = st.title;
+  document.getElementById('explainBox').textContent = st.explain;
+  document.getElementById('bitPanel').innerHTML = st.bitHtml();
+  document.getElementById('formulaBox').textContent = st.formula;
+  document.getElementById('metrics').innerHTML = st.metrics.map(m =>
+    `<div class="metric"><div class="k">${m.k}</div><div class="v">${m.v}</div></div>`
+  ).join('');
+
+  document.getElementById('legendBox').innerHTML = curTab === 0
+    ? `<span class="leg-item"><span class="swatch" style="background:#38bdf8"></span>Активная ячейка</span>
+       <span class="leg-item"><span class="swatch" style="background:#34d399"></span>Взято в +Pref(10)</span>
+       <span class="leg-item"><span class="swatch" style="background:#fb7185"></span>Взято в −Pref(2)</span>
+       <span class="leg-item"><span class="swatch" style="background:#fbbf24"></span>Итоговый отрезок [3..10]</span>`
+    : `<span class="leg-item"><span class="swatch" style="background:#fbbf24"></span>Отрезок содержит pos=5 (ожидает)</span>
+       <span class="leg-item"><span class="swatch" style="background:#38bdf8"></span>Активный шаг g(j)</span>
+       <span class="leg-item"><span class="swatch" style="background:#34d399"></span>Обновлено (+4)</span>`;
+
+  renderSvg(st);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(curSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

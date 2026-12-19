@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>29. Операции Splay-дерева через Splay — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .tab.danger.active { background: #be123c; border-color: var(--rose); color: #fff; }
+  .subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .subtab { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.83rem; font-weight: 600; }
+  .subtab.active { border-color: var(--accent); color: var(--accent); background: #0c4a6e55; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.42fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.03rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain.warn { border-left-color: var(--rose); }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.55; overflow-x: auto; margin-top: 8px; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; color: #cbd5e1; }
+  .code-line.hi { background: #0284c733; border-left: 3px solid var(--accent); color: #f8fafc; font-weight: 700; }
+  .code-line.hi-warn { background: #be123c33; border-left: 3px solid var(--rose); color: #fecdd3; font-weight: 700; }
+  .phi-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.81rem; line-height: 1.55; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>29. Операции Splay-дерева через Splay и амортизация ΔΦ</h1>
+  <p class="sub">Пошаговая работа Find (отсутствующий ключ!), Split, Merge, Insert, Erase (2 способа) и контрпримеры поломки амортизации без Splay.</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. Find(25) [нет в T!]</button>
+    <button class="tab" onclick="selectTab(1)">2. Split(T, 25)</button>
+    <button class="tab" onclick="selectTab(2)">3. Merge(T₁, T₂)</button>
+    <button class="tab" onclick="selectTab(3)">4. Insert(T, 25)</button>
+    <button class="tab" onclick="selectTab(4)">5. Erase(T, 40) [2 сп.]</button>
+    <button class="tab danger" onclick="selectTab(5)">6. ⚠ Без Splay → Ω(n²)</button>
+  </div>
+
+  <div class="subtabs" id="subtabsBar" style="display:none;"></div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentScenario().steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="panelTitle">Операция</h2>
+      <svg id="treeSvg" viewBox="0 0 640 365"></svg>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Псевдокод и потенциал Φ(F)</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <div class="phi-box" id="phiBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const log2 = (v) => Math.log(v) / Math.LN2;
+const fmt = (v) => (v >= 0 ? '' : '−') + Math.abs(v).toFixed(3);
+const fmtSign = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3);
+
+// Helper: analyze a forest of binary trees (each tree is { root, nodes: { id: { l, r } } })
+function analyzeForest(trees) {
+  let phi = 0;
+  const C = {};
+  const sizes = [];
+  trees.forEach(tr => {
+    if (!tr || tr.root === null || tr.root === undefined) {
+      sizes.push(0);
+      return;
+    }
+    function dfs(u) {
+      if (u === null || u === undefined) return 0;
+      const nd = tr.nodes[u];
+      const sz = 1 + dfs(nd.l) + dfs(nd.r);
+      C[u] = sz;
+      phi += log2(sz);
+      return sz;
+    }
+    sizes.push(dfs(tr.root));
+  });
+  return { C, phi, sizes };
+}
+
+// Preset tree topologies (clean exact coordinates + real node links for live C(v) and Phi!)
+// Base tree T0: root 40, L=20[10,30], R=50[null,60]
+function makeT0() {
+  return {
+    root: 40,
+    nodes: {
+      40: { l: 20, r: 50, px: 340, py: 62 },
+      20: { l: 10, r: 30, px: 195, py: 158 },
+      50: { l: null, r: 60, px: 470, py: 158 },
+      10: { l: null, r: null, px: 115, py: 262 },
+      30: { l: null, r: null, px: 275, py: 262 },
+      60: { l: null, r: null, px: 545, py: 262 }
+    }
+  };
+}
+
+// After Splay(30) on T0: zig-zag(30,20,40) -> 30[20[10,null], 40[null,50[null,60]]]
+function makeT0Splay30Mid() {
+  return {
+    root: 40,
+    nodes: {
+      40: { l: 30, r: 50, px: 385, py: 58 },
+      30: { l: 20, r: null, px: 245, py: 145 },
+      50: { l: null, r: 60, px: 495, py: 145 },
+      20: { l: 10, r: null, px: 155, py: 235 },
+      60: { l: null, r: null, px: 565, py: 235 },
+      10: { l: null, r: null, px: 85, py: 320 }
+    }
+  };
+}
+
+function makeT0Splay30() {
+  return {
+    root: 30,
+    nodes: {
+      30: { l: 20, r: 40, px: 290, py: 60 },
+      20: { l: 10, r: null, px: 165, py: 152 },
+      40: { l: null, r: 50, px: 415, py: 152 },
+      10: { l: null, r: null, px: 95, py: 252 },
+      50: { l: null, r: 60, px: 495, py: 246 },
+      60: { l: null, r: null, px: 565, py: 326 }
+    }
+  };
+}
+
+// Split(T0, 25) result: L = 20[10,null], R = 30[null, 40[null, 50[null, 60]]]
+function makeSplit25Forest() {
+  return [
+    {
+      label: "L (x ≤ 25)", color: "#34d399", root: 20,
+      nodes: {
+        20: { l: 10, r: null, px: 145, py: 90 },
+        10: { l: null, r: null, px: 80, py: 195 }
+      }
+    },
+    {
+      label: "R (x > 25)", color: "#fbbf24", root: 30,
+      nodes: {
+        30: { l: null, r: 40, px: 335, py: 66 },
+        40: { l: null, r: 50, px: 425, py: 148 },
+        50: { l: null, r: 60, px: 505, py: 230 },
+        60: { l: null, r: null, px: 575, py: 312 }
+      }
+    }
+  ];
+}
+
+// Merge scenario trees: T1 = 20[10, 30], T2 = 50[40, 60]
+function makeMergeInit() {
+  return [
+    {
+      label: "T₁ (max = 30)", color: "#34d399", root: 20,
+      nodes: {
+        20: { l: 10, r: 30, px: 155, py: 90 },
+        10: { l: null, r: null, px: 82, py: 196 },
+        30: { l: null, r: null, px: 228, py: 196 }
+      }
+    },
+    {
+      label: "T₂ (min = 40)", color: "#fbbf24", root: 50,
+      nodes: {
+        50: { l: 40, r: 60, px: 475, py: 90 },
+        40: { l: null, r: null, px: 402, py: 196 },
+        60: { l: null, r: null, px: 548, py: 196 }
+      }
+    }
+  ];
+}
+
+function makeMergeAfterSplay() {
+  return [
+    {
+      label: "T₁ после Splay(30)", color: "#34d399", root: 30,
+      nodes: {
+        30: { l: 20, r: null, px: 215, py: 76 },
+        20: { l: 10, r: null, px: 140, py: 174 },
+        10: { l: null, r: null, px: 72, py: 272 }
+      }
+    },
+    {
+      label: "T₂ (готово к подвешиванию)", color: "#fbbf24", root: 50,
+      nodes: {
+        50: { l: 40, r: 60, px: 475, py: 140 },
+        40: { l: null, r: null, px: 402, py: 246 },
+        60: { l: null, r: null, px: 548, py: 246 }
+      }
+    }
+  ];
+}
+
+function makeMergeDone() {
+  return [
+    {
+      label: "Слитое Splay-дерево", color: "#34d399", root: 30,
+      nodes: {
+        30: { l: 20, r: 50, px: 320, py: 66 },
+        20: { l: 10, r: null, px: 180, py: 162 },
+        10: { l: null, r: null, px: 100, py: 266 },
+        50: { l: 40, r: 60, px: 460, py: 162 },
+        40: { l: null, r: null, px: 385, py: 266 },
+        60: { l: null, r: null, px: 535, py: 266 }
+      }
+    }
+  ];
+}
+
+// Insert(25) final tree: 25[20[10,null], 30[null, 40[null, 50[null, 60]]]]
+function makeInsert25Done() {
+  return [
+    {
+      root: 25,
+      nodes: {
+        25: { l: 20, r: 30, px: 275, py: 52 },
+        20: { l: 10, r: null, px: 150, py: 138 },
+        10: { l: null, r: null, px: 82, py: 234 },
+        30: { l: null, r: 40, px: 385, py: 128 },
+        40: { l: null, r: 50, px: 458, py: 196 },
+        50: { l: null, r: 60, px: 522, py: 264 },
+        60: { l: null, r: null, px: 582, py: 330 }
+      }
+    }
+  ];
+}
+
+// Erase(40) helpers
+function makeEraseCut() {
+  return [
+    {
+      label: "L (x < 40)", color: "#34d399", root: 20,
+      nodes: {
+        20: { l: 10, r: 30, px: 160, py: 118 },
+        10: { l: null, r: null, px: 88, py: 226 },
+        30: { l: null, r: null, px: 232, py: 226 }
+      }
+    },
+    {
+      label: "R (x > 40)", color: "#fbbf24", root: 50,
+      nodes: {
+        50: { l: null, r: 60, px: 465, py: 118 },
+        60: { l: null, r: null, px: 545, py: 226 }
+      }
+    }
+  ];
+}
+
+function makeEraseSplay30() {
+  return [
+    {
+      label: "L после Splay(30)", color: "#34d399", root: 30,
+      nodes: {
+        30: { l: 20, r: null, px: 215, py: 90 },
+        20: { l: 10, r: null, px: 140, py: 190 },
+        10: { l: null, r: null, px: 75, py: 288 }
+      }
+    },
+    {
+      label: "R (x > 40)", color: "#fbbf24", root: 50,
+      nodes: {
+        50: { l: null, r: 60, px: 465, py: 155 },
+        60: { l: null, r: null, px: 545, py: 260 }
+      }
+    }
+  ];
+}
+
+function makeEraseDone() {
+  return [
+    {
+      label: "Итог без ключа 40", color: "#34d399", root: 30,
+      nodes: {
+        30: { l: 20, r: 50, px: 320, py: 74 },
+        20: { l: 10, r: null, px: 190, py: 175 },
+        10: { l: null, r: null, px: 112, py: 278 },
+        50: { l: null, r: 60, px: 455, py: 175 },
+        60: { l: null, r: null, px: 535, py: 278 }
+      }
+    }
+  ];
+}
+
+function makeEraseSplitThree() {
+  return [
+    {
+      label: "L (< 40)", color: "#34d399", root: 30,
+      nodes: {
+        30: { l: 20, r: null, px: 145, py: 96 },
+        20: { l: 10, r: null, px: 90, py: 196 },
+        10: { l: null, r: null, px: 48, py: 294 }
+      }
+    },
+    {
+      label: "M (== 40, удаляем!)", color: "#fb7185", root: 40,
+      nodes: {
+        40: { l: null, r: null, px: 320, py: 136 }
+      }
+    },
+    {
+      label: "R (> 40)", color: "#fbbf24", root: 50,
+      nodes: {
+        50: { l: null, r: 60, px: 490, py: 106 },
+        60: { l: null, r: null, px: 562, py: 208 }
+      }
+    }
+  ];
+}
+
+// Bamboo on 6 nodes: 6 -> 5 -> 4 -> 3 -> 2 -> 1 (or prefix remaining after deleting bottom k)
+function makeLeftBamboo(minKey) {
+  const nodes = {};
+  for (let k = 6; k >= minKey; k--) {
+    const idx = 6 - k; // 0..5
+    nodes[k] = {
+      l: k > minKey ? k - 1 : null,
+      r: null,
+      px: 520 - idx * 80,
+      py: 48 + idx * 54
+    };
+  }
+  return [{ root: minKey <= 6 ? 6 : null, nodes }];
+}
+
+// After Splay(1) on 6-node bamboo: 1[null, 6[4[2[null,3], 5], null]]
+function makeBamboo6AfterSplay1() {
+  return [{
+    root: 1,
+    nodes: {
+      1: { l: null, r: 6, px: 100, py: 48 },
+      6: { l: 4, r: null, px: 490, py: 112 },
+      4: { l: 2, r: 5, px: 340, py: 184 },
+      2: { l: null, r: 3, px: 215, py: 262 },
+      5: { l: null, r: null, px: 455, py: 262 },
+      3: { l: null, r: null, px: 290, py: 332 }
+    }
+  }];
+}
+
+// =====================================================================
+// СЦЕНАРИИ ВСЕХ 6 ВКЛАДОК
+// =====================================================================
+const SCENARIOS = [
+  // 0: Find(25) — absent key!
+  {
+    code: [
+      "pair<Node*,Node*> Find(T, x):",
+      "  curr = T; last = null",
+      "  while curr != null:",
+      "    last = curr",
+      "    if x == curr.key: return (Splay(curr), root)",
+      "    curr = (x < curr.key) ? curr.left : curr.right",
+      "  // Ключ НЕ найден! ОБЯЗАТЕЛЬНЫЙ Splay(last):",
+      "  root = Splay(last)",
+      "  return (null, root)"
+    ],
+    steps: [
+      {
+        title: "Find(T, 25): спуск BST",
+        badge: "Спуск: 40 → 20 → 30",
+        badgeColor: "#38bdf8",
+        hiLines: [1, 2, 3, 5],
+        trees: [makeT0()],
+        active: [40, 20, 30],
+        pathEdges: [[40, 20], [20, 30]],
+        nullLeaf: { from: 30, px: 225, py: 330, label: "25 < 30 → ∅" },
+        opLabel: "Поиск отсутствующего ключа x = 25",
+        phiFormula: "Спуск прошёл 2 ребра: 40 → 20 → 30 → ∅. Пока ΔΦ = 0.",
+        note: "Ищем x = 25 (его нет в дереве!): 25 < 40 (влево) → 25 > 20 (вправо) → 25 < 30 (влево = ∅). Последний посещённый узел: last = 30. По Лемме 1 это в точности successor(25) = min{k > 25}!"
+      },
+      {
+        title: "Find(T, 25): Splay(30), 1-й поворот zig-zag",
+        badge: "zig-zag 1/2: RotateLeft(20)",
+        badgeColor: "#fbbf24",
+        hiLines: [6, 7],
+        trees: [makeT0Splay30Mid()],
+        active: [30, 20],
+        pathEdges: [[30, 20]],
+        opLabel: "Splay(last = 30): 30 = 20.R, 20 = 40.L",
+        phiFormula: "Промежуточный шаг zig-zag: повернули 30 вокруг 20.",
+        note: "Критическое правило: несмотря на то что 25 НЕ найден, мы ОБЯЗАНЫ вызвать Splay(last = 30), чтобы оплатить пройденный путь! Узел 30 — правый сын 20, а 20 — левый сын 40 ⇒ выполняем zig-zag: сначала RotateLeft(20)."
+      },
+      {
+        title: "Find(T, 25): Splay(30), 2-й поворот и возврат",
+        badge: "Итог: (null, root = 30)",
+        badgeColor: "#34d399",
+        hiLines: [7, 8],
+        trees: [makeT0Splay30()],
+        active: [30],
+        pathEdges: [],
+        opLabel: "Возврат (null, newRoot = 30)",
+        phiFormula: "Спуск + Splay(30) полностью оплачены: a ≤ 3 + 6·log₂(6) = O*(log n)!",
+        note: "Второй поворот zig-zag (RotateRight(40)) поднял 30 в корень! Возвращаем (null, root=30). Обратите внимание: внешний указатель корня дерева ОБЯЗАТЕЛЬНО обновляется на 30!"
+      }
+    ]
+  },
+
+  // 1: Split(T, 25)
+  {
+    code: [
+      "pair<Node*,Node*> Split(T, x):",
+      "  if T == null: return (null, null)",
+      "  (_, root) = Find(T, x)   // Splay(last)!",
+      "  if root.key <= x:",
+      "    R = root.right; root.right = null",
+      "    if R: R.parent = null; return (root, R)",
+      "  else: // root.key > x",
+      "    L = root.left; root.left = null",
+      "    if L: L.parent = null; return (L, root)"
+    ],
+    steps: [
+      {
+        title: "Split(T, 25): исходное дерево",
+        badge: "Старт Split(25)",
+        badgeColor: "#38bdf8",
+        hiLines: [0],
+        trees: [makeT0()],
+        active: [],
+        opLabel: "Цель: L (x ≤ 25) и R (x > 25)",
+        phiFormula: "Шаг 1 будет стоить O*(log n), шаг 2 (разрез) уменьшит Φ!",
+        note: "Хотим разрезать дерево T на L (ключи ≤ 25) и R (ключи > 25) без потери вершин. Начинаем с вызова Find(T, 25)."
+      },
+      {
+        title: "Split(T, 25): после Find(T, 25) → Splay(30)",
+        badge: "Корень = 30 > 25",
+        badgeColor: "#fbbf24",
+        hiLines: [2, 6],
+        trees: [makeT0Splay30()],
+        active: [30],
+        cutEdges: [[30, 20]],
+        opLabel: "root.key = 30 > 25 ⇒ ветвь else",
+        phiFormula: "По Лемме 1 все ключи в 30.left строго < 25, а 30 и 30.right > 25!",
+        note: "Find(T, 25) поднял last = 30 в корень! Проверяем root.key = 30 > 25: значит сам 30 и всё его правое поддерево идут в R, а левое поддерево 30.left = {10, 20} целиком идёт в L. Режем ребро (30, 20)!"
+      },
+      {
+        title: "Split(T, 25): разрыв ребра и обнуление parent",
+        badge: "Итог: ΔΦ_cut ≤ 0 ✓",
+        badgeColor: "#34d399",
+        hiLines: [7, 8],
+        trees: makeSplit25Forest(),
+        active: [20, 30],
+        dividerX: 232,
+        opLabel: "L = {10, 20}, R = {30, 40, 50, 60}",
+        phiFormula: "ΔΦ_cut = log₂(4) − log₂(6) = −0.585 ≤ 0! (Размер корня 30 уменьшился 6→4)",
+        note: "Отрезали L = 30.left и ОБЯЗАТЕЛЬНО обнулили L.parent = null! Размеры всех узлов, кроме 30, не изменились, а C(30) упало с 6 до 4 ⇒ ΔΦ_cut ≤ 0! Итоговая стоимость Split — O*(log n)."
+      }
+    ]
+  },
+
+  // 2: Merge(T1, T2)
+  {
+    code: [
+      "Node* Merge(T1, T2): // max(T1) < min(T2)",
+      "  if T1 == null: return T2",
+      "  if T2 == null: return T1",
+      "  m = T1; while m.right != null: m = m.right",
+      "  T1 = Splay(m)      // теперь m.right == null!",
+      "  T1.right = T2; T2.parent = T1",
+      "  return T1"
+    ],
+    steps: [
+      {
+        title: "Merge(T₁, T₂): два дерева с max(T₁) < min(T₂)",
+        badge: "Старт: 30 < 40 ✓",
+        badgeColor: "#38bdf8",
+        hiLines: [0, 3],
+        trees: makeMergeInit(),
+        active: [20, 30],
+        pathEdges: [[20, 30]],
+        dividerX: 320,
+        opLabel: "Ищем m = max(T₁) (вправо до упора)",
+        phiFormula: "Предусловие max(T₁)=30 < 40=min(T₂) выполнено. Спуск в T₁ до m = 30.",
+        note: "Даны T₁ = {10, 20, 30} и T₂ = {40, 50, 60}. Спускаемся в T₁ по правым детям до упора и находим максимум m = 30."
+      },
+      {
+        title: "Merge(T₁, T₂): Splay(30) в T₁",
+        badge: "zig(30, 20): 30.right = ∅!",
+        badgeColor: "#fbbf24",
+        hiLines: [4],
+        trees: makeMergeAfterSplay(),
+        active: [30],
+        nullLeaf: { from: 30, px: 285, py: 162, label: "30.right = ∅" },
+        dividerX: 332,
+        opLabel: "Splay(30) поднял max(T₁) в корень T₁",
+        phiFormula: "У корня 30 ГАРАНТИРОВАННО нет правого ребёнка (иначе был бы ключ > 30)!",
+        note: "После Splay(30) максимум T₁ стал корнем и его правый слот 30.right гарантированно пуст (∅). Стоимость этого шага — O*(log |T₁|). Теперь можно за O(1) подвесить T₂ справа!"
+      },
+      {
+        title: "Merge(T₁, T₂): подвешиваем T₂ правым сыном 30",
+        badge: "Итог: ΔΦ_link = +1.000",
+        badgeColor: "#34d399",
+        hiLines: [5, 6],
+        trees: makeMergeDone(),
+        active: [30],
+        newEdges: [[30, 50]],
+        opLabel: "30.right = 50; 50.parent = 30",
+        phiFormula: "ΔΦ_link = log₂(|T₁|+|T₂|) − log₂|T₁| = log₂(6) − log₂(3) = +1.000 ≤ log₂(6)!",
+        note: "Подвесили T₂ правым ребёнком к 30 за O(1). Размер изменился ТОЛЬКО у единственной вершины 30 (с 3 на 6), значит ΔΦ_link ≤ log₂(|T₁|+|T₂|). Суммарно Merge стоит O*(log(|T₁|+|T₂|))!"
+      }
+    ]
+  },
+
+  // 3: Insert(T, 25) via Split
+  {
+    code: [
+      "Node* InsertViaSplit(T, x):",
+      "  if T == null: return new Node(x)",
+      "  (L, R) = Split(T, x)   // L: <= x, R: > x",
+      "  if L != null and L.key == x: ... // дубликат",
+      "  node = new Node(x)",
+      "  node.left = L;  if L: L.parent = node",
+      "  node.right = R; if R: R.parent = node",
+      "  return node"
+    ],
+    steps: [
+      {
+        title: "Insert(T, 25): исходное дерево (n = 6)",
+        badge: "Старт Insert(25)",
+        badgeColor: "#38bdf8",
+        hiLines: [0],
+        trees: [makeT0()],
+        active: [],
+        opLabel: "Вставляем ключ x = 25 через Split",
+        phiFormula: "Вставка состоит из Split(T, 25) + создание нового корня 25.",
+        note: "Начинаем вставку ключа 25 в дерево из 6 вершин. Сначала вызываем Split(T, 25)."
+      },
+      {
+        title: "Insert(T, 25): после Split(T, 25)",
+        badge: "Получили (L, R)",
+        badgeColor: "#fbbf24",
+        hiLines: [2, 3],
+        trees: makeSplit25Forest(),
+        active: [20, 30],
+        dividerX: 232,
+        opLabel: "L = {10, 20} (≤25), R = {30..60} (>25)",
+        phiFormula: "Split(T, 25) стоит O*(log 6); проверяем L.key=20 ≠ 25 (дубликата нет).",
+        note: "Split(T, 25) разделил дерево на L = {10, 20} и R = {30, 40, 50, 60}. Ключа 25 в L нет (L.key = 20 ≠ 25), значит создаём новый узел 25 и делаем его корнем над L и R!"
+      },
+      {
+        title: "Insert(T, 25): новый корень 25 с детьми L и R",
+        badge: "Итог: ΔΦ_new = +log₂(7)",
+        badgeColor: "#34d399",
+        hiLines: [4, 5, 6, 7],
+        trees: makeInsert25Done(),
+        active: [25],
+        newEdges: [[25, 20], [25, 30]],
+        opLabel: "Новый корень 25 (n + 1 = 7 вершин)",
+        phiFormula: "ΔΦ_new = +log₂(n+1) = +log₂(7) = +2.807! Размеры внутри L и R не менялись.",
+        note: "Новый узел 25 получил детей L и R за O(1). В сумме потенциала добавилось ровно одно слагаемое log₂(n+1) = log₂(7). Значит учётная стоимость Insert(T, 25) равна O*(log n)!"
+      }
+    ]
+  },
+
+  // 4: Erase(T, 40) — 2 modes!
+  {
+    submodes: [
+      {
+        label: "Способ A: Find/Splay(40) + удаление корня + Merge(L, R)",
+        code: [
+          "Node* EraseViaMerge(T, x):",
+          "  (found, root) = Find(T, x)   // Splay(40)!",
+          "  if found == null: return root",
+          "  L = root.left; R = root.right",
+          "  if L: L.parent = null; if R: R.parent = null",
+          "  delete root                  // ΔΦ = −log₂(n) ≤ 0!",
+          "  return Merge(L, R)           // O*(log(n−1))"
+        ],
+        steps: [
+          {
+            title: "Erase(T, 40) [Способ A]: Find(T, 40)",
+            badge: "40 уже в корне!",
+            badgeColor: "#38bdf8",
+            hiLines: [1],
+            trees: [makeT0()],
+            active: [40],
+            cutEdges: [[40, 20], [40, 50]],
+            opLabel: "Find(40) поднял удаляемый ключ в корень",
+            phiFormula: "40 в корне (если бы был глубже — поднялся бы через Splay(40) за O*(log n)).",
+            note: "Вызываем Find(T, 40): ключ найден и находится в корне (если бы его не было, мы бы вернули root после Splay(last)!). Теперь отрезаем левого и правого детей и удаляем корень 40."
+          },
+          {
+            title: "Erase(T, 40) [Способ A]: удалили корень 40",
+            badge: "ΔΦ_del = −log₂(6) < 0",
+            badgeColor: "#fb7185",
+            hiLines: [3, 4, 5],
+            trees: makeEraseCut(),
+            active: [20, 50],
+            dividerX: 345,
+            opLabel: "delete 40; L.parent = R.parent = null",
+            phiFormula: "ΔΦ_del = −log₂(6) = −2.585 ≤ 0! Теперь max(L)=30 < 50=min(R) → Merge(L, R).",
+            note: "Корень 40 удалён (потенциал УПАЛ на −log₂(6)!), указатели parent у L и R обнулены! Поскольку все ключи L < 40 < все ключи R, выполнено предусловие Merge(L, R)."
+          },
+          {
+            title: "Erase(T, 40) [Способ A]: Splay(max(L) = 30)",
+            badge: "Merge шаг 1: Splay(30)",
+            badgeColor: "#fbbf24",
+            hiLines: [6],
+            trees: makeEraseSplay30(),
+            active: [30],
+            nullLeaf: { from: 30, px: 280, py: 175, label: "30.right = ∅" },
+            dividerX: 345,
+            opLabel: "Внутри Merge(L, R): zig(30, 20)",
+            phiFormula: "Максимум L (узел 30) поднят в корень L, правый ребёнок свободен!",
+            note: "Внутри Merge(L, R) спускаемся вправо в L до m = 30 и делаем Splay(30). Правый ребёнок 30 пуст — подвешиваем R = {50, 60}!"
+          },
+          {
+            title: "Erase(T, 40) [Способ A]: склейка завершена",
+            badge: "Итог: O*(log n) ✓",
+            badgeColor: "#34d399",
+            hiLines: [6],
+            trees: makeEraseDone(),
+            active: [30],
+            newEdges: [[30, 50]],
+            opLabel: "30.right = 50 → дерево без 40 готово!",
+            phiFormula: "ΔΦ_link = log₂(5) − log₂(3) = +0.737 ≤ log₂(5). Итого Erase = O*(log n)!",
+            note: "Дерево корректно собрано без ключа 40! Суммарная амортизированная стоимость: O*(log n) на Find + (−log n) на удаление корня + O*(log(n−1)) на Merge = O*(log n)."
+          }
+        ]
+      },
+      {
+        label: "Способ B: SplitLess(40) + Split(40) + Merge(L, R)",
+        code: [
+          "Node* EraseViaSplitMerge(T, x):",
+          "  (L, R1) = SplitLess(T, x)   // L: < x, R1: >= x",
+          "  (M, R)  = Split(R1, x)      // M: == x, R: > x",
+          "  delete M                    // ΔΦ = −log₂(1) = 0",
+          "  return Merge(L, R)          // O*(log n)"
+        ],
+        steps: [
+          {
+            title: "Erase(T, 40) [Способ B]: два Split выделили M = {40}",
+            badge: "SplitLess + Split",
+            badgeColor: "#fbbf24",
+            hiLines: [1, 2],
+            trees: makeEraseSplitThree(),
+            active: [40],
+            opLabel: "L = {10,20,30}, M = {40}, R = {50,60}",
+            phiFormula: "Два вызова Split стоят O*(log n) и оба имеют ΔΦ_cut ≤ 0!",
+            note: "SplitLess(T, 40) отделил L = {10, 20, 30} (< 40), а Split(R1, 40) отделил M = {40} (== 40) от R = {50, 60} (> 40). Этот способ безопасен даже для вещественных ключей и при отсутствии x!"
+          },
+          {
+            title: "Erase(T, 40) [Способ B]: delete M и Merge(L, R)",
+            badge: "delete M → Merge(L, R)",
+            badgeColor: "#fb7185",
+            hiLines: [3, 4],
+            trees: makeEraseSplay30(),
+            active: [30, 50],
+            dividerX: 345,
+            opLabel: "M = {40} удалено (ΔΦ = 0)",
+            phiFormula: "Удаление одновершинного M даёт ΔΦ = −log₂(1) = 0. Склеиваем L и R!",
+            note: "Удаляем одновершинное дерево M (причём у L корень 30 уже является max(L) без правого ребёнка!). Вызываем Merge(L, R)."
+          },
+          {
+            title: "Erase(T, 40) [Способ B]: итог после Merge(L, R)",
+            badge: "Итог: O*(log n) ✓",
+            badgeColor: "#34d399",
+            hiLines: [4],
+            trees: makeEraseDone(),
+            active: [30],
+            newEdges: [[30, 50]],
+            opLabel: "Тот же корректный результат!",
+            phiFormula: "2×Split + delete(1 узел) + Merge = O*(log n) амортизированно!",
+            note: "Merge(L, R) подвешивает R правым сыном к 30. Оба способа удаления дают одинаковую асимптотику O*(log n) (Способ A быстрее по константе, т. к. делает 1 Find вместо 2 Split)."
+          }
+        ]
+      }
+    ]
+  },
+
+  // 5: ⚠ Поломка амортизации без Splay!
+  {
+    isDanger: true,
+    submodes: [
+      {
+        label: "Ловушка A: неудачный Find(0) БЕЗ Splay(last) → Θ(m·n)",
+        code: [
+          "// ОШИБОЧНАЯ реализация Find (без Splay при неудаче!):",
+          "Node* BadFind(T, x):",
+          "  curr = T",
+          "  while curr != null:",
+          "    if x == curr.key: return Splay(curr)",
+          "    curr = (x < curr.key) ? curr.left : curr.right",
+          "  return null   // <-- БАГ! НЕ вызвали Splay(last)!"
+        ],
+        steps: [
+          {
+            title: "⚠ BadFind(0) — Запрос #1 на бамбуке (n = 6)",
+            badge: "Работа: 6 шагов | ΔΦ = 0!",
+            badgeColor: "#fb7185",
+            hiLines: [3, 5, 6],
+            trees: makeLeftBamboo(1),
+            active: [6, 5, 4, 3, 2, 1],
+            pathEdges: [[6,5],[5,4],[4,3],[3,2],[2,1]],
+            nullLeaf: { from: 1, px: 70, py: 350, label: "0 < 1 → ∅ (НЕТ Splay!)" },
+            opLabel: "Запрос #1: BadFind(0) → 6 шагов, сумм. = 6",
+            phiFormula: "БАГ: t = 6, но дерево НЕ изменилось ⇒ ΔΦ = 0 ⇒ a = 6 = Θ(n)!",
+            note: "Построим левый бамбук 6→5→4→3→2→1 (вставками Insert(1..6)). Запрашиваем отсутствующий ключ 0: проходим ВСЕ 6 вершин до 1.left = ∅ и просто возвращаем null без Splay(1)!"
+          },
+          {
+            title: "⚠ BadFind(0) — Запрос #2, #3, ..., #m: дерево НЕ изменилось!",
+            badge: "Работа: 6·m = Θ(m·n)!",
+            badgeColor: "#fb7185",
+            hiLines: [6],
+            trees: makeLeftBamboo(1),
+            active: [6, 5, 4, 3, 2, 1],
+            pathEdges: [[6,5],[5,4],[4,3],[3,2],[2,1]],
+            nullLeaf: { from: 1, px: 70, py: 350, label: "СНОВА 6 шагов! (m раз → 6m)" },
+            opLabel: "m одинаковых BadFind(0) ⇒ Θ(m·n)!",
+            phiFormula: "На КАЖДОМ из m запросов t = n, ΔΦ = 0 ⇒ амортизация СЛОМАНА (Ω(n))!",
+            note: "Поскольку Splay(1) не вызван, бамбук остаётся нетронутым! Повторяя BadFind(0) m раз, мы КАЖДЫЙ РАЗ тратим Θ(n) времени — суммарно Θ(m·n)!"
+          },
+          {
+            title: "✓ Исправление: Find(0) С вызовом Splay(last = 1)!",
+            badge: "После 1-го запроса h: 5 → 3!",
+            badgeColor: "#34d399",
+            hiLines: [4],
+            trees: makeBamboo6AfterSplay1(),
+            active: [1],
+            opLabel: "Правильный Find(0) вызвал Splay(1)",
+            phiFormula: "Потенциал резко упал (9.492 → 6.585, ΔΦ = −2.907)! Следующий Find(0) за O(1)!",
+            note: "С правильным Splay(last = 1) уже ПЕРВЫЙ запрос Find(0) поднимает 1 в корень и расплющивает бамбук (высота 5 → 3). Все последующие Find(0) завершаются на корне 1 за O(1)!"
+          }
+        ]
+      },
+      {
+        label: "Ловушка B: Delete(1..6) БЕЗ Splay → Θ(n²)",
+        code: [
+          "// ОШИБОЧНАЯ реализация Delete (как в наивном BST, без Splay!):",
+          "void BadDelete(T, x):",
+          "  // спуск до x за O(depth(x)) и простое удаление узла",
+          "  // БЕЗ вызова Splay(parent) или Splay(x)!",
+          "// На левом бамбуке удаляем 1, 2, 3, 4, 5, 6 (со дна!):"
+        ],
+        steps: [
+          {
+            title: "⚠ BadDelete(1) на левом бамбуке: 6 шагов до дна",
+            badge: "Сумм. время: 6",
+            badgeColor: "#fb7185",
+            hiLines: [2, 3],
+            trees: makeLeftBamboo(1),
+            active: [1],
+            pathEdges: [[6,5],[5,4],[4,3],[3,2],[2,1]],
+            opLabel: "BadDelete(1): глубина 1 равна 5 → 6 посещённых узлов",
+            phiFormula: "Спустились до самого дна (узел 1), удалили лист, НЕ делая Splay!",
+            note: "Задача 3 семинара: берём левый бамбук 6→5→4→3→2→1 (полученный Insert(1..6)) и удаляем ключи от НАИМЕНЬШЕГО к наибольшему (со дна!) без Splay. BadDelete(1) проходит все 6 вершин."
+          },
+          {
+            title: "⚠ BadDelete(2): бамбук длины 5 не тронут → ещё 5 шагов",
+            badge: "Сумм. время: 6 + 5 = 11",
+            badgeColor: "#fb7185",
+            hiLines: [2, 3],
+            trees: makeLeftBamboo(2),
+            active: [2],
+            pathEdges: [[6,5],[5,4],[4,3],[3,2]],
+            opLabel: "BadDelete(2): снова идём до дна (5 узлов)",
+            phiFormula: "Бамбук просто укоротился на 1 вершину — никакого расплющивания!",
+            note: "Узел 1 удалён, но оставшиеся 5 вершин 6→5→4→3→2 по-прежнему образуют идеальный бамбук! BadDelete(2) снова идёт до самого дна за 5 шагов."
+          },
+          {
+            title: "⚠ BadDelete(3..6): 6 + 5 + 4 + 3 + 2 + 1 = n(n+1)/2 = Θ(n²)!",
+            badge: "Сумм. время: 21 = Θ(n²)!",
+            badgeColor: "#fb7185",
+            hiLines: [4],
+            trees: makeLeftBamboo(3),
+            active: [3],
+            pathEdges: [[6,5],[5,4],[4,3]],
+            opLabel: "Итог за n удалений: n(n+1)/2 = Ω(n²)!",
+            phiFormula: "Без Splay серия Insert(1..n) + BadDelete(1..n) стоит Θ(n²) вместо O(n log n)!",
+            note: "Продолжая BadDelete(3), BadDelete(4), BadDelete(5), BadDelete(6), получаем арифметическую прогрессию n + (n−1) + ... + 1 = n(n+1)/2 = Θ(n²)! Вывод: Splay в Erase/Delete СТРОГО ОБЯЗАТЕЛЕН."
+          }
+        ]
+      }
+    ]
+  }
+];
+
+let curTab = 0;
+let curSub = 0;
+let step = 0;
+
+function currentScenario() {
+  const sc = SCENARIOS[curTab];
+  return sc.submodes ? sc.submodes[curSub] : sc;
+}
+
+function selectTab(idx) {
+  curTab = idx;
+  curSub = 0;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  renderSubtabs();
+  render();
+}
+
+function selectSub(s) {
+  curSub = s;
+  step = 0;
+  renderSubtabs();
+  render();
+}
+
+function renderSubtabs() {
+  const bar = document.getElementById('subtabsBar');
+  const sc = SCENARIOS[curTab];
+  if (!sc.submodes) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  bar.style.display = 'flex';
+  bar.innerHTML = sc.submodes.map((m, i) =>
+    `<button class="subtab${i === curSub ? ' active' : ''}" onclick="selectSub(${i})">${m.label}</button>`
+  ).join('');
+}
+
+function go(s) {
+  const maxS = currentScenario().steps.length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+function renderSvg(st, stats) {
+  const svg = document.getElementById('treeSvg');
+  let html = '';
+
+  // Optional divider
+  if (st.dividerX) {
+    html += `<line x1="${st.dividerX}" y1="16" x2="${st.dividerX}" y2="350" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+  }
+
+  // Collect all node positions across trees
+  const posAll = {};
+  const colorAll = {};
+  st.trees.forEach(tr => {
+    if (tr.label && tr.root !== null && tr.nodes[tr.root]) {
+      const rp = tr.nodes[tr.root];
+      html += `<text x="${rp.px}" y="${Math.max(22, rp.py - 36)}" text-anchor="middle" fill="${tr.color || '#94a3b8'}" font-size="12" font-weight="700">${tr.label}</text>`;
+    }
+    Object.keys(tr.nodes).forEach(k => {
+      const id = Number(k);
+      posAll[id] = tr.nodes[id];
+      colorAll[id] = tr.color || null;
+    });
+  });
+
+  const hasPair = (arr, u, v) => (arr || []).some(([a, b]) => (a === u && b === v) || (a === v && b === u));
+
+  // Edges
+  st.trees.forEach(tr => {
+    Object.keys(tr.nodes).forEach(k => {
+      const u = Number(k);
+      const nd = tr.nodes[u];
+      [nd.l, nd.r].forEach(v => {
+        if (v === null || v === undefined || !posAll[v]) return;
+        const p1 = posAll[u], p2 = posAll[v];
+        const isCut = hasPair(st.cutEdges, u, v);
+        const isNew = hasPair(st.newEdges, u, v);
+        const isPath = hasPair(st.pathEdges, u, v);
+        let col = tr.color || '#64748b', w = 2, dash = '';
+        if (isPath) { col = '#38bdf8'; w = 3; }
+        if (isCut) { col = '#fb7185'; w = 2.8; dash = '6 4'; }
+        if (isNew) { col = '#34d399'; w = 3.2; }
+        html += `<line x1="${p1.px}" y1="${p1.py}" x2="${p2.px}" y2="${p2.py}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+        if (isCut) {
+          const mx = (p1.px + p2.px) / 2, my = (p1.py + p2.py) / 2;
+          html += `<circle cx="${mx}" cy="${my}" r="11" fill="#0f172a" stroke="#fb7185" stroke-width="1.6"/>`;
+          html += `<text x="${mx}" y="${my + 4}" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="700">✂</text>`;
+        }
+        if (isNew) {
+          const mx = (p1.px + p2.px) / 2, my = (p1.py + p2.py) / 2;
+          html += `<rect x="${mx - 22}" y="${my - 10}" width="44" height="19" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.4"/>`;
+          html += `<text x="${mx}" y="${my + 3}" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700">link</text>`;
+        }
+      });
+    });
+  });
+
+  // Optional null leaf indicator
+  if (st.nullLeaf && posAll[st.nullLeaf.from]) {
+    const nl = st.nullLeaf;
+    const p1 = posAll[nl.from];
+    html += `<line x1="${p1.px}" y1="${p1.py}" x2="${nl.px}" y2="${nl.py}" stroke="#fb7185" stroke-width="2" stroke-dasharray="4 3"/>`;
+    const bw = Math.max(82, nl.label.length * 6.8 + 16);
+    const bx = Math.max(8, Math.min(632 - bw, nl.px - bw / 2));
+    html += `<rect x="${bx}" y="${nl.py - 13}" width="${bw}" height="25" rx="7" fill="#0f172a" stroke="#fb7185" stroke-width="1.6"/>`;
+    html += `<text x="${bx + bw / 2}" y="${nl.py + 3}" text-anchor="middle" fill="#fecdd3" font-size="10.5" font-weight="700">${nl.label}</text>`;
+  }
+
+  // Nodes
+  Object.keys(posAll).forEach(k => {
+    const id = Number(k);
+    const p = posAll[id];
+    const isAct = (st.active || []).includes(id);
+    const cVal = stats.C[id] || 1;
+    let stroke = colorAll[id] || '#64748b', fill = '#1e293b', subC = '#94a3b8';
+    if (colorAll[id] === '#34d399') { fill = '#064e3b66'; subC = '#6ee7b7'; }
+    if (colorAll[id] === '#fbbf24') { fill = '#78350f66'; subC = '#fde68a'; }
+    if (colorAll[id] === '#fb7185') { fill = '#88133766'; subC = '#fecdd3'; }
+    if (isAct) {
+      stroke = SCENARIOS[curTab].isDanger && st.badgeColor === '#fb7185' ? '#fb7185' : '#38bdf8';
+      fill = SCENARIOS[curTab].isDanger && st.badgeColor === '#fb7185' ? '#88133799' : '#0c4a6e';
+      subC = '#e0f2fe';
+    }
+    if (isAct) {
+      html += `<circle cx="${p.px}" cy="${p.py}" r="30" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-opacity="0.45"/>`;
+    }
+    html += `<circle cx="${p.px}" cy="${p.py}" r="24" fill="${fill}" stroke="${stroke}" stroke-width="${isAct ? 2.8 : 2}"/>`;
+    html += `<text x="${p.px}" y="${p.py - 2}" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="800">${id}</text>`;
+    html += `<text x="${p.px}" y="${p.py + 12}" text-anchor="middle" fill="${subC}" font-size="9.5" font-weight="600">C=${cVal}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const scen = currentScenario();
+  const st = scen.steps[step];
+  const prevSt = step > 0 ? scen.steps[step - 1] : st;
+  const stats = analyzeForest(st.trees);
+  const prevStats = analyzeForest(prevSt.trees);
+  const dPhi = stats.phi - prevStats.phi;
+  const isDanger = Boolean(SCENARIOS[curTab].isDanger && st.badgeColor === '#fb7185');
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${scen.steps.length}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === scen.steps.length - 1;
+  document.getElementById('btnLast').disabled = step === scen.steps.length - 1;
+
+  document.getElementById('panelTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor}">${st.badge}</span>`;
+  const ex = document.getElementById('explainBox');
+  ex.textContent = st.note;
+  ex.classList.toggle('warn', isDanger);
+
+  renderSvg(st, stats);
+
+  document.getElementById('codeBox').innerHTML = scen.code.map((line, i) => {
+    const hi = (st.hiLines || []).includes(i);
+    const cls = hi ? (isDanger ? 'code-line hi-warn' : 'code-line hi') : 'code-line';
+    return `<div class="${cls}">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
+  }).join('');
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Деревьев в лесу / размеры</div><div class="v">${st.trees.length} (${stats.sizes.join(' + ')})</div></div>
+    <div class="metric"><div class="k">Потенциал Φ(F)</div><div class="v">${fmt(stats.phi)} <span style="font-size:0.78rem;color:var(--amber)">(${step===0?'старт':fmtSign(dPhi)})</span></div></div>
+    <div class="metric" style="grid-column: span 2"><div class="k">Текущее действие</div><div class="v" style="font-size:0.88rem;color:${isDanger?'var(--rose)':'var(--accent)'}">${st.opLabel}</div></div>
+  `;
+
+  document.getElementById('phiBox').innerHTML = `
+    <div style="color:${isDanger?'#fb7185':'#34d399'};font-weight:700;margin-bottom:3px;">Амортизационный баланс шага:</div>
+    <div>${st.phiFormula}</div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentScenario().steps.length - 1);
+});
+
+renderSubtabs();
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01. Дерево рекурсии и Мастер-теорема — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+  svg { width: 100%; height: auto; display: block; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.05rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .bar-row { display: grid; grid-template-columns: 74px 1fr 78px; align-items: center; gap: 8px; margin: 7px 0; font-size: 0.85rem; }
+  .bar-track { background: #0b1220; border-radius: 6px; height: 22px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.35s ease; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; margin-left: 6px; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>01. Дерево рекурсии и 3 случая Мастер-теоремы</h1>
+  <p class="sub">Пошаговое раскрытие уровней рекурренты T(n) = a·T(n/b) + n<sup>c</sup> при n = 16 и сравнение вклада уровней (q = a / b<sup>c</sup>).</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectCase(0)">Случай 3 (q &gt; 1): 3T(n/2) + n</button>
+    <button class="tab" onclick="selectCase(1)">Случай 2 (q = 1): 2T(n/2) + n</button>
+    <button class="tab" onclick="selectCase(2)">Случай 1 (q &lt; 1): 2T(n/2) + n²</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(4)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="treeTitle">Дерево рекурсии</h2>
+      <svg id="treeSvg" viewBox="0 0 600 360"></svg>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2>Вклад уровней W<sub>k</sub> = n<sup>c</sup> · (a/b<sup>c</sup>)<sup>k</sup></h2>
+      <div id="bars"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const CASES = [
+  {
+    name: "T(n) = 3·T(n/2) + n",
+    a: 3, b: 2, c: 1, qStr: "3/2 = 1.5 > 1",
+    verdict: "Θ(n^(log₂ 3)) ≈ Θ(n^1.585) — доминируют листья",
+    color: "#fb7185",
+    levels: [
+      { k: 0, nodes: 1, size: 16, perNode: 16, work: 16, note: "Уровень k=0 (корень): 1 подзадача размера 16. Работа = 16. Разветвляется на 3 вызова размера 8." },
+      { k: 1, nodes: 3, size: 8, perNode: 8, work: 24, note: "Уровень k=1: 3 узла по 8. Работа W₁ = 3·8 = 24 = 16·(3/2)¹ — в 1.5 раза больше корня!" },
+      { k: 2, nodes: 9, size: 4, perNode: 4, work: 36, note: "Уровень k=2: 9 узлов по 4. Работа W₂ = 9·4 = 36 = 16·(3/2)² — геометрический рост." },
+      { k: 3, nodes: 27, size: 2, perNode: 2, work: 54, note: "Уровень k=3: 27 узлов по 2. Работа W₃ = 27·2 = 54 = 16·(3/2)³." },
+      { k: 4, nodes: 81, size: 1, perNode: 1, work: 81, note: "Уровень k=4 (листья): 3⁴ = 81 лист размера 1. Работа W₄ = 81 — 38.4% от всей суммы 211! Сумма = Θ(q^H · n^c) = Θ(n^(log₂ 3))." }
+    ]
+  },
+  {
+    name: "T(n) = 2·T(n/2) + n (Merge Sort)",
+    a: 2, b: 2, c: 1, qStr: "2/2 = 1",
+    verdict: "Θ(n log n) — все уровни равны",
+    color: "#38bdf8",
+    levels: [
+      { k: 0, nodes: 1, size: 16, perNode: 16, work: 16, note: "Уровень k=0: 1 задача размера 16, работа слияния W₀ = 16." },
+      { k: 1, nodes: 2, size: 8, perNode: 8, work: 16, note: "Уровень k=1: 2 подзадачи по 8, суммарная работа W₁ = 2·8 = 16 (q = 1)." },
+      { k: 2, nodes: 4, size: 4, perNode: 4, work: 16, note: "Уровень k=2: 4 подзадачи по 4, суммарная работа W₂ = 4·4 = 16." },
+      { k: 3, nodes: 8, size: 2, perNode: 2, work: 16, note: "Уровень k=3: 8 подзадач по 2, суммарная работа W₃ = 8·2 = 16." },
+      { k: 4, nodes: 16, size: 1, perNode: 1, work: 16, note: "Уровень k=4 (листья): 16 базовых вызовов. Всего log₂(16)+1 = 5 уровней по 16 → сумма 80 = n·(log₂ n + 1) = Θ(n log n)." }
+    ]
+  },
+  {
+    name: "T(n) = 2·T(n/2) + n²",
+    a: 2, b: 2, c: 2, qStr: "2/4 = 0.5 < 1",
+    verdict: "Θ(n²) — доминирует корень",
+    color: "#34d399",
+    levels: [
+      { k: 0, nodes: 1, size: 16, perNode: 256, work: 256, note: "Уровень k=0 (корень): 1 задача размера 16, работа W₀ = 16² = 256." },
+      { k: 1, nodes: 2, size: 8, perNode: 64, work: 128, note: "Уровень k=1: 2 задачи по 8, работа W₁ = 2·64 = 128 = 256·(1/2)¹ — упала вдвое!" },
+      { k: 2, nodes: 4, size: 4, perNode: 16, work: 64, note: "Уровень k=2: 4 задачи по 4, работа W₂ = 4·16 = 64 = 256·(1/2)²." },
+      { k: 3, nodes: 8, size: 2, perNode: 4, work: 32, note: "Уровень k=3: 8 задач по 2, работа W₃ = 8·4 = 32." },
+      { k: 4, nodes: 16, size: 1, perNode: 1, work: 16, note: "Уровень k=4 (листья): 16 листьев, W₄ = 16. Вся сумма 496 < 2·256 = 512 — ограничена суммой убывающей прогрессии 1/(1-q) = 2 → Θ(n²)." }
+    ]
+  }
+];
+
+let curCase = 0;
+let step = 0;
+
+function selectCase(idx) {
+  curCase = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  step = Math.max(0, Math.min(4, s));
+  render();
+}
+
+function renderTree(cs) {
+  const svg = document.getElementById('treeSvg');
+  let html = '';
+  const ys = [36, 108, 180, 252, 324];
+  const a = cs.a;
+
+  // Draw schematic nodes per level up to current step
+  for (let k = 0; k <= step; k++) {
+    const lv = cs.levels[k];
+    const y = ys[k];
+    const active = (k === step);
+    const maxDraw = k === 0 ? 1 : (k === 1 ? a : (k === 2 ? Math.min(lv.nodes, 6) : 5));
+    const xs = [];
+    if (maxDraw === 1) {
+      xs.push(300);
+    } else {
+      const span = k === 1 ? 340 : 480;
+      const start = 300 - span / 2;
+      for (let i = 0; i < maxDraw; i++) xs.push(start + (span / (maxDraw - 1)) * i);
+    }
+
+    // edges from previous level
+    if (k > 0) {
+      const prevY = ys[k - 1];
+      const prevMax = k - 1 === 0 ? 1 : (k - 1 === 1 ? a : (k - 1 === 2 ? Math.min(cs.levels[k - 1].nodes, 6) : 5));
+      const prevSpan = k - 1 === 0 ? 0 : (k - 1 === 1 ? 340 : 480);
+      const prevStart = 300 - prevSpan / 2;
+      const prevXs = prevMax === 1 ? [300] : Array.from({length: prevMax}, (_, i) => prevStart + (prevSpan / (prevMax - 1)) * i);
+
+      xs.forEach((x, idx) => {
+        const pIdx = Math.min(prevXs.length - 1, Math.floor(idx * prevXs.length / xs.length));
+        html += `<line x1="${prevXs[pIdx]}" y1="${prevY + 18}" x2="${x}" y2="${y - 18}" stroke="${active ? cs.color : '#475569'}" stroke-width="${active ? 2 : 1.3}" stroke-dasharray="${lv.nodes > maxDraw && idx === maxDraw - 2 ? '4 3' : ''}"/>`;
+      });
+    }
+
+    // level label on left
+    html += `<text x="8" y="${y + 4}" fill="${active ? cs.color : '#94a3b8'}" font-size="12" font-weight="700">k=${k}</text>`;
+
+    // nodes
+    xs.forEach((x, idx) => {
+      if (lv.nodes > maxDraw && idx === Math.floor(maxDraw / 2)) {
+        html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="#94a3b8" font-size="15" font-weight="700">⋯ (${lv.nodes} узлов) ⋯</text>`;
+      } else {
+        const stroke = active ? cs.color : '#64748b';
+        const fill = active ? '#1e293b' : '#0f172a';
+        html += `<rect x="${x - 32}" y="${y - 16}" width="64" height="32" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${active ? 2.4 : 1.3}"/>`;
+        html += `<text x="${x}" y="${y - 1}" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">n=${lv.size}</text>`;
+        html += `<text x="${x}" y="${y + 12}" text-anchor="middle" fill="${active ? cs.color : '#94a3b8'}" font-size="10">w=${lv.perNode}</text>`;
+      }
+    });
+  }
+  svg.innerHTML = html;
+}
+
+function render() {
+  const cs = CASES[curCase];
+  const lv = cs.levels[step];
+  document.getElementById('stepLabel').textContent = `Уровень k = ${step} (шаг ${step + 1} / 5)`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === 4;
+  document.getElementById('btnLast').disabled = step === 4;
+  document.getElementById('treeTitle').innerHTML = `${cs.name} <span class="badge" style="background:${cs.color}22;color:${cs.color}">q = ${cs.qStr}</span>`;
+  document.getElementById('explainBox').textContent = lv.note;
+
+  renderTree(cs);
+
+  const maxW = Math.max(...cs.levels.map(x => x.work));
+  let cum = 0;
+  let barsHtml = '';
+  cs.levels.forEach((item, i) => {
+    const shown = i <= step;
+    if (shown) cum += item.work;
+    const pct = shown ? Math.round((item.work / maxW) * 100) : 0;
+    const op = shown ? (i === step ? 1 : 0.65) : 0.2;
+    barsHtml += `
+      <div class="bar-row" style="opacity:${op}">
+        <div>k=${item.k} (${item.nodes}×${item.perNode})</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${cs.color}"></div></div>
+        <div style="text-align:right;font-weight:700">${shown ? 'W=' + item.work : '—'}</div>
+      </div>`;
+  });
+  document.getElementById('bars').innerHTML = barsHtml;
+
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Узлов на уровне k=${lv.k}</div><div class="v">${lv.nodes} (a^k)</div></div>
+    <div class="metric"><div class="k">Работа уровня W<sub>${lv.k}</sub></div><div class="v">${lv.work}</div></div>
+    <div class="metric"><div class="k">Накопленная сумма</div><div class="v">${cum}</div></div>
+    <div class="metric"><div class="k">Итог Мастер-теоремы</div><div class="v" style="font-size:0.88rem;color:${cs.color}">${cs.verdict}</div></div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(4);
+});
+
+render();
+</script>
+</body>
+</html>

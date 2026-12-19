@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>15. Бинарная пирамида — SiftUp и SiftDown</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.48fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.0rem; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; color: #94a3b8; margin-top: 8px; line-height: 1.55; }
+  .code-line { padding: 1px 6px; border-radius: 4px; white-space: pre; }
+  .code-line.active { background: #0c4a6e; color: #f8fafc; font-weight: 700; border-left: 3px solid var(--accent); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .formula-bar { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; margin-top: 10px; font-size: 0.84rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>15. Бинарная пирамида (min-heap): поддержка свойства через SiftUp и SiftDown</h1>
+  <p class="sub">Синхронное представление <b>почти полного бинарного дерева</b> и массива <code>H[0..n-1]</code> (0-индексация: <code>parent = ⌊(i-1)/2⌋</code>, <code>left = 2i+1</code>, <code>right = 2i+2</code>).</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. SiftUp — всплытие после вставки / уменьшения ключа</button>
+    <button class="tab" onclick="selectTab(1)">2. SiftDown — просеивание вниз с выбором наименьшего ребёнка</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(currentTab().steps.length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 7</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="mainTitle">Дерево и массив H[0..9]</h2>
+      <svg id="heapSvg" viewBox="0 0 680 420"></svg>
+      <div class="legend">
+        <span><span class="dot" style="background:#38bdf8"></span>Текущий узел i</span>
+        <span><span class="dot" style="background:#fbbf24"></span>Сравниваемый / лучший сосед</span>
+        <span><span class="dot" style="background:#fb7185"></span>Нарушенное ребро / обмен</span>
+        <span><span class="dot" style="background:#34d399"></span>Свойство кучи восстановлено</span>
+      </div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="sideTitle">Трассировка алгоритма</h2>
+      <div class="code-box" id="codeBox"></div>
+      <div class="formula-bar" id="formulaBox"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const TABS = [
+  {
+    name: "SiftUp(H, 9) — всплытие ключа 3",
+    code: [
+      "void SiftUp(H, i) {",
+      "  while (i > 0) {",
+      "    p = floor((i - 1) / 2);",
+      "    if (H[i] < H[p]) {",
+      "      swap(H[i], H[p]);",
+      "      i = p;",
+      "    } else break;",
+      "  }",
+      "}"
+    ],
+    steps: [
+      {
+        title: "Исходное нарушение после вставки 3 в лист i = 9",
+        badge: "Нарушение (4, 9)",
+        badgeColor: "#fb7185",
+        arr: [2, 5, 7, 10, 8, 12, 15, 14, 11, 3],
+        cur: 9,
+        compare: [],
+        swapPair: null,
+        violatedEdges: [[4, 9]],
+        fixedEdges: [],
+        done: false,
+        activeLines: [0],
+        comps: 0,
+        swaps: 0,
+        formula: "i = 9 (глубина d = 3) → parent(9) = ⌊(9-1)/2⌋ = 4",
+        inv: "Нарушено ровно 1 ребро: (4, 9). (U2): у листа 9 нет детей ✓",
+        explain: "В конец корректной min-кучи добавлен элемент 3 (индекс i = 9). Все рёбра дерева, кроме (4, 9), удовлетворяют H[parent] ≤ H[child]. Запускаем SiftUp(9)."
+      },
+      {
+        title: "Итерация 1: сравнение H[9]=3 с родителем H[4]=8",
+        badge: "3 < 8 → обмен",
+        badgeColor: "#fbbf24",
+        arr: [2, 5, 7, 10, 8, 12, 15, 14, 11, 3],
+        cur: 9,
+        compare: [4],
+        swapPair: null,
+        violatedEdges: [[4, 9]],
+        fixedEdges: [],
+        done: false,
+        activeLines: [2, 3],
+        comps: 1,
+        swaps: 0,
+        formula: "p = ⌊(9-1)/2⌋ = 4; проверяем H[9] < H[4] ⇔ 3 < 8 (ИСТИНА)",
+        inv: "Свойство min-кучи нарушено в ребре (4, 9)",
+        explain: "Вычисляем родителя p = ⌊(9-1)/2⌋ = 4. Ключ 3 строго меньше родителя 8, значит нужно поменять местами H[9] и H[4]."
+      },
+      {
+        title: "Итерация 1: swap(H[9], H[4]) и подъём i ← 4",
+        badge: "swap(9, 4)",
+        badgeColor: "#fb7185",
+        arr: [2, 5, 7, 10, 3, 12, 15, 14, 11, 8],
+        cur: 4,
+        compare: [],
+        swapPair: [4, 9],
+        violatedEdges: [[1, 4]],
+        fixedEdges: [[4, 9]],
+        done: false,
+        activeLines: [4, 5],
+        comps: 1,
+        swaps: 1,
+        formula: "swap(H[9], H[4]); i ← 4; новый parent(4) = ⌊(4-1)/2⌋ = 1",
+        inv: "Ребро (4, 9) починено (3 ≤ 8); нарушено только (1, 4). Дед H[1]=5 ≤ 8=H[9] ✓",
+        explain: "После обмена элемент 3 поднялся в i = 4, а 8 опустилось в лист i = 9. Заметьте сохранение инварианта (U2): дед H[1]=5 всё ещё ≤ H[9]=8, так что вниз нарушение не уйдёт!"
+      },
+      {
+        title: "Итерация 2: сравнение H[4]=3 с родителем H[1]=5",
+        badge: "3 < 5 → обмен",
+        badgeColor: "#fbbf24",
+        arr: [2, 5, 7, 10, 3, 12, 15, 14, 11, 8],
+        cur: 4,
+        compare: [1],
+        swapPair: null,
+        violatedEdges: [[1, 4]],
+        fixedEdges: [[4, 9]],
+        done: false,
+        activeLines: [2, 3],
+        comps: 2,
+        swaps: 1,
+        formula: "p = ⌊(4-1)/2⌋ = 1; проверяем H[4] < H[1] ⇔ 3 < 5 (ИСТИНА)",
+        inv: "Единственное нарушение — ребро (1, 4)",
+        explain: "Сравниваем H[4] = 3 с родителем H[1] = 5. Поскольку 3 < 5, выполняем следующий обмен и поднимаемся на уровень выше."
+      },
+      {
+        title: "Итерация 2: swap(H[4], H[1]) и подъём i ← 1",
+        badge: "swap(4, 1)",
+        badgeColor: "#fb7185",
+        arr: [2, 3, 7, 10, 5, 12, 15, 14, 11, 8],
+        cur: 1,
+        compare: [],
+        swapPair: [1, 4],
+        violatedEdges: [],
+        fixedEdges: [[1, 4], [1, 3], [4, 9]],
+        done: false,
+        activeLines: [4, 5],
+        comps: 2,
+        swaps: 2,
+        formula: "swap(H[4], H[1]); i ← 1; новый parent(1) = ⌊(1-1)/2⌋ = 0",
+        inv: "Левый брат H[3]=10 ≥ 3 ✓; новый потомок H[4]=5 ≤ 8=H[9] ✓; проверяем (0, 1)",
+        explain: "Элемент 3 попал в i = 1. Брат H[3] = 10 не сломался (3 < 5 ≤ 10), а спустившаяся 5-ка не сломала ребро (4, 9), так как 5 ≤ 8 (инвариант U2!)."
+      },
+      {
+        title: "Итерация 3: сравнение H[1]=3 с корнем H[0]=2",
+        badge: "3 ≥ 2 → break",
+        badgeColor: "#34d399",
+        arr: [2, 3, 7, 10, 5, 12, 15, 14, 11, 8],
+        cur: 1,
+        compare: [0],
+        swapPair: null,
+        violatedEdges: [],
+        fixedEdges: [[0, 1], [1, 4], [4, 9]],
+        done: false,
+        activeLines: [3, 6],
+        comps: 3,
+        swaps: 2,
+        formula: "p = ⌊(1-1)/2⌋ = 0; проверяем H[1] < H[0] ⇔ 3 < 2 (ЛОЖЬ) → break",
+        inv: "Ребро (0, 1) также корректно (2 ≤ 3)!",
+        explain: "Родитель H[0] = 2 уже не превосходит H[1] = 3. Условие H[i] < H[p] ложно — выходим из цикла по break."
+      },
+      {
+        title: "Готово! Свойство min-пирамиды полностью восстановлено",
+        badge: "Корректная куча ✓",
+        badgeColor: "#34d399",
+        arr: [2, 3, 7, 10, 5, 12, 15, 14, 11, 8],
+        cur: null,
+        compare: [],
+        swapPair: null,
+        violatedEdges: [],
+        fixedEdges: [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [3, 7], [3, 8], [4, 9]],
+        done: true,
+        activeLines: [8],
+        comps: 3,
+        swaps: 2,
+        formula: "Итог: 3 сравнения, 2 обмена ≤ d(9) = 3 = ⌊log₂ 10⌋",
+        inv: "∀ i > 0 : H[⌊(i-1)/2⌋] ≤ H[i] — ВЫПОЛНЕНО ✓",
+        explain: "SiftUp(9) завершилась за 2 обмена (высота H = ⌊log₂ 10⌋ = 3). И дерево, и массив H[0..9] снова представляют корректную min-пирамиду с минимумом H[0] = 2."
+      }
+    ]
+  },
+  {
+    name: "SiftDown(H, 10, 0) — просеивание корня 18",
+    code: [
+      "void SiftDown(H, n, i) {",
+      "  while (2 * i + 1 < n) {",
+      "    l = 2*i + 1; r = 2*i + 2; best = l;",
+      "    if (r < n && H[r] < H[l]) best = r;",
+      "    if (H[best] < H[i]) {",
+      "      swap(H[i], H[best]); i = best;",
+      "    } else break;",
+      "  }",
+      "}"
+    ],
+    steps: [
+      {
+        title: "Исходное нарушение в корне i = 0 (ключ 18)",
+        badge: "Нарушение в корне",
+        badgeColor: "#fb7185",
+        arr: [18, 4, 6, 9, 7, 11, 15, 14, 12, 10],
+        cur: 0,
+        compare: [],
+        swapPair: null,
+        violatedEdges: [[0, 1], [0, 2]],
+        fixedEdges: [],
+        done: false,
+        activeLines: [0],
+        comps: 0,
+        swaps: 0,
+        formula: "i = 0 (высота h = 3); left = 1, right = 2 < n = 10",
+        inv: "Оба поддерева корня (1 и 2) — корректные min-кучи ✓",
+        explain: "В корне оказался большой ключ 18 (например, после ExtractMin или IncreaseKey). Оба поддерева с корнями 1 и 2 уже корректны; нарушены только рёбра из i = 0. Запускаем SiftDown(0)."
+      },
+      {
+        title: "Итерация 1: выбор наименьшего ребёнка для i = 0",
+        badge: "min(4, 6) = 4 (i=1)",
+        badgeColor: "#fbbf24",
+        arr: [18, 4, 6, 9, 7, 11, 15, 14, 12, 10],
+        cur: 0,
+        compare: [1, 2],
+        swapPair: null,
+        violatedEdges: [[0, 1], [0, 2]],
+        fixedEdges: [],
+        done: false,
+        activeLines: [2, 3, 4],
+        comps: 2,
+        swaps: 0,
+        formula: "l = 1 (H[1]=4), r = 2 (H[2]=6) → best = 1; H[1]=4 < H[0]=18",
+        inv: "Выбираем именно min(4, 6) = 4, чтобы новое H[0] ≤ H[2]!",
+        explain: "Сравниваем детей: H[1] = 4 < H[2] = 6 → best = 1. (Если бы обменяли 18 с 6, ребро (0, 1) осталось бы нарушенным: 6 > 4!) Так как 4 < 18, меняем H[0] и H[1]."
+      },
+      {
+        title: "Итерация 1: swap(H[0], H[1]) и спуск i ← 1",
+        badge: "swap(0, 1)",
+        badgeColor: "#fb7185",
+        arr: [4, 18, 6, 9, 7, 11, 15, 14, 12, 10],
+        cur: 1,
+        compare: [],
+        swapPair: [0, 1],
+        violatedEdges: [[1, 3], [1, 4]],
+        fixedEdges: [[0, 1], [0, 2]],
+        done: false,
+        activeLines: [5],
+        comps: 2,
+        swaps: 1,
+        formula: "swap(H[0], H[1]); i ← 1; теперь left = 3, right = 4",
+        inv: "В корне 4 ≤ 18 и 4 ≤ 6 ✓; (D2): H[0]=4 ≤ H[3]=9, H[4]=7 ✓",
+        explain: "Оба ребра из корня починены (4 ≤ 18 и 4 ≤ 6), правое поддерево вообще не затронуто. Просеиваем 18 дальше из i = 1."
+      },
+      {
+        title: "Итерация 2: выбор наименьшего ребёнка для i = 1",
+        badge: "min(9, 7) = 7 (i=4)",
+        badgeColor: "#fbbf24",
+        arr: [4, 18, 6, 9, 7, 11, 15, 14, 12, 10],
+        cur: 1,
+        compare: [3, 4],
+        swapPair: null,
+        violatedEdges: [[1, 3], [1, 4]],
+        fixedEdges: [[0, 1], [0, 2]],
+        done: false,
+        activeLines: [2, 3, 4],
+        comps: 4,
+        swaps: 1,
+        formula: "l = 3 (H[3]=9), r = 4 (H[4]=7) → best = 4; H[4]=7 < H[1]=18",
+        inv: "Правый ребёнок H[4]=7 меньше левого H[3]=9 → best = 4",
+        explain: "У узла i = 1 два ребёнка: H[3] = 9 и H[4] = 7. Наименьший — правый ребёнок best = 4 (ключ 7). Так как 7 < 18, меняем H[1] и H[4]."
+      },
+      {
+        title: "Итерация 2: swap(H[1], H[4]) и спуск i ← 4",
+        badge: "swap(1, 4)",
+        badgeColor: "#fb7185",
+        arr: [4, 7, 6, 9, 18, 11, 15, 14, 12, 10],
+        cur: 4,
+        compare: [],
+        swapPair: [1, 4],
+        violatedEdges: [[4, 9]],
+        fixedEdges: [[0, 1], [0, 2], [1, 3], [1, 4]],
+        done: false,
+        activeLines: [5],
+        comps: 4,
+        swaps: 2,
+        formula: "swap(H[1], H[4]); i ← 4; left = 9 < 10, right = 10 ≥ 10!",
+        inv: "В i=1: 4 ≤ 7 ≤ 9 и 7 ≤ 18 ✓; у i=4 ровно ОДИН левый ребёнок!",
+        explain: "В узел i = 1 встала 7-ка (меньше 9 и 18, и ≥ родителя 4). Ключ 18 опустился в i = 4 — краевой случай чётного n: существует только левый ребёнок 9, а правого 10 нет!"
+      },
+      {
+        title: "Итерация 3 (краевой случай): единственный левый ребёнок l = 9",
+        badge: "Только left = 9!",
+        badgeColor: "#fbbf24",
+        arr: [4, 7, 6, 9, 18, 11, 15, 14, 12, 10],
+        cur: 4,
+        compare: [9],
+        swapPair: null,
+        violatedEdges: [[4, 9]],
+        fixedEdges: [[0, 1], [0, 2], [1, 3], [1, 4]],
+        done: false,
+        activeLines: [1, 2, 3, 4],
+        comps: 5,
+        swaps: 2,
+        formula: "2·4+1 = 9 < 10 (входим в цикл!), r = 10 < 10 ЛОЖЬ → best = 9; 10 < 18",
+        inv: "Ошибка с проверкой right < n в while пропустила бы этот шаг!",
+        explain: "Поскольку 2·4 + 1 = 9 < 10, цикл продолжается. Проверка r < n (10 < 10) ложна, поэтому best = left = 9 (делаем только 1 сравнение ключей: H[9]=10 < H[4]=18 → ИСТИНА)."
+      },
+      {
+        title: "Итерация 3: swap(H[4], H[9]) и выход на листе i = 9",
+        badge: "swap(4, 9) → лист",
+        badgeColor: "#fb7185",
+        arr: [4, 7, 6, 9, 10, 11, 15, 14, 12, 18],
+        cur: 9,
+        compare: [],
+        swapPair: [4, 9],
+        violatedEdges: [],
+        fixedEdges: [[0, 1], [0, 2], [1, 3], [1, 4], [4, 9]],
+        done: false,
+        activeLines: [5, 1],
+        comps: 5,
+        swaps: 3,
+        formula: "swap(H[4], H[9]); i ← 9; 2·9 + 1 = 19 ≥ 10 → выход из while",
+        inv: "i = 9 — лист (детей нет), нарушенных рёбер не осталось!",
+        explain: "Элемент 18 опустился в лист i = 9, а 10 поднялось в i = 4 (7 ≤ 10 ≤ 18). На следующей проверке 2·9 + 1 = 19 ≥ 10 цикл завершается."
+      },
+      {
+        title: "Готово! Всё дерево снова является корректной min-пирамидой",
+        badge: "Корректная куча ✓",
+        badgeColor: "#34d399",
+        arr: [4, 7, 6, 9, 10, 11, 15, 14, 12, 18],
+        cur: null,
+        compare: [],
+        swapPair: null,
+        violatedEdges: [],
+        fixedEdges: [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [3, 7], [3, 8], [4, 9]],
+        done: true,
+        activeLines: [8],
+        comps: 5,
+        swaps: 3,
+        formula: "Итог: 5 сравнений (≤ 2H = 6), 3 обмена (= h(0) = ⌊log₂ 10⌋)",
+        inv: "∀ i > 0 : H[⌊(i-1)/2⌋] ≤ H[i] — ВЫПОЛНЕНО ✓",
+        explain: "SiftDown(0) восстановила свойство кучи за 3 обмена и 5 сравнений. Заметим: максимум 2 сравнения на уровень, итого O(log n) времени и O(1) дополнительной памяти."
+      }
+    ]
+  }
+];
+
+let tabIdx = 0;
+let step = 0;
+
+function currentTab() { return TABS[tabIdx]; }
+
+function selectTab(idx) {
+  tabIdx = idx;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  const maxS = currentTab().steps.length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+// Compute coordinates for complete binary tree up to 15 nodes in viewBox 680x420
+function nodePos(i) {
+  const d = Math.floor(Math.log2(i + 1));
+  const offset = i - (Math.pow(2, d) - 1);
+  const count = Math.pow(2, d);
+  const padX = 48;
+  const usableW = 680 - 2 * padX;
+  const slot = usableW / count;
+  const x = padX + slot * (offset + 0.5);
+  const ys = [46, 112, 178, 246];
+  return { x, y: ys[d], d };
+}
+
+function edgeKey(a, b) { return a < b ? `${a}-${b}` : `${b}-${a}`; }
+
+function renderSvg(st) {
+  const svg = document.getElementById('heapSvg');
+  const n = st.arr.length;
+  const violatedSet = new Set((st.violatedEdges || []).map(([a, b]) => edgeKey(a, b)));
+  const fixedSet = new Set((st.fixedEdges || []).map(([a, b]) => edgeKey(a, b)));
+  const swapSet = new Set(st.swapPair || []);
+  const cmpSet = new Set(st.compare || []);
+
+  let html = '';
+
+  // Subtle level labels
+  const levelYs = [46, 112, 178, 246];
+  levelYs.forEach((y, d) => {
+    html += `<text x="10" y="${y + 4}" fill="#475569" font-size="11" font-weight="700">d=${d}</text>`;
+  });
+
+  // Edges
+  for (let i = 1; i < n; i++) {
+    const p = Math.floor((i - 1) / 2);
+    const p1 = nodePos(p);
+    const p2 = nodePos(i);
+    const ek = edgeKey(p, i);
+    let stroke = '#334155';
+    let sw = 2;
+    let dash = '';
+    if (st.swapPair && ((st.swapPair[0] === p && st.swapPair[1] === i) || (st.swapPair[0] === i && st.swapPair[1] === p))) {
+      stroke = '#fb7185';
+      sw = 3.5;
+    } else if (violatedSet.has(ek)) {
+      stroke = '#fb7185';
+      sw = 3;
+      dash = '6 4';
+    } else if (fixedSet.has(ek)) {
+      stroke = '#34d399';
+      sw = 2.6;
+    } else if ((st.cur === p && cmpSet.has(i)) || (st.cur === i && cmpSet.has(p))) {
+      stroke = '#fbbf24';
+      sw = 3;
+    }
+    html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+  }
+
+  // Nodes
+  for (let i = 0; i < n; i++) {
+    const { x, y } = nodePos(i);
+    let fill = '#0f172a';
+    let stroke = '#64748b';
+    let sw = 2;
+    let txtColor = '#f8fafc';
+    if (st.done) {
+      fill = '#064e3b';
+      stroke = '#34d399';
+      sw = 2.4;
+    } else if (i === st.cur) {
+      fill = '#0c4a6e';
+      stroke = '#38bdf8';
+      sw = 3;
+    } else if (swapSet.has(i)) {
+      fill = '#4c0519';
+      stroke = '#fb7185';
+      sw = 2.8;
+    } else if (cmpSet.has(i)) {
+      fill = '#451a03';
+      stroke = '#fbbf24';
+      sw = 2.8;
+    }
+
+    html += `<circle cx="${x}" cy="${y}" r="21" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${txtColor}" font-size="14" font-weight="800" font-family="ui-monospace, monospace">${st.arr[i]}</text>`;
+    // index pill below/top-right
+    html += `<rect x="${x + 12}" y="${y - 24}" width="20" height="15" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>`;
+    html += `<text x="${x + 22}" y="${y - 13}" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" font-family="ui-monospace, monospace">${i}</text>`;
+  }
+
+  // Divider between tree and array
+  html += `<line x1="20" y1="292" x2="660" y2="292" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>`;
+  html += `<text x="24" y="313" fill="#94a3b8" font-size="12" font-weight="700">Массив H[0..${n - 1}] в памяти (индексы 0..4 — внутренние узлы, 5..9 — листья):</text>`;
+
+  // Array cells
+  const cellW = 58;
+  const cellH = 38;
+  const gap = 5;
+  const totalW = n * cellW + (n - 1) * gap;
+  const startX = (680 - totalW) / 2;
+  const arrY = 330;
+
+  for (let i = 0; i < n; i++) {
+    const cx = startX + i * (cellW + gap);
+    let fill = '#0f172a';
+    let stroke = i < Math.floor(n / 2) ? '#475569' : '#334155';
+    let sw = 1.6;
+    if (st.done) {
+      fill = '#064e3b'; stroke = '#34d399'; sw = 2;
+    } else if (i === st.cur) {
+      fill = '#0c4a6e'; stroke = '#38bdf8'; sw = 2.8;
+    } else if (swapSet.has(i)) {
+      fill = '#4c0519'; stroke = '#fb7185'; sw = 2.6;
+    } else if (cmpSet.has(i)) {
+      fill = '#451a03'; stroke = '#fbbf24'; sw = 2.6;
+    }
+    html += `<rect x="${cx}" y="${arrY}" width="${cellW}" height="${cellH}" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    html += `<text x="${cx + cellW / 2}" y="${arrY + 24}" text-anchor="middle" fill="#f8fafc" font-size="15" font-weight="800" font-family="ui-monospace, monospace">${st.arr[i]}</text>`;
+    html += `<text x="${cx + cellW / 2}" y="${arrY + cellH + 15}" text-anchor="middle" fill="${i === st.cur ? '#38bdf8' : '#94a3b8'}" font-size="11" font-weight="700" font-family="ui-monospace, monospace">[${i}]</text>`;
+  }
+
+  // Arc on array for swapPair or compare
+  const arcPairs = [];
+  if (st.swapPair) {
+    arcPairs.push({ a: st.swapPair[0], b: st.swapPair[1], color: '#fb7185', label: 'swap' });
+  } else if (st.cur !== null && st.compare.length > 0) {
+    st.compare.forEach(c => arcPairs.push({ a: st.cur, b: c, color: '#fbbf24', label: '' }));
+  }
+  arcPairs.forEach(({ a, b, color }) => {
+    const x1 = startX + a * (cellW + gap) + cellW / 2;
+    const x2 = startX + b * (cellW + gap) + cellW / 2;
+    const midX = (x1 + x2) / 2;
+    const arcH = Math.min(26, 12 + Math.abs(b - a) * 2.5);
+    const yBase = arrY + cellH + 22;
+    html += `<path d="M ${x1} ${yBase} Q ${midX} ${yBase + arcH} ${x2} ${yBase}" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const tab = currentTab();
+  const st = tab.steps[step];
+  const total = tab.steps.length;
+
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${total}`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === total - 1;
+  document.getElementById('btnLast').disabled = step === total - 1;
+
+  document.getElementById('mainTitle').innerHTML = `${st.title} <span class="badge" style="background:${st.badgeColor}22;color:${st.badgeColor};border:1px solid ${st.badgeColor}55">${st.badge}</span>`;
+  document.getElementById('explainBox').textContent = st.explain;
+  document.getElementById('formulaBox').textContent = st.formula;
+
+  const activeSet = new Set(st.activeLines || []);
+  document.getElementById('codeBox').innerHTML = tab.code.map((line, idx) =>
+    `<div class="code-line${activeSet.has(idx) ? ' active' : ''}">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+  ).join('');
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Текущий индекс i</div><div class="v">${st.cur !== null ? `i = ${st.cur} (H[${st.cur}] = ${st.arr[st.cur]})` : 'завершено'}</div></div>
+    <div class="metric"><div class="k">Сравнения / Обмены</div><div class="v">${st.comps} сравн. / ${st.swaps} swap</div></div>
+    <div class="metric" style="grid-column: 1 / -1"><div class="k">Инвариант свойства кучи</div><div class="v" style="font-size:0.86rem;color:${st.done ? '#34d399' : '#e2e8f0'}">${st.inv}</div></div>
+  `;
+
+  renderSvg(st);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(currentTab().steps.length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

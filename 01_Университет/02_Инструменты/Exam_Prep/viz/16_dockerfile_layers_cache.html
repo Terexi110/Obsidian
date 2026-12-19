@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16. Dockerfile: слои и кэш сборки</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--card:#0b1220;--b:#334155;--t:#e2e8f0;--m:#94a3b8;--a:#38bdf8;--g:#34d399;--gb:#064e3b;--r:#fb7185;--rb:#4c0519;--y:#fbbf24}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t);padding:20px;line-height:1.5}
+  .w{max-width:920px;margin:0 auto}
+  h1{margin:0 0 6px;font-size:1.35rem}
+  .sub{color:var(--m);margin:0 0 14px;font-size:.9rem}
+  code{background:var(--card);border:1px solid var(--b);padding:1px 6px;border-radius:5px;font-size:.86em;color:var(--a);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .tabs,.ctrl{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .tab,button.c{background:var(--panel);border:1px solid var(--b);color:var(--t);padding:8px 13px;border-radius:8px;cursor:pointer;font-weight:600;font-size:.88rem}
+  .tab:hover,button.c:hover:not(:disabled){border-color:var(--a);color:#fff}
+  .tab.bad.on{background:#7f1d1d;border-color:var(--r);color:#fff}
+  .tab.good.on{background:#065f46;border-color:var(--g);color:#fff}
+  button.c:disabled{opacity:.38;cursor:not-allowed}
+  .pr{margin-left:auto;color:var(--a);font-weight:700;font-size:.92rem}
+  .box{background:var(--panel);border:1px solid var(--b);border-radius:12px;padding:16px}
+  .banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--b);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:.88rem}
+  .diff{color:var(--y);font-weight:700}
+  .timer{font-family:ui-monospace,monospace;font-weight:700;font-size:.95rem}
+  .timer.bad{color:var(--r)}.timer.good{color:var(--g)}.timer.neu{color:var(--a)}
+  .bar-wrap{height:8px;background:#0f172a;border:1px solid var(--b);border-radius:999px;overflow:hidden;margin-bottom:14px}
+  .bar{height:100%;transition:width .25s ease,background .25s ease;width:0}
+  .stack{display:flex;flex-direction:column;gap:8px}
+  .layer{display:grid;grid-template-columns:34px 1fr 110px 68px;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;border:1.5px solid var(--b);background:var(--card);transition:all .2s ease}
+  .layer.cur{box-shadow:0 0 0 2px rgba(56,189,248,.45)}
+  .layer.cached{background:rgba(6,78,59,.55);border-color:var(--g)}
+  .layer.rebuild{background:rgba(76,5,25,.65);border-color:var(--r)}
+  .layer.wait{opacity:.55}
+  .num{width:26px;height:26px;border-radius:6px;background:var(--panel);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:var(--m)}
+  .cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88rem;color:#f8fafc;word-break:break-word}
+  .note{font-size:.76rem;color:var(--m);margin-top:2px;font-family:system-ui,sans-serif}
+  .badge{text-align:center;font-size:.75rem;font-weight:800;letter-spacing:.04em;padding:4px 8px;border-radius:999px;border:1px solid var(--b);color:var(--m);background:var(--panel)}
+  .layer.cached .badge{background:var(--gb);border-color:var(--g);color:var(--g)}
+  .layer.rebuild .badge{background:var(--rb);border-color:var(--r);color:var(--r)}
+  .dur{text-align:right;font-family:ui-monospace,monospace;font-size:.82rem;color:var(--m);font-weight:600}
+  .layer.cached .dur{color:var(--g)}.layer.rebuild .dur{color:var(--r)}
+  .exp{background:var(--card);border-left:4px solid var(--a);padding:11px 14px;border-radius:6px;margin-top:14px;font-size:.93rem}
+  .exp.cached{border-left-color:var(--g)}.exp.rebuild{border-left-color:var(--r)}
+  .exp strong{color:#fff}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .cmp-card{background:var(--card);border:1px solid var(--b);border-radius:8px;padding:9px 12px;font-size:.82rem}
+  .cmp-card b{display:block;margin-bottom:2px}
+  .hint{color:var(--m);font-size:.78rem;margin-top:10px;text-align:right}
+  @media(max-width:640px){.layer{grid-template-columns:28px 1fr 84px}.dur{display:none}.cmp{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>16. Dockerfile: слои и инвалидация кэша сборки</h1>
+  <p class="sub">Повторная сборка <code>docker build -t myapp .</code> после правки <strong>1 строки в <code>app.py</code></strong> (<code>requirements.txt</code> не менялся).</p>
+
+  <div class="tabs">
+    <button class="tab bad on" id="t0">1. Плохой порядок (COPY . . перед pip install)</button>
+    <button class="tab good" id="t1">2. Хороший порядок (COPY requirements.txt сначала)</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="b0" title="В начало (Home)">⏮</button>
+    <button class="c" id="bp" title="Назад (←)">← Назад</button>
+    <button class="c" id="bn" title="Вперёд (→)">Вперёд →</button>
+    <button class="c" id="bl" title="В конец (End)">⏭</button>
+    <span class="pr" id="pr"></span>
+  </div>
+
+  <div class="box">
+    <div class="banner">
+      <div>Сценарий: <span class="diff">изменён только app.py</span> · <code>requirements.txt</code> без изменений</div>
+      <div class="timer neu" id="timer">Время: 0.0 с</div>
+    </div>
+    <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+    <div class="stack" id="stack"></div>
+    <div class="exp" id="exp"></div>
+    <div class="cmp">
+      <div class="cmp-card" style="border-color:#7f1d1d"><b style="color:#fb7185">Плохой порядок: ~46.2 с</b>Каждая правка <code>app.py</code> сбрасывает кэш и заново качает все пакеты Python.</div>
+      <div class="cmp-card" style="border-color:#065f46"><b style="color:#34d399">Хороший порядок: ~0.4 с</b>Зависимости из <code>requirements.txt</code> берутся из кэша; пересобирается только финальный <code>COPY . .</code>.</div>
+    </div>
+  </div>
+  <div class="hint">Управление: вкладки, кнопки ⏮ / ← / → / ⏭ или стрелки ← / →, Home, End</div>
+</div>
+<script>
+const MODES = [
+  {
+    name:'bad', maxT:46.2,
+    layers:[
+      {cmd:'FROM python:3.12-slim', note:'Базовый слой (RO)', st:'cached', dt:0.0,
+       exp:'<strong>FROM python:3.12-slim → CACHED (0.0 с).</strong> Базовый образ не менялся и уже есть локально.'},
+      {cmd:'WORKDIR /app', note:'Рабочая директория (метаданные)', st:'cached', dt:0.0,
+       exp:'<strong>WORKDIR /app → CACHED (0.0 с).</strong> Предыдущий слой из кэша, инструкция не менялась.'},
+      {cmd:'COPY . .', note:'Копирует ВСЮ папку (и app.py, и requirements.txt!)', st:'rebuild', dt:0.3,
+       exp:'<strong>COPY . . → REBUILD (0.3 с)!</strong> Изменился файл <code>app.py</code> → изменилась контрольная сумма контекста. <strong>Кэш сломан!</strong> Все инструкции ниже будут пересобраны.'},
+      {cmd:'RUN pip install -r requirements.txt', note:'Скачивает и ставит Flask, requests, numpy...', st:'rebuild', dt:45.8,
+       exp:'<strong>RUN pip install → REBUILD (45.8 с)!</strong> Хотя <code>requirements.txt</code> НЕ менялся, предыдущий слой пересобран — кэш сбросился <strong>каскадно</strong>. Все пакеты качаются заново!'},
+      {cmd:'EXPOSE 8000', note:'Метаданные (порт НЕ открывает!)', st:'rebuild', dt:0.05,
+       exp:'<strong>EXPOSE 8000 → REBUILD (0.05 с).</strong> Пересоздаются метаданные. Помните: <code>EXPOSE</code> лишь документирует порт, публикует только <code>-p</code>.'},
+      {cmd:'CMD ["python", "app.py"]', note:'exec-форма → приложение будет PID 1', st:'rebuild', dt:0.05,
+       exp:'<strong>CMD → REBUILD (0.05 с). Итог: 46.2 с</strong> ради правки одной строки в <code>app.py</code>!'}
+    ],
+    intro:'Исходное состояние: первая сборка уже прошла, все слои лежат в кэше. Теперь вы поправили 1 строку в <code>app.py</code> и запускаете <code>docker build</code>. Нажмите <strong>Вперёд →</strong>.'
+  },
+  {
+    name:'good', maxT:46.2,
+    layers:[
+      {cmd:'FROM python:3.12-slim', note:'Базовый слой (RO)', st:'cached', dt:0.0,
+       exp:'<strong>FROM python:3.12-slim → CACHED (0.0 с).</strong> Базовый образ совпадает с кэшем.'},
+      {cmd:'WORKDIR /app', note:'Рабочая директория (метаданные)', st:'cached', dt:0.0,
+       exp:'<strong>WORKDIR /app → CACHED (0.0 с).</strong> Без изменений.'},
+      {cmd:'COPY requirements.txt .', note:'Копируем ТОЛЬКО список зависимостей', st:'cached', dt:0.0,
+       exp:'<strong>COPY requirements.txt → CACHED (0.0 с)!</strong> Docker проверяет хэш только <code>requirements.txt</code> — он не менялся, значит <code>app.py</code> на этот слой не влияет!'},
+      {cmd:'RUN pip install -r requirements.txt', note:'Тяжёлый шаг установки библиотек', st:'cached', dt:0.0,
+       exp:'<strong>RUN pip install → CACHED (0.0 с)!</strong> Все зависимости мгновенно взяты из кэша — мы сэкономили ~45 секунд! То же работает для <code>package.json</code>, <code>pom.xml</code> и <code>go.mod</code>.'},
+      {cmd:'COPY . .', note:'Теперь копируем исходный код (app.py)', st:'rebuild', dt:0.3,
+       exp:'<strong>COPY . . → REBUILD (0.3 с).</strong> Кэш сбросился <em>только здесь</em>, на часто меняющемся слое с <code>app.py</code>.'},
+      {cmd:'EXPOSE 8000', note:'Метаданные (порт НЕ открывает!)', st:'rebuild', dt:0.05,
+       exp:'<strong>EXPOSE 8000 → REBUILD (0.05 с).</strong> Быстрая запись метаданных поверх нового слоя.'},
+      {cmd:'CMD ["python", "app.py"]', note:'exec-форма → приложение будет PID 1', st:'rebuild', dt:0.05,
+       exp:'<strong>CMD → REBUILD (0.05 с). Итог: всего 0.4 с!</strong> Правило: <em>редко меняемое — выше, часто меняемое — ниже</em>.'}
+    ],
+    intro:'Оптимизированный <code>Dockerfile</code>: сначала копируем <code>requirements.txt</code> и ставим зависимости, и только потом <code>COPY . .</code>. Правлен 1 файл — <code>app.py</code>. Нажмите <strong>Вперёд →</strong>.'
+  }
+];
+
+let m = 0, st = 0;
+const $ = id => document.getElementById(id);
+const maxSt = () => MODES[m].layers.length;
+
+function render(){
+  const mode = MODES[m];
+  $('t0').classList.toggle('on', m === 0);
+  $('t1').classList.toggle('on', m === 1);
+  $('pr').textContent = `Шаг ${st} / ${maxSt()}`;
+  $('b0').disabled = $('bp').disabled = st === 0;
+  $('bn').disabled = $('bl').disabled = st === maxSt();
+
+  let elapsed = 0;
+  for(let i = 0; i < st; i++) elapsed += mode.layers[i].dt;
+
+  const tm = $('timer');
+  tm.textContent = `Время: ${elapsed.toFixed(1)} с`;
+  tm.className = 'timer ' + (st === 0 ? 'neu' : (m === 0 && elapsed > 1 ? 'bad' : 'good'));
+
+  const bar = $('bar');
+  bar.style.width = Math.min(100, (elapsed / mode.maxT) * 100) + '%';
+  bar.style.background = m === 0 ? '#fb7185' : '#34d399';
+
+  $('stack').innerHTML = mode.layers.map((l, i) => {
+    let cls = 'layer', badge = 'ОЖИДАНИЕ', dur = '—';
+    if(i < st){
+      cls += ' ' + l.st;
+      badge = l.st === 'cached' ? 'CACHED ✓' : 'REBUILD ✗';
+      dur = l.dt.toFixed(l.dt < 0.1 && l.dt > 0 ? 2 : 1) + ' с';
+    } else {
+      cls += ' wait';
+    }
+    if(i === st - 1) cls += ' cur';
+    return `<div class="${cls}">`+
+      `<div class="num">${i+1}</div>`+
+      `<div><div class="cmd">${l.cmd}</div><div class="note">${l.note}</div></div>`+
+      `<div class="badge">${badge}</div>`+
+      `<div class="dur">${dur}</div>`+
+      `</div>`;
+  }).join('');
+
+  const exp = $('exp');
+  if(st === 0){
+    exp.className = 'exp';
+    exp.innerHTML = mode.intro;
+  } else {
+    const cur = mode.layers[st - 1];
+    exp.className = 'exp ' + cur.st;
+    exp.innerHTML = cur.exp;
+  }
+}
+
+const setM = x => { m = x; st = 0; render(); };
+const go = s => { st = Math.max(0, Math.min(maxSt(), s)); render(); };
+$('t0').onclick = () => setM(0);
+$('t1').onclick = () => setM(1);
+$('b0').onclick = () => go(0);
+$('bp').onclick = () => go(st-1);
+$('bn').onclick = () => go(st+1);
+$('bl').onclick = () => go(maxSt());
+document.addEventListener('keydown', e => {
+  if(e.key==='ArrowRight') go(st+1);
+  else if(e.key==='ArrowLeft') go(st-1);
+  else if(e.key==='Home') go(0);
+  else if(e.key==='End') go(maxSt());
+});
+render();
+</script>
+</body>
+</html>

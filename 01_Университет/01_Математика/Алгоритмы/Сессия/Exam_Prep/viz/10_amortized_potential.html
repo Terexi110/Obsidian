@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10. Метод потенциалов: push_back и pop_back в динамическом массиве</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; font-weight: 600; transition: 0.15s; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subtoggle { display: none; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; background: #0b1220; border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.84rem; }
+  .subtoggle.show { display: flex; }
+  .subbtn { background: #1e293b; border: 1px solid #475569; color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; }
+  .subbtn.active { background: #6d28d9; border-color: var(--violet); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.02rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  svg { width: 100%; height: auto; display: block; }
+  .eq-box { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .tele-box { background: #0b1220; border: 1px solid #6d28d955; border-radius: 8px; padding: 9px 12px; margin-top: 10px; font-size: 0.85rem; color: #ddd6fe; }
+  .explain { background: #0b1220; border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+  .explain.realloc { border-left-color: var(--rose); }
+  .explain.shrink { border-left-color: var(--violet); }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.04rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; margin-bottom: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>10. Амортизированный анализ: метод потенциалов для динамического массива</h1>
+  <p class="sub">Потенциальная энергия Φ(S), приращение ΔΦ<sub>k</sub>, учётная стоимость a<sub>k</sub> = t<sub>k</sub> + ΔΦ<sub>k</sub> и проверка телескопической суммы Σa<sub>j</sub> = Σt<sub>j</sub> + Φ(S<sub>k</sub>) − Φ(S<sub>0</sub>).</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="selectTab(0)">1. push_back (9 вставок): Φ = 2s − c</button>
+    <button class="tab" onclick="selectTab(1)">2. push_back + pop_back (сжатие s ≤ c/4)</button>
+    <button class="tab" onclick="selectTab(2)">3. Антипример: сжатие при s = c/2 («качели»)</button>
+  </div>
+
+  <div class="subtoggle" id="potToggle">
+    <span style="color:var(--muted);font-weight:600">Формула потенциала:</span>
+    <button class="subbtn active" id="btnClrs" onclick="selectFormula('clrs')">Кусочный CLRS: 2s−c (s≥c/2) и c/2−s (s&lt;c/2)</button>
+    <button class="subbtn" id="btnAbs" onclick="selectFormula('abs')">Модульный: Φ(s, c) = |2s − c|</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(999)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 0 / 9</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="chartTitle">График потенциала Φ(S<sub>k</sub>), реального времени t<sub>k</sub> и учётного a<sub>k</sub></h2>
+      <svg id="mainChartSvg" viewBox="0 0 640 275"></svg>
+      <div class="legend" id="chartLegend"></div>
+      <div class="eq-box" id="eqBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="stateTitle">Состояние массива и шкала потенциала Φ</h2>
+      <svg id="stateSvg" viewBox="0 0 430 190"></svg>
+      <div class="tele-box" id="teleBox"></div>
+      <div class="metric-grid" id="metrics"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// Tab 0: 9 consecutive push_back operations, Phi(s,c) = 2s - c
+const TAB0_RAW = [
+  { op: "Старт", s: 0, c: 0, t: 0, kind: "init", note: "Исходное состояние S₀ = (0, 0): Φ(S₀) = 2·0 − 0 = 0. Для всех k ≥ 1 поддерживается инвариант s ≥ c/2 ⇒ Φ(S_k) ≥ 0." },
+  { op: "push(1)", s: 1, c: 1, t: 1, kind: "base", note: "Базовая вставка (0, 0) → (1, 1): выделение c = 1 и запись (t₁ = 1). Потенциал вырос с 0 до 1 (ΔΦ₁ = +1), учётная стоимость a₁ = 1 + 1 = 2 ≤ 3." },
+  { op: "push(2)", s: 2, c: 2, t: 2, kind: "realloc", note: "Реаллокация 1 → 2 (t₂ = 1 + 1 = 2). Φ(1, 1) = 1 → Φ(2, 2) = 2, ΔΦ₂ = 2 − 1 = +1. Итого a₂ = 2 + 1 = 3." },
+  { op: "push(3)", s: 3, c: 4, t: 3, kind: "realloc", note: "Реаллокация 2 → 4 (t₃ = 2 + 1 = 3). Φ(2, 2) = 2 → Φ(3, 4) = 2, ΔΦ₃ = 2 − 2 = 0. Итого a₃ = 3 + 0 = 3." },
+  { op: "push(4)", s: 4, c: 4, t: 1, kind: "normal", note: "Обычная вставка (3, 4) → (4, 4): t₄ = 1. Пружина «заряжается»: ΔΦ₄ = +2 (Φ: 2 → 4). Учётная стоимость a₄ = 1 + 2 = 3." },
+  { op: "push(5)", s: 5, c: 8, t: 5, kind: "realloc", note: "Реаллокация 4 → 8 (t₅ = 4 + 1 = 5)! Потенциал резко падает с 4 до 2 (ΔΦ₅ = 2 − 4 = −2), гася скачок t₅: a₅ = 5 + (−2) = 3!" },
+  { op: "push(6)", s: 6, c: 8, t: 1, kind: "normal", note: "Обычная вставка (5, 8) → (6, 8): t₆ = 1, ΔΦ₆ = +2 (Φ: 2 → 4). Учётная стоимость a₆ = 1 + 2 = 3." },
+  { op: "push(7)", s: 7, c: 8, t: 1, kind: "normal", note: "Обычная вставка (6, 8) → (7, 8): t₇ = 1, ΔΦ₇ = +2 (Φ: 4 → 6). Пружина почти сжата до максимума. a₇ = 1 + 2 = 3." },
+  { op: "push(8)", s: 8, c: 8, t: 1, kind: "normal", note: "Обычная вставка (7, 8) → (8, 8): буфер полон! Φ достигает пика 2·8 − 8 = 8, ровно равного числу элементов для переноса. a₈ = 1 + 2 = 3." },
+  { op: "push(9)", s: 9, c: 16, t: 9, kind: "realloc", note: "Крупная реаллокация 8 → 16 (t₉ = 8 + 1 = 9)! Пружина разряжается: Φ падает с 8 до 2 (ΔΦ₉ = −6). Учётная стоимость снова ровно a₉ = 9 − 6 = 3!" }
+];
+
+// Tab 1: push_back + pop_back with shrink at s <= c/4
+const TAB1_RAW = [
+  { op: "Старт", s: 0, c: 0, t: 0, kind: "init", note: "Старт S₀ = (0, 0), Φ = 0. В этой вкладке проследим рост до c = 8, переход через равновесие s = c/2 и два сжатия (8 → 4 и 4 → 2)." },
+  { op: "push", s: 1, c: 1, t: 1, kind: "base", note: "push_back: (0,0) → (1,1), t₁ = 1, ΔΦ = +1, a₁ = 2." },
+  { op: "push", s: 2, c: 2, t: 2, kind: "realloc", note: "push_back с расширением 1 → 2: t₂ = 2, ΔΦ = +1, a₂ = 3." },
+  { op: "push", s: 3, c: 4, t: 3, kind: "realloc", note: "push_back с расширением 2 → 4: t₃ = 3, ΔΦ = 0, a₃ = 3." },
+  { op: "push", s: 4, c: 4, t: 1, kind: "normal", note: "push_back: (3,4) → (4,4), t₄ = 1, потенциал вырос до Φ = 4, a₄ = 3." },
+  { op: "push", s: 5, c: 8, t: 5, kind: "realloc", note: "push_back с расширением 4 → 8: t₅ = 5, Φ упал с 4 до 2 (ΔΦ = −2), a₅ = 3. Теперь начинаем удалять!" },
+  { op: "pop", s: 4, c: 8, t: 1, kind: "normal", note: "pop_back: (5,8) → (4,8), t₆ = 1. Массив попал точно в точку равновесия s = c/2 = 4, где Φ = 0! ΔΦ = −2 ⇒ a₆ = −1 (отрицательное a_k полностью корректно!)." },
+  { op: "pop", s: 3, c: 8, t: 1, kind: "normal", note: "pop_back: (4,8) → (3,8), t₇ = 1. Массив опустился НИЖЕ c/2 = 4 — потенциал снова начинает РАСТИ, «заряжаясь» к будущему сжатию!" },
+  { op: "pop!", s: 2, c: 4, t: 3, kind: "shrink", note: "pop_back со СЖАТИЕМ 8 → 4! После удаления s' = 2 = 8/4 ≤ c/4: копируем 2 элемента в буфер c' = 4 (t₈ = 1 + 2 = 3). После сжатия s' = c'/2 ⇒ Φ обнулился, погасив стоимость копирования!" },
+  { op: "pop!", s: 1, c: 2, t: 2, kind: "shrink", note: "pop_back со СЖАТИЕМ 4 → 2! После удаления s' = 1 = 4/4: копируем 1 элемент (t₉ = 1 + 1 = 2). Состояние (1, 2) имеет s' = c'/2 ⇒ Φ = 0, a₉ = 2!" },
+  { op: "push", s: 2, c: 2, t: 1, kind: "normal", note: "push_back: (1,2) → (2,2), t₁₀ = 1. Потенциал снова заряжается (+2), a₁₀ = 3." },
+  { op: "pop", s: 1, c: 2, t: 1, kind: "normal", note: "pop_back: (2,2) → (1,2), t₁₁ = 1. Возврат в равновесие Φ = 0 (ΔΦ = −2), a₁₁ = −1." },
+  { op: "pop", s: 0, c: 0, t: 1, kind: "normal", note: "pop_back последнего элемента: (1,2) → (0,0), буфер освобождён (t₁₂ = 1, ΔΦ = 0, a₁₂ = 1). Итого Σt = 22 = Σa (так как Φ(S₁₂) = Φ(S₀) = 0)!" }
+];
+
+// Tab 2: Thrashing counterexample (shrink at s = c/2)
+const TAB2_RAW = [
+  { op: "Старт", s: 0, c: 0, t: 0, kind: "init", note: "Антипример: удваиваем при s = c, но сжимаем вдвое СРАЗУ при s = c/2 (без буферной зоны гистерезиса!)." },
+  { op: "push", s: 1, c: 1, t: 1, kind: "base", note: "Наращиваем массив до заполнения (4, 4): шаг 1 → (1, 1)." },
+  { op: "push", s: 2, c: 2, t: 2, kind: "realloc", note: "Расширение 1 → 2: (2, 2), t₂ = 2." },
+  { op: "push", s: 3, c: 4, t: 3, kind: "realloc", note: "Расширение 2 → 4: (3, 4), t₃ = 3." },
+  { op: "push", s: 4, c: 4, t: 1, kind: "normal", note: "Массив заполнен: (4, 4), C = 4. Сейчас противник запустит чередование push / pop на границе C ↔ 2C!" },
+  { op: "push!", s: 5, c: 8, t: 5, kind: "realloc", note: "КАЧЕЛИ (шаг 1): push_back на (4, 4) → расширение 4 → 8, копируем 4 элемента (t₅ = 5)! Теперь (5, 8)." },
+  { op: "pop!", s: 4, c: 4, t: 5, kind: "shrink", note: "КАЧЕЛИ (шаг 2): ОДИН pop_back на (5, 8) даёт s' = 4 = c/2 → немедленное СЖАТИЕ 8 → 4, снова копируем 4 элемента (t₆ = 5)!" },
+  { op: "push!", s: 5, c: 8, t: 5, kind: "realloc", note: "КАЧЕЛИ (шаг 3): снова (4, 4) → (5, 8), снова t₇ = 5! Никакого запаса между перестройками не накопилось!" },
+  { op: "pop!", s: 4, c: 4, t: 5, kind: "shrink", note: "КАЧЕЛИ (шаг 4): снова (5, 8) → (4, 4), t₈ = 5! Среднее время пробило порог 3 и продолжает расти!" },
+  { op: "push!", s: 5, c: 8, t: 5, kind: "realloc", note: "КАЧЕЛИ (шаг 5): (4, 4) → (5, 8), t₉ = 5. Для C = n/2 каждая операция стоит n/2 + 1!" },
+  { op: "pop!", s: 4, c: 4, t: 5, kind: "shrink", note: "КАЧЕЛИ (шаг 6): (5, 8) → (4, 4), t₁₀ = 5. За 6 шагов качелей потрачено 30 операций; в общем случае T(n) = Θ(n²), амортизация сломана до Θ(n)!" }
+];
+
+let curTab = 0;
+let curFormula = 'clrs'; // 'clrs' or 'abs'
+let step = 0;
+
+function calcPhi(s, c, tab, formula) {
+  if (tab === 0) return 2 * s - c;
+  if (tab === 2) return 2 * s - c; // reference only; thrashing breaks amortization
+  if (formula === 'abs') return Math.abs(2 * s - c);
+  return (2 * s >= c) ? (2 * s - c) : (c / 2 - s);
+}
+
+function buildSteps(tab, formula) {
+  const raw = tab === 0 ? TAB0_RAW : (tab === 1 ? TAB1_RAW : TAB2_RAW);
+  let sumT = 0, sumA = 0;
+  return raw.map((item, idx) => {
+    const phi = calcPhi(item.s, item.c, tab, formula);
+    const prevPhi = idx === 0 ? phi : calcPhi(raw[idx - 1].s, raw[idx - 1].c, tab, formula);
+    const dPhi = idx === 0 ? 0 : (phi - prevPhi);
+    const a = idx === 0 ? 0 : (item.t + dPhi);
+    sumT += item.t;
+    sumA += a;
+    return { ...item, k: idx, phi, prevPhi, dPhi, a, sumT, sumA };
+  });
+}
+
+function selectTab(t) {
+  curTab = t;
+  step = 0;
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', i === t));
+  document.getElementById('potToggle').classList.toggle('show', t === 1);
+  render();
+}
+
+function selectFormula(f) {
+  curFormula = f;
+  document.getElementById('btnClrs').classList.toggle('active', f === 'clrs');
+  document.getElementById('btnAbs').classList.toggle('active', f === 'abs');
+  render();
+}
+
+function go(s) {
+  const list = buildSteps(curTab, curFormula);
+  step = Math.max(0, Math.min(list.length - 1, s));
+  render();
+}
+
+function fmtSigned(n) {
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
+function renderMainChart(steps, curIdx) {
+  const svg = document.getElementById('mainChartSvg');
+  const W = 640, H = 275;
+  const padL = 38, padR = 20, padT = 24, padB = 42;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const N = steps.length; // includes k=0
+
+  const maxData = Math.max(10, ...steps.map(x => Math.max(x.t, x.phi, x.a)));
+  const minData = Math.min(0, ...steps.map(x => Math.min(x.a, x.phi)));
+  const yMin = minData < 0 ? -2 : 0;
+  const yMax = Math.ceil(maxData / 2) * 2;
+  const ySpan = yMax - yMin;
+
+  const yOf = (v) => padT + plotH - ((v - yMin) / ySpan) * plotH;
+  const xOf = (i) => padL + (i + 0.5) * (plotW / N);
+
+  let html = '';
+
+  // Grid lines
+  for (let v = yMin; v <= yMax; v += 2) {
+    const y = yOf(v);
+    const isZero = v === 0;
+    html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${isZero ? '#64748b' : '#334155'}" stroke-width="${isZero ? 1.5 : 1}" opacity="${isZero ? 0.9 : 0.65}"/>`;
+    html += `<text x="${padL - 7}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10.5">${v}</text>`;
+  }
+
+  // Reference line a_k = 3 (for tabs 0 and 1)
+  if (curTab !== 2) {
+    const y3 = yOf(3);
+    html += `<line x1="${padL}" y1="${y3}" x2="${W - padR}" y2="${y3}" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="6 4" opacity="0.85"/>`;
+    html += `<text x="${W - padR - 2}" y="${y3 - 5}" text-anchor="end" fill="#fbbf24" font-size="10.5" font-weight="700">Потолок a_k ≤ 3</text>`;
+  } else {
+    const y5 = yOf(5);
+    html += `<line x1="${padL}" y1="${y5}" x2="${W - padR}" y2="${y5}" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5 4" opacity="0.75"/>`;
+    html += `<text x="${W - padR - 2}" y="${y5 - 5}" text-anchor="end" fill="#fb7185" font-size="10.5" font-weight="700">Спайк t_k = C + 1 = 5 на каждом шаге!</text>`;
+  }
+
+  const slot = plotW / N;
+  const barW = Math.min(26, slot * 0.44);
+  const y0 = yOf(0);
+
+  // Bars for real cost t_k (k >= 1)
+  for (let i = 1; i < N; i++) {
+    const st = steps[i];
+    const shown = i <= curIdx;
+    const isCur = i === curIdx;
+    const cx = xOf(i);
+    const barTop = yOf(st.t);
+    const barH = Math.max(0, y0 - barTop);
+    const color = st.kind === 'realloc' ? '#fb7185' : (st.kind === 'shrink' ? '#f472b6' : '#38bdf8');
+
+    html += `<rect x="${cx - barW/2}" y="${barTop}" width="${barW}" height="${barH}" rx="4" fill="${color}" opacity="${isCur ? 0.95 : (shown ? 0.55 : 0.14)}" stroke="${isCur ? '#f8fafc' : 'none'}" stroke-width="1.8"/>`;
+    if (shown) {
+      html += `<text x="${cx}" y="${barTop - 4}" text-anchor="middle" fill="${isCur ? '#f8fafc' : color}" font-size="10" font-weight="700">t=${st.t}</text>`;
+    }
+  }
+
+  // Potential polyline Phi(S_k) for tabs 0 and 1 (and dashed warning on tab 2)
+  if (curTab !== 2) {
+    let pts = [];
+    for (let i = 0; i <= curIdx; i++) {
+      pts.push(`${xOf(i).toFixed(1)},${yOf(steps[i].phi).toFixed(1)}`);
+    }
+    if (pts.length >= 2) {
+      html += `<polyline points="${pts.join(' ')}" fill="none" stroke="#a78bfa" stroke-width="2.8" stroke-linejoin="round"/>`;
+    }
+    // Ghost future polyline
+    let futurePts = [];
+    for (let i = curIdx; i < N; i++) {
+      futurePts.push(`${xOf(i).toFixed(1)},${yOf(steps[i].phi).toFixed(1)}`);
+    }
+    if (futurePts.length >= 2) {
+      html += `<polyline points="${futurePts.join(' ')}" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.28"/>`;
+    }
+    // Dots for Phi and a_k
+    for (let i = 0; i < N; i++) {
+      const st = steps[i];
+      const cx = xOf(i);
+      const py = yOf(st.phi);
+      const shown = i <= curIdx;
+      const isCur = i === curIdx;
+      html += `<circle cx="${cx}" cy="${py}" r="${isCur ? 6 : 4}" fill="${isCur ? '#c4b5fd' : '#a78bfa'}" stroke="#0f172a" stroke-width="1.6" opacity="${shown ? 1 : 0.25}"/>`;
+      if (shown) {
+        const labelOffset = (Math.abs(py - yOf(st.t)) < 16 && i > 0) ? 14 : -9;
+        html += `<text x="${cx}" y="${py + labelOffset}" text-anchor="middle" fill="#ddd6fe" font-size="9.5" font-weight="700">Φ=${st.phi}</text>`;
+      }
+      // Amortized cost a_k diamond marker (k >= 1)
+      if (i >= 1 && shown) {
+        const ay = yOf(st.a);
+        html += `<polygon points="${cx},${ay-4.5} ${cx+4.5},${ay} ${cx},${ay+4.5} ${cx-4.5},${ay}" fill="#fbbf24" stroke="#0f172a" stroke-width="1"/>`;
+      }
+    }
+  }
+
+  // X-axis labels
+  for (let i = 0; i < N; i++) {
+    const st = steps[i];
+    const cx = xOf(i);
+    const isCur = i === curIdx;
+    html += `<text x="${cx}" y="${H - 22}" text-anchor="middle" fill="${isCur ? '#f8fafc' : '#94a3b8'}" font-size="10" font-weight="${isCur ? 800 : 600}">k=${i}</text>`;
+    html += `<text x="${cx}" y="${H - 8}" text-anchor="middle" fill="${isCur ? '#38bdf8' : '#64748b'}" font-size="9.2">${st.op}</text>`;
+  }
+
+  svg.innerHTML = html;
+
+  const leg = document.getElementById('chartLegend');
+  if (curTab !== 2) {
+    leg.innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Обычное t<sub>k</sub></span>
+      <span><i class="dot" style="background:#fb7185"></i>Реаллокация / сжатие t<sub>k</sub></span>
+      <span><i class="dot" style="background:#a78bfa"></i>Потенциал Φ(S<sub>k</sub>)</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Учётная стоимость a<sub>k</sub> = t<sub>k</sub> + ΔΦ<sub>k</sub></span>
+    `;
+  } else {
+    leg.innerHTML = `
+      <span><i class="dot" style="background:#fb7185"></i>Расширение C → 2C (t = C + 1)</span>
+      <span><i class="dot" style="background:#f472b6"></i>Сжатие 2C → C при s = c/2 (t = C + 1)</span>
+    `;
+  }
+}
+
+function renderStatePanel(st) {
+  const svg = document.getElementById('stateSvg');
+  let html = '';
+
+  // Buffer bar with c/4, c/2, c markers
+  const barX = 24, barY = 38, barW = 382, barH = 38;
+  html += `<text x="${barX}" y="22" fill="#e2e8f0" font-size="12.5" font-weight="700">Буфер памяти: size = ${st.s}, capacity = ${st.c}</text>`;
+
+  if (st.c === 0) {
+    html += `<rect x="${barX}" y="${barY}" width="${barW}" height="${barH}" rx="8" fill="#0b1220" stroke="#475569" stroke-dasharray="5 4" stroke-width="1.6"/>`;
+    html += `<text x="${barX + barW/2}" y="${barY + 23}" text-anchor="middle" fill="#64748b" font-size="12">Буфер пуст (buf = null)</text>`;
+  } else {
+    // Draw cells
+    const cw = barW / st.c;
+    for (let i = 0; i < st.c; i++) {
+      const filled = i < st.s;
+      const fill = filled ? (st.kind === 'realloc' ? '#be123c' : (st.kind === 'shrink' ? '#7e22ce' : '#0369a1')) : '#0b1220';
+      const stroke = filled ? '#38bdf8' : '#334155';
+      html += `<rect x="${barX + i * cw}" y="${barY}" width="${Math.max(2, cw - 2)}" height="${barH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+      if (st.c <= 16 && filled) {
+        html += `<text x="${barX + i * cw + (cw - 2)/2}" y="${barY + 23}" text-anchor="middle" fill="#f8fafc" font-size="${st.c === 16 ? 10 : 12}" font-weight="700">${i + 1}</text>`;
+      }
+    }
+    // Threshold lines: c/4 (tabs 1) and c/2
+    const xHalf = barX + barW * 0.5;
+    html += `<line x1="${xHalf}" y1="${barY - 6}" x2="${xHalf}" y2="${barY + barH + 14}" stroke="#34d399" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    html += `<text x="${xHalf}" y="${barY + barH + 26}" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">c/2 = ${st.c / 2}</text>`;
+
+    if (curTab === 1 && st.c >= 4) {
+      const xQuarter = barX + barW * 0.25;
+      html += `<line x1="${xQuarter}" y1="${barY - 6}" x2="${xQuarter}" y2="${barY + barH + 14}" stroke="#f472b6" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+      html += `<text x="${xQuarter}" y="${barY + barH + 26}" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700">c/4 = ${st.c / 4}</text>`;
+    }
+    html += `<text x="${barX + barW}" y="${barY + barH + 26}" text-anchor="end" fill="#fb7185" font-size="10.5" font-weight="700">c = ${st.c}</text>`;
+  }
+
+  // Energy gauge ("spring charge") for Phi(S_k)
+  const gY = 132, gH = 24;
+  if (curTab !== 2) {
+    const maxPhi = curTab === 0 ? 8 : 4;
+    const pct = Math.min(1, Math.max(0, st.phi / maxPhi));
+    const formulaLabel = curTab === 0 ? 'Φ(s, c) = 2s − c' : (curFormula === 'clrs' ? 'Φ_CLRS(s, c)' : 'Φ_abs(s, c) = |2s − c|');
+    html += `<text x="${barX}" y="${gY - 8}" fill="#c4b5fd" font-size="12" font-weight="700">Заряд потенциала ${formulaLabel} = ${st.phi} (ΔΦ = ${fmtSigned(st.dPhi)})</text>`;
+    html += `<rect x="${barX}" y="${gY}" width="${barW}" height="${gH}" rx="6" fill="#0b1220" stroke="#475569" stroke-width="1.3"/>`;
+    if (pct > 0) {
+      html += `<rect x="${barX + 1}" y="${gY + 1}" width="${Math.max(6, (barW - 2) * pct)}" height="${gH - 2}" rx="5" fill="#8b5cf6"/>`;
+    }
+    html += `<text x="${barX + barW - 8}" y="${gY + 16}" text-anchor="end" fill="#f8fafc" font-size="11" font-weight="700">${st.phi} ед. энергии</text>`;
+    html += `<text x="${barX}" y="${gY + gH + 16}" fill="#94a3b8" font-size="10.5">Φ(S_k) ≥ Φ(S₀) = 0 выполняется на каждом шаге ✓</text>`;
+  } else {
+    html += `<rect x="${barX}" y="${gY - 12}" width="${barW}" height="52" rx="8" fill="#4c0519" stroke="#fb7185" stroke-width="1.4"/>`;
+    html += `<text x="${barX + barW/2}" y="${gY + 10}" text-anchor="middle" fill="#fecdd3" font-size="12" font-weight="700">⚠ Порог сжатия s = c/2 совпадает с состоянием</text>`;
+    html += `<text x="${barX + barW/2}" y="${gY + 28}" text-anchor="middle" fill="#fda4af" font-size="11.5">после расширения! Потенциала с a_k = O(1) не существует.</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function render() {
+  const steps = buildSteps(curTab, curFormula);
+  if (step >= steps.length) step = steps.length - 1;
+  const st = steps[step];
+  const lastIdx = steps.length - 1;
+
+  document.getElementById('stepLabel').textContent = step === 0
+    ? `Старт (шаг 0 / ${lastIdx})`
+    : `Шаг ${step} / ${lastIdx}: ${st.op} → (s=${st.s}, c=${st.c})`;
+  document.getElementById('btnFirst').disabled = step === 0;
+  document.getElementById('btnPrev').disabled = step === 0;
+  document.getElementById('btnNext').disabled = step === lastIdx;
+  document.getElementById('btnLast').disabled = step === lastIdx;
+
+  renderMainChart(steps, step);
+  renderStatePanel(st);
+
+  // Equation box
+  const eq = document.getElementById('eqBox');
+  if (step === 0) {
+    eq.innerHTML = `<span style="color:var(--muted)">Начальное состояние:</span> <span style="color:var(--violet);font-weight:700">Φ(S₀) = 0</span>`;
+  } else if (curTab !== 2) {
+    const dColor = st.dPhi < 0 ? 'var(--green)' : (st.dPhi > 0 ? 'var(--violet)' : 'var(--muted)');
+    eq.innerHTML = `
+      <span>a<sub>${st.k}</sub> = t<sub>${st.k}</sub> + (Φ(S<sub>${st.k}</sub>) − Φ(S<sub>${st.k-1}</sub>))</span>
+      <span>= <b style="color:var(--accent)">${st.t}</b> + (<b style="color:var(--violet)">${st.phi}</b> − ${st.prevPhi}) = <b>${st.t}</b> + (<b style="color:${dColor}">${fmtSigned(st.dPhi)}</b>) = <b style="color:var(--amber);font-size:1.05rem">${st.a}</b></span>
+    `;
+  } else {
+    eq.innerHTML = `
+      <span>Факт. время t<sub>${st.k}</sub> = <b style="color:var(--rose)">${st.t}</b></span>
+      <span>Накоплено Σt = <b style="color:var(--rose)">${st.sumT}</b> (среднее ${(st.sumT / st.k).toFixed(2)})</span>
+    `;
+  }
+
+  // Telescopic sum box
+  const tele = document.getElementById('teleBox');
+  if (curTab !== 2) {
+    tele.innerHTML = `<b>Телескопическая сумма:</b> Σa<sub>j</sub> = Σt<sub>j</sub> + Φ(S<sub>${st.k}</sub>) − Φ(S₀) &nbsp;⇒&nbsp; <b>${st.sumA} = ${st.sumT} + ${st.phi} − 0</b> &nbsp;✓`;
+  } else {
+    tele.innerHTML = `<b>Рост на качелях:</b> каждое чередование push/pop стоит <b>C + 1</b> операций, итого за n шагов <b>Θ(n²)</b> ⇒ среднее <b>Θ(n)</b>!`;
+  }
+
+  // Explanation
+  const exp = document.getElementById('explainBox');
+  exp.className = 'explain' + (st.kind === 'realloc' ? ' realloc' : (st.kind === 'shrink' ? ' shrink' : ''));
+  exp.textContent = st.note;
+
+  // Metrics
+  const avg = step === 0 ? '—' : (st.sumT / step).toFixed(2);
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="k">Реальное время t<sub>${st.k}</sub></div><div class="v" style="color:${st.kind === 'realloc' || st.kind === 'shrink' ? 'var(--rose)' : 'var(--accent)'}">${step === 0 ? '—' : st.t}</div></div>
+    <div class="metric"><div class="k">${curTab === 2 ? 'Статус амортизации' : `Учётное a<sub>${st.k}</sub>`}</div><div class="v" style="color:${curTab === 2 ? 'var(--rose)' : 'var(--amber)'}">${curTab === 2 ? 'СЛОМАНА Θ(n)' : (step === 0 ? '—' : st.a)}</div></div>
+    <div class="metric"><div class="k">${curTab === 2 ? 'Всего операций Σt' : 'Потенциал Φ / ΔΦ'}</div><div class="v" style="color:${curTab === 2 ? 'var(--rose)' : 'var(--violet)'}">${curTab === 2 ? st.sumT : `${st.phi} (${fmtSigned(st.dPhi)})`}</div></div>
+    <div class="metric"><div class="k">Среднее Σt / k</div><div class="v" style="color:${curTab === 2 && step >= 8 ? 'var(--rose)' : 'var(--green)'}">${avg}</div></div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(999);
+});
+
+render();
+</script>
+</body>
+</html>
