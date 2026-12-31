@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Билет 01 — Биекции: подмножества и шары с перегородками</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --card: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --blue: #58a6ff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    padding: 20px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  h1 { font-size: 1.35rem; font-weight: 650; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--blue); }
+  .tab-btn.active {
+    background: rgba(88, 166, 255, 0.15);
+    color: var(--blue);
+    border-color: var(--blue);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+  }
+  .nav-group { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--blue); background: #222a36; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .step-counter {
+    font-family: var(--mono);
+    font-size: 0.92rem;
+    padding: 4px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--blue);
+  }
+  .kbd-hint { color: var(--muted); font-size: 0.82rem; }
+  kbd {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .formula-pill {
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    color: var(--purple);
+    background: rgba(188, 140, 255, 0.1);
+    border: 1px solid rgba(188, 140, 255, 0.35);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .explain-box {
+    background: rgba(88, 166, 255, 0.08);
+    border-left: 3px solid var(--blue);
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 16px;
+    font-size: 0.93rem;
+  }
+  .explain-box strong { color: var(--blue); }
+
+  /* Tab 1: Subset <-> Binary Word */
+  .bijection-stage {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 760px) {
+    .bijection-stage { grid-template-columns: 1fr; }
+    .big-arrow { transform: rotate(90deg); text-align: center; }
+  }
+  .box-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .box-label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
+  .big-value { font-family: var(--mono); font-size: 1.55rem; font-weight: 700; margin-bottom: 12px; min-height: 2.2rem; }
+  .big-arrow { font-size: 1.8rem; color: var(--blue); font-weight: 700; }
+
+  .elem-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .elem-card {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .elem-card:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .elem-card.in {
+    border-color: var(--green);
+    background: rgba(63, 185, 80, 0.14);
+  }
+  .elem-name { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; }
+  .elem-status { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .elem-card.in .elem-status { color: var(--green); }
+  .bit-chip {
+    display: inline-block;
+    margin-top: 6px;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 1rem;
+    padding: 2px 10px;
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .elem-card.in .bit-chip {
+    background: var(--green);
+    color: #0d1117;
+    border-color: var(--green);
+  }
+
+  .grid-16 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 720px) { .grid-16 { grid-template-columns: repeat(2, 1fr); } }
+  .cell-16 {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    transition: all 0.15s;
+  }
+  .cell-16:hover { border-color: var(--blue); }
+  .cell-16.active {
+    border-color: var(--blue);
+    background: rgba(88, 166, 255, 0.18);
+    box-shadow: 0 0 0 1px var(--blue);
+  }
+  .cell-idx { color: var(--muted); font-size: 0.75rem; margin-right: 6px; }
+  .cell-word { color: var(--green); font-weight: 700; }
+  .size-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .size-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-family: var(--mono);
+  }
+  .size-pill.active-size {
+    border-color: var(--purple);
+    color: var(--purple);
+    background: rgba(188, 140, 255, 0.12);
+  }
+
+  /* Tab 2: Stars and Bars */
+  .bins-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .bin-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .bin-card.empty-bin { border-style: dashed; border-color: var(--amber); }
+  .bin-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 0.88rem;
+  }
+  .bin-name { font-weight: 700; color: var(--blue); }
+  .bin-count { font-family: var(--mono); color: var(--muted); }
+  .bin-balls {
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ball {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 32%, #ffffff, #cbd5e1 65%, #94a3b8);
+    border: 2px solid #e2e8f0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #0d1117;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 0.78rem;
+  }
+  .empty-label { color: var(--amber); font-size: 0.8rem; font-style: italic; }
+
+  .strip-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .slots-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .slot {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .slot.is-bar {
+    border-color: var(--amber);
+    background: rgba(210, 153, 34, 0.12);
+  }
+  .slot.is-ball {
+    border-color: rgba(88, 166, 255, 0.5);
+    background: rgba(88, 166, 255, 0.06);
+  }
+  .slot-pos { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); }
+  .bar-visual {
+    width: 8px;
+    height: 30px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #f59e0b, #d29922);
+    box-shadow: 0 0 10px rgba(210, 153, 34, 0.55);
+  }
+  .slot-bit {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+  .slot.is-bar .slot-bit { color: var(--amber); }
+  .slot.is-ball .slot-bit { color: var(--blue); }
+
+  .meta-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .meta-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.86rem;
+  }
+  .meta-item .lbl { color: var(--muted); font-size: 0.78rem; display: block; }
+  .meta-item .val { font-family: var(--mono); font-weight: 700; color: var(--text); font-size: 0.95rem; }
+
+  .table-15 {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    font-family: var(--mono);
+  }
+  .table-15 th, .table-15 td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .table-15 th { color: var(--muted); font-family: var(--sans); font-weight: 600; font-size: 0.82rem; }
+  .table-15 tbody tr { cursor: pointer; transition: background 0.12s; }
+  .table-15 tbody tr:hover { background: rgba(88, 166, 255, 0.08); }
+  .table-15 tbody tr.active {
+    background: rgba(88, 166, 255, 0.18);
+    outline: 1px solid var(--blue);
+  }
+  .code-bar { color: var(--amber); font-weight: 700; }
+  .code-ball { color: var(--blue); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Билет 01 — Комбинаторные модели и биекции</h1>
+    <div class="subtitle">Офлайн-визуализация · Подмножества ↔ двоичные слова и метод шаров и перегородок</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtn0" onclick="switchTab(0)">1. Подмножества ↔ слова (2⁴ = 16)</button>
+    <button class="tab-btn" id="tabBtn1" onclick="switchTab(1)">2. Шары и перегородки (C̄₃⁴ = 15)</button>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="nav-group">
+    <button class="btn" id="btnFirst" onclick="goStep(0)" title="В начало (Home)">⏮</button>
+    <button class="btn" id="btnPrev" onclick="goStep(currentStep() - 1)" title="Назад (←)">← Назад</button>
+    <span class="step-counter" id="stepCounter">Шаг 1 / 16</span>
+    <button class="btn" id="btnNext" onclick="goStep(currentStep() + 1)" title="Вперёд (→)">Вперёд →</button>
+    <button class="btn" id="btnLast" onclick="goStep(maxStep())" title="В конец (End)">⏭</button>
+  </div>
+  <div class="kbd-hint">Управление с клавиатуры: <kbd>←</kbd> / <kbd>→</kbd>, <kbd>Home</kbd> / <kbd>End</kbd> · можно кликать по ячейкам</div>
+</div>
+
+<!-- TAB 1: Subsets <-> Binary Words -->
+<section id="panel0">
+  <div class="panel">
+    <div class="section-title">
+      <span>Биекция Φ: 𝒫({a, b, c, d}) → {0, 1}⁴</span>
+      <span class="formula-pill">|𝒫(X)| = |{0,1}⁴| = 2⁴ = 16</span>
+    </div>
+    <div class="explain-box" id="t1Explain"></div>
+
+    <div class="bijection-stage">
+      <div class="box-card">
+        <div class="box-label">Подмножество S ⊆ {a, b, c, d} (кликай по элементам!)</div>
+        <div class="big-value" id="t1SubsetText" style="color: var(--green);">∅</div>
+        <div class="elem-row" id="t1ElemRow"></div>
+      </div>
+
+      <div class="big-arrow">⟺</div>
+
+      <div class="box-card">
+        <div class="box-label">Характеристический вектор (двоичное слово)</div>
+        <div class="big-value" id="t1WordText" style="color: var(--blue);">0000</div>
+        <div style="font-size: 0.86rem; color: var(--muted);" id="t1VectorDesc"></div>
+        <div style="margin-top: 10px; font-family: var(--mono); font-size: 0.88rem;" id="t1WeightInfo"></div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top: 6px;">
+      <span>Полная таблица всех 16 пар биекции (кликни на любую пару)</span>
+    </div>
+    <div class="grid-16" id="t1Grid"></div>
+    <div class="size-summary" id="t1SizeSummary"></div>
+  </div>
+</section>
+
+<!-- TAB 2: Stars and Bars -->
+<section id="panel1" class="hidden">
+  <div class="panel">
+    <div class="section-title">
+      <span>Метод шаров и перегородок: выбор k = 4 объектов из m = 3 типов {A, B, C}</span>
+      <span class="formula-pill">C̄₃⁴ = C₃₊₄₋₁⁴ = C₆⁴ = C₆² = 15</span>
+    </div>
+    <div class="explain-box" id="t2Explain"></div>
+
+    <div class="bins-grid" id="t2Bins"></div>
+
+    <div class="strip-wrap">
+      <div class="section-title" style="margin-bottom: 4px;">
+        <span>Биекция Ψ(b₁, b₂, b₃) → строка длины k + m − 1 = 6 (4 шара «0» и 2 перегородки «1»)</span>
+        <span style="font-size: 0.84rem; color: var(--muted);" id="t2MultisetLabel"></span>
+      </div>
+      <div class="slots-row" id="t2Slots"></div>
+      <div class="meta-row" id="t2Meta"></div>
+    </div>
+
+    <div class="section-title">
+      <span>Все 15 сочетаний с повторениями (b₁ + b₂ + b₃ = 4, bᵢ ≥ 0)</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="table-15">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Мультимножество</th>
+            <th>(b₁, b₂, b₃)</th>
+            <th>Шары и перегородки</th>
+            <th>Бинарный код</th>
+            <th>Позиции перегородок {p₁, p₂}</th>
+          </tr>
+        </thead>
+        <tbody id="t2TableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+(function() {
+  const ELEMS = ['a', 'b', 'c', 'd'];
+
+  // Tab 1 data: all 16 subsets in binary order 0..15
+  const SUBSETS = [];
+  for (let mask = 0; mask < 16; mask++) {
+    const bits = [
+      (mask >> 3) & 1,
+      (mask >> 2) & 1,
+      (mask >> 1) & 1,
+      mask & 1
+    ];
+    const items = ELEMS.filter((_, i) => bits[i] === 1);
+    SUBSETS.push({
+      mask,
+      bits,
+      word: bits.join(''),
+      items,
+      label: items.length === 0 ? '∅' : '{' + items.join(', ') + '}',
+      size: items.length
+    });
+  }
+
+  // Tab 2 data: all 15 multisets (b1, b2, b3) with b1 + b2 + b3 = 4
+  const MULTISETS = [];
+  for (let b1 = 4; b1 >= 0; b1--) {
+    for (let b2 = 4 - b1; b2 >= 0; b2--) {
+      const b3 = 4 - b1 - b2;
+      const code = '0'.repeat(b1) + '1' + '0'.repeat(b2) + '1' + '0'.repeat(b3);
+      const barPos = [];
+      const ballPos = [];
+      for (let idx = 0; idx < code.length; idx++) {
+        if (code[idx] === '1') barPos.push(idx + 1);
+        else ballPos.push(idx + 1);
+      }
+      const mItems = []
+        .concat(Array(b1).fill('A'))
+        .concat(Array(b2).fill('B'))
+        .concat(Array(b3).fill('C'));
+      MULTISETS.push({
+        b: [b1, b2, b3],
+        code,
+        barPos,
+        ballPos,
+        multiset: '{' + mItems.join(', ') + '}',
+        visual: '○'.repeat(b1) + '|' + '○'.repeat(b2) + '|' + '○'.repeat(b3)
+      });
+    }
+  }
+
+  let activeTab = 0;
+  const steps = [0, 0];
+
+  function currentStep() { return steps[activeTab]; }
+  function maxStep() { return activeTab === 0 ? SUBSETS.length - 1 : MULTISETS.length - 1; }
+
+  window.currentStep = currentStep;
+  window.maxStep = maxStep;
+
+  window.switchTab = function(idx) {
+    activeTab = idx;
+    document.getElementById('tabBtn0').classList.toggle('active', idx === 0);
+    document.getElementById('tabBtn1').classList.toggle('active', idx === 1);
+    document.getElementById('panel0').classList.toggle('hidden', idx !== 0);
+    document.getElementById('panel1').classList.toggle('hidden', idx !== 1);
+    render();
+  };
+
+  window.goStep = function(s) {
+    const clamped = Math.max(0, Math.min(maxStep(), s));
+    steps[activeTab] = clamped;
+    render();
+  };
+
+  window.toggleElement = function(bitIndex) {
+    const cur = SUBSETS[steps[0]];
+    const bitVal = 1 << (3 - bitIndex);
+    steps[0] = cur.mask ^ bitVal;
+    render();
+  };
+
+  function renderControls() {
+    const s = currentStep();
+    const m = maxStep();
+    document.getElementById('stepCounter').textContent = 'Шаг ' + (s + 1) + ' / ' + (m + 1);
+    document.getElementById('btnFirst').disabled = s === 0;
+    document.getElementById('btnPrev').disabled = s === 0;
+    document.getElementById('btnNext').disabled = s === m;
+    document.getElementById('btnLast').disabled = s === m;
+  }
+
+  function renderTab1() {
+    const item = SUBSETS[steps[0]];
+    document.getElementById('t1SubsetText').textContent = item.label;
+    document.getElementById('t1WordText').textContent = item.word;
+    document.getElementById('t1VectorDesc').textContent =
+      'b = (' + item.bits.join(', ') + '): бит bᵢ = 1 тогда и только тогда, когда i-й элемент входит в S';
+    document.getElementById('t1WeightInfo').innerHTML =
+      'Мощность подмножества <span style="color:var(--green)">|S| = ' + item.size +
+      '</span> = числу единиц в слове (таких слов C₄' + ['⁰','¹','²','³','⁴'][item.size] + ' = ' +
+      [1, 4, 6, 4, 1][item.size] + ')';
+
+    let explain = '';
+    if (item.mask === 0) {
+      explain = '<strong>Краевой случай:</strong> пустое подмножество <code>∅</code> соответствует слову из одних нулей <code>0000</code> — ни один элемент не выбран.';
+    } else if (item.mask === 15) {
+      explain = '<strong>Краевой случай:</strong> всё множество <code>{a, b, c, d}</code> соответствует слову <code>1111</code> — выбраны все 4 элемента.';
+    } else {
+      explain = '<strong>Шаг ' + (item.mask + 1) + ':</strong> выбираем подмножество <code>' + item.label +
+        '</code>. Каждый элемент независимо задаёт свой бит (<code>1</code> — входит, <code>0</code> — не входит), порождая единственное слово <code>' +
+        item.word + '</code>.';
+    }
+    document.getElementById('t1Explain').innerHTML = explain;
+
+    const elemRow = document.getElementById('t1ElemRow');
+    elemRow.innerHTML = '';
+    ELEMS.forEach((el, i) => {
+      const isIn = item.bits[i] === 1;
+      const div = document.createElement('div');
+      div.className = 'elem-card' + (isIn ? ' in' : '');
+      div.onclick = function() { window.toggleElement(i); };
+      div.innerHTML =
+        '<div class="elem-name">' + el + '</div>' +
+        '<div class="elem-status">' + (isIn ? '∈ S' : '∉ S') + '</div>' +
+        '<div class="bit-chip">b' + (i + 1) + ' = ' + item.bits[i] + '</div>';
+      elemRow.appendChild(div);
+    });
+
+    const grid = document.getElementById('t1Grid');
+    grid.innerHTML = '';
+    SUBSETS.forEach((sub, idx) => {
+      const cell = document.createElement('div');
+      cell.className = 'cell-16' + (idx === steps[0] ? ' active' : '');
+      cell.onclick = function() { window.goStep(idx); };
+      cell.innerHTML =
+        '<span><span class="cell-idx">' + (idx + 1) + '.</span>' + sub.label + '</span>' +
+        '<span class="cell-word">' + sub.word + '</span>';
+      grid.appendChild(cell);
+    });
+
+    const counts = [1, 4, 6, 4, 1];
+    const sumEl = document.getElementById('t1SizeSummary');
+    sumEl.innerHTML = '<span style="align-self:center;">Разбиение по размеру |S|:</span>';
+    counts.forEach((cnt, k) => {
+      const pill = document.createElement('span');
+      pill.className = 'size-pill' + (k === item.size ? ' active-size' : '');
+      pill.textContent = '|S|=' + k + ': C(4,' + k + ')=' + cnt;
+      sumEl.appendChild(pill);
+    });
+    const tot = document.createElement('span');
+    tot.className = 'size-pill';
+    tot.style.color = 'var(--blue)';
+    tot.textContent = 'Σ = 1+4+6+4+1 = 16 = 2⁴';
+    sumEl.appendChild(tot);
+  }
+
+  function renderTab2() {
+    const idx = steps[1];
+    const item = MULTISETS[idx];
+    const [b1, b2, b3] = item.b;
+    const typeNames = ['Тип A (b₁)', 'Тип B (b₂)', 'Тип C (b₃)'];
+
+    const zeroNotes = [];
+    if (b1 === 0) zeroNotes.push('левая перегородка в позиции 1 ⇒ b₁ = 0');
+    if (b2 === 0) zeroNotes.push('перегородки стоят рядом (' + item.barPos[0] + ' и ' + item.barPos[1] + ') ⇒ b₂ = 0');
+    if (b3 === 0) zeroNotes.push('правая перегородка в позиции 6 ⇒ b₃ = 0');
+
+    let explain = '<strong>Шаг ' + (idx + 1) + ' из 15:</strong> мультимножество <code>' + item.multiset +
+      '</code> задаётся кратностями <code>(b₁, b₂, b₃) = (' + b1 + ', ' + b2 + ', ' + b3 + ')</code> (сумма 4). ' +
+      'Две перегородки (<code>1</code>) делят 4 белых шара (<code>0</code>) на 3 группы.';
+    if (zeroNotes.length > 0) {
+      explain += ' <span style="color:var(--amber);">Особенность: ' + zeroNotes.join('; ') + '.</span>';
+    } else {
+      explain += ' <span style="color:var(--green);">Все 3 группы непусты (перегородки не соседние и не на краях).</span>';
+    }
+    document.getElementById('t2Explain').innerHTML = explain;
+
+    // Bins
+    const binsEl = document.getElementById('t2Bins');
+    binsEl.innerHTML = '';
+    item.b.forEach((cnt, i) => {
+      const card = document.createElement('div');
+      card.className = 'bin-card' + (cnt === 0 ? ' empty-bin' : '');
+      let ballsHtml = '';
+      if (cnt === 0) {
+        ballsHtml = '<span class="empty-label">пустая группа (0 шаров)</span>';
+      } else {
+        for (let t = 0; t < cnt; t++) {
+          ballsHtml += '<span class="ball">' + ['A','B','C'][i] + '</span>';
+        }
+      }
+      card.innerHTML =
+        '<div class="bin-header"><span class="bin-name">' + typeNames[i] +
+        '</span><span class="bin-count">b' + (i + 1) + ' = ' + cnt + '</span></div>' +
+        '<div class="bin-balls">' + ballsHtml + '</div>';
+      binsEl.appendChild(card);
+    });
+
+    // Linear strip of 6 slots
+    document.getElementById('t2MultisetLabel').textContent = 'Набор: ' + item.multiset;
+    const slotsEl = document.getElementById('t2Slots');
+    slotsEl.innerHTML = '';
+    let ballNum = 0;
+    let barNum = 0;
+    for (let pos = 0; pos < 6; pos++) {
+      const ch = item.code[pos];
+      const isBar = ch === '1';
+      const slot = document.createElement('div');
+      slot.className = 'slot ' + (isBar ? 'is-bar' : 'is-ball');
+      let icon = '';
+      let sub = '';
+      if (isBar) {
+        barNum++;
+        icon = '<div class="bar-visual"></div>';
+        sub = 'перег. p' + barNum;
+      } else {
+        ballNum++;
+        const grp = ballNum <= b1 ? 'A' : (ballNum <= b1 + b2 ? 'B' : 'C');
+        icon = '<span class="ball">' + grp + '</span>';
+        sub = 'шар #' + ballNum;
+      }
+      slot.innerHTML =
+        '<div class="slot-pos">поз. ' + (pos + 1) + '</div>' +
+        icon +
+        '<div class="slot-bit">' + ch + '</div>' +
+        '<div class="slot-pos">' + sub + '</div>';
+      slotsEl.appendChild(slot);
+    }
+
+    // Meta check of inverse map b_i = p_i - p_{i-1} - 1
+    const [p1, p2] = item.barPos;
+    const metaEl = document.getElementById('t2Meta');
+    metaEl.innerHTML =
+      '<div class="meta-item"><span class="lbl">Бинарный код Ψ(b)</span><span class="val">' + formatCode(item.code) + '</span></div>' +
+      '<div class="meta-item"><span class="lbl">Позиции перегородок (C₆² = 15)</span><span class="val" style="color:var(--amber)">{p₁, p₂} = {' + p1 + ', ' + p2 + '}</span></div>' +
+      '<div class="meta-item"><span class="lbl">Позиции шаров (C₆⁴ = 15)</span><span class="val" style="color:var(--blue)">{' + item.ballPos.join(', ') + '}</span></div>' +
+      '<div class="meta-item"><span class="lbl">Обратное восстановление bᵢ = pᵢ − pᵢ₋₁ − 1 (p₀=0, p₃=7)</span><span class="val">' +
+      '(' + p1 + '−0−1, ' + p2 + '−' + p1 + '−1, 7−' + p2 + '−1) = (' + b1 + ', ' + b2 + ', ' + b3 + ')</span></div>';
+
+    // Full 15-row table
+    const tbody = document.getElementById('t2TableBody');
+    tbody.innerHTML = '';
+    MULTISETS.forEach((mItem, i) => {
+      const tr = document.createElement('tr');
+      if (i === idx) tr.className = 'active';
+      tr.onclick = function() { window.goStep(i); };
+      tr.innerHTML =
+        '<td>' + (i + 1) + '</td>' +
+        '<td>' + mItem.multiset + '</td>' +
+        '<td>(' + mItem.b.join(', ') + ')</td>' +
+        '<td>' + mItem.visual.replace(/\|/g, '<span class="code-bar">|</span>') + '</td>' +
+        '<td>' + formatCode(mItem.code) + '</td>' +
+        '<td>{' + mItem.barPos.join(', ') + '}</td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function formatCode(code) {
+    let out = '';
+    for (let i = 0; i < code.length; i++) {
+      out += code[i] === '1'
+        ? '<span class="code-bar">1</span>'
+        : '<span class="code-ball">0</span>';
+    }
+    return out;
+  }
+
+  function render() {
+    renderControls();
+    if (activeTab === 0) renderTab1();
+    else renderTab2();
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); window.goStep(currentStep() + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); window.goStep(currentStep() - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); window.goStep(0); }
+    else if (e.key === 'End') { e.preventDefault(); window.goStep(maxStep()); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

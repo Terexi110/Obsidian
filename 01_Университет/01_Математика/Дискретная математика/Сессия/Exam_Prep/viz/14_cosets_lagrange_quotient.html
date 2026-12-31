@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>14. Смежные классы, теорема Лагранжа и факторгруппа</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .tab:hover, button.c:hover:not(:disabled) { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 0.98rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge {
+    font-size: 0.76rem;
+    font-family: ui-monospace, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid var(--b);
+    color: var(--m);
+  }
+  .badge.ok { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .badge.err { background: #4c0519; border-color: var(--r); color: #ffe4e6; }
+  .badge.info { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .coset-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border: 1px solid var(--b);
+    background: #131c31;
+    flex-wrap: wrap;
+  }
+  .coset-name {
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    min-width: 112px;
+    font-size: 0.88rem;
+  }
+  .el {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    font-size: 0.86rem;
+    border: 1px solid transparent;
+  }
+  .c0 { background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #a7f3d0; }
+  .c1 { background: rgba(56, 189, 248, 0.16); border-color: #38bdf8; color: #bae6fd; }
+  .c2 { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fde68a; }
+  .c3 { background: rgba(167, 139, 250, 0.16); border-color: #a78bfa; color: #ddd6fe; }
+  .c-err { background: rgba(251, 113, 133, 0.2); border-color: #fb7185; color: #fecdd3; }
+  .c-neutral { background: #1e293b; border-color: #475569; color: #cbd5e1; }
+  .el.hl { box-shadow: 0 0 0 2px #fff; transform: scale(1.05); }
+  table.cayley {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, monospace;
+    font-size: 0.84rem;
+  }
+  table.cayley th, table.cayley td {
+    border: 1px solid #26354d;
+    padding: 6px 5px;
+    text-align: center;
+  }
+  table.cayley th { background: #131e33; color: var(--m); font-weight: 700; }
+  table.cayley td.sep-r, table.cayley th.sep-r { border-right: 2px solid #64748b; }
+  table.cayley tr.sep-b td, table.cayley tr.sep-b th { border-bottom: 2px solid #64748b; }
+  table.cayley td.focus { outline: 2px solid #fff; outline-offset: -2px; font-weight: 800; }
+  .explain {
+    background: #131c31;
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 14px;
+    font-size: 0.94rem;
+  }
+  .explain.ok { border-left-color: var(--g); }
+  .explain.err { border-left-color: var(--r); }
+  .explain h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .mono { font-family: ui-monospace, monospace; }
+  .sandbox {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 12px;
+    background: #131c31;
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    margin-top: 12px;
+  }
+  select {
+    background: var(--panel2);
+    color: var(--t);
+    border: 1px solid var(--b);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.88rem;
+  }
+  .formula-box {
+    font-family: ui-monospace, monospace;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    font-size: 0.9rem;
+  }
+  .formula-box.ok { border-color: var(--g); }
+  .formula-box.err { border-color: var(--r); }
+  .svg-wrap { display: flex; justify-content: center; align-items: center; padding: 6px; }
+  .hint { color: var(--m); font-size: 0.82rem; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Билет 14. Смежные классы, теорема Лагранжа и факторгруппа</h1>
+  <p class="sub">Конвенция курса (Г1/Г2): композиция перестановок выполняется <b>справа налево</b>: (σ ∘ π)(i) = σ(π(i)). Управление: кнопки ниже или клавиши <b>← / →</b>.</p>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-tab="0">1. Нормальная A₃ ◁ S₃ → S₃/A₃ ≅ ℤ₂</button>
+    <button class="tab" data-tab="1">2. Ненормальная H = {e,(12)} ≤ S₃ (слом!)</button>
+    <button class="tab" data-tab="2">3. Аддитивная ℤ₁₂ / 4ℤ₁₂ ≅ ℤ₄</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="btnFirst" title="В начало">⏮ В начало</button>
+    <button class="c" id="btnPrev" title="Шаг назад (←)">← Назад</button>
+    <button class="c" id="btnNext" title="Шаг вперёд (→)">Вперёд →</button>
+    <button class="c" id="btnLast" title="В конец">В конец ⏭</button>
+    <span class="prog" id="prog">Шаг 1 / 6</span>
+  </div>
+
+  <div class="card">
+    <div class="step-bar" id="stepBar"></div>
+    <div id="stage"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // === S_3 algebra (right-to-left composition: (f o g)(i) = f(g(i))) ===
+  const S3_DEF = [
+    { id: 'e',   label: 'e',     p: [1, 2, 3], sign: +1 },
+    { id: 'r1',  label: '(123)', p: [2, 3, 1], sign: +1 },
+    { id: 'r2',  label: '(132)', p: [3, 1, 2], sign: +1 },
+    { id: 's12', label: '(12)',  p: [2, 1, 3], sign: -1 },
+    { id: 's13', label: '(13)',  p: [3, 2, 1], sign: -1 },
+    { id: 's23', label: '(23)',  p: [1, 3, 2], sign: -1 }
+  ];
+  const byId = Object.fromEntries(S3_DEF.map(x => [x.id, x]));
+
+  function compPerm(f, g) {
+    return [f[g[0] - 1], f[g[1] - 1], f[g[2] - 1]];
+  }
+  function mulS3(idA, idB) {
+    const res = compPerm(byId[idA].p, byId[idB].p);
+    return S3_DEF.find(x => x.p[0] === res[0] && x.p[1] === res[1] && x.p[2] === res[2]).id;
+  }
+
+  // Cosets for Tab 0: A3 = {e, r1, r2}
+  const A3_COSETS = [
+    { name: 'C₀ = A₃',     rep: 'e',   els: ['e', 'r1', 'r2'],     cls: 'c0' },
+    { name: 'C₁ = (12)A₃', rep: 's12', els: ['s12', 's23', 's13'], cls: 'c1' }
+  ];
+  function a3ClassOf(id) {
+    return A3_COSETS[0].els.includes(id) ? 0 : 1;
+  }
+
+  // Cosets for Tab 1: H = {e, s12}
+  const H_LEFT = [
+    { name: 'L₀ = eH',    rep: 'e',   els: ['e', 's12'],   cls: 'c0' },
+    { name: 'L₁ = (13)H', rep: 's13', els: ['s13', 'r1'],  cls: 'c1' },
+    { name: 'L₂ = (23)H', rep: 's23', els: ['s23', 'r2'],  cls: 'c2' }
+  ];
+  const H_RIGHT = [
+    { name: 'R₀ = He',    rep: 'e',   els: ['e', 's12'],   cls: 'c0' },
+    { name: 'R₁ = H(13)', rep: 's13', els: ['s13', 'r2'],  cls: 'c-err' },
+    { name: 'R₂ = H(23)', rep: 's23', els: ['s23', 'r1'],  cls: 'c-err' }
+  ];
+  function hLeftOf(id) {
+    return H_LEFT.findIndex(c => c.els.includes(id));
+  }
+
+  // Cosets for Tab 2: Z12 / 4Z12
+  const Z12_COSETS = [
+    { name: '0 + H', els: [0, 4, 8],  cls: 'c0', color: '#34d399' },
+    { name: '1 + H', els: [1, 5, 9],  cls: 'c1', color: '#38bdf8' },
+    { name: '2 + H', els: [2, 6, 10], cls: 'c2', color: '#fbbf24' },
+    { name: '3 + H', els: [3, 7, 11], cls: 'c3', color: '#a78bfa' }
+  ];
+
+  // Interactive selections inside sandboxes
+  const state = {
+    tab: 0,
+    step: 0,
+    t0A: 's13', t0B: 's23',
+    t1A: 's13', t1B: 's23', t1A2: 'r1', t1B2: 's23',
+    t2A: 10, t2B: 7
+  };
+
+  function elTag(id, cls, extra) {
+    return `<span class="el ${cls} ${extra || ''}">${byId[id].label}</span>`;
+  }
+
+  function renderCayleyS3(order, groupSizes, classFn, clsArr, hlCells) {
+    const seps = new Set();
+    let acc = 0;
+    for (let i = 0; i < groupSizes.length - 1; i++) {
+      acc += groupSizes[i];
+      seps.add(acc - 1);
+    }
+    const hlSet = new Set((hlCells || []).map(([r, c]) => r + '|' + c));
+    let html = '<table class="cayley"><thead><tr><th>∘</th>';
+    order.forEach((id, idx) => {
+      const cIdx = classFn(id);
+      html += `<th class="${seps.has(idx) ? 'sep-r' : ''}"><span class="el ${clsArr[cIdx]}">${byId[id].label}</span></th>`;
+    });
+    html += '</tr></thead><tbody>';
+    order.forEach((rId, rIdx) => {
+      const rC = classFn(rId);
+      html += `<tr class="${seps.has(rIdx) ? 'sep-b' : ''}"><th><span class="el ${clsArr[rC]}">${byId[rId].label}</span></th>`;
+      order.forEach((cId, cIdx) => {
+        const pId = mulS3(rId, cId);
+        const pC = classFn(pId);
+        const isHl = hlSet.has(rId + '|' + cId);
+        html += `<td class="${clsArr[pC]} ${seps.has(cIdx) ? 'sep-r' : ''} ${isHl ? 'focus' : ''}">${byId[pId].label}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function renderClockSVG(mode, hlNums) {
+    const R = 108, cx = 135, cy = 135;
+    const hlSet = new Set(hlNums || []);
+    const coords = [];
+    for (let k = 0; k < 12; k++) {
+      const ang = -Math.PI / 2 + (2 * Math.PI * k) / 12;
+      coords.push({ x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) });
+    }
+    let polys = '';
+    if (mode === 'H') {
+      const pts = [0, 4, 8].map(i => `${coords[i].x.toFixed(1)},${coords[i].y.toFixed(1)}`).join(' ');
+      polys += `<polygon points="${pts}" fill="rgba(52,211,153,0.14)" stroke="#34d399" stroke-width="2" />`;
+    } else if (mode === 'all' || mode === 'quotient') {
+      Z12_COSETS.forEach(c => {
+        const pts = c.els.map(i => `${coords[i].x.toFixed(1)},${coords[i].y.toFixed(1)}`).join(' ');
+        polys += `<polygon points="${pts}" fill="none" stroke="${c.color}" stroke-width="2" stroke-opacity="0.7" />`;
+      });
+    }
+    let nodes = '';
+    for (let k = 0; k < 12; k++) {
+      const cIdx = k % 4;
+      const showColor = mode === 'all' || mode === 'quotient' || (mode === 'H' && cIdx === 0);
+      const stroke = showColor ? Z12_COSETS[cIdx].color : '#475569';
+      const fill = hlSet.has(k) ? stroke : '#0b1220';
+      const textFill = hlSet.has(k) ? '#0f172a' : (showColor ? stroke : '#cbd5e1');
+      const sw = hlSet.has(k) ? 3 : 2;
+      nodes += `
+        <circle cx="${coords[k].x.toFixed(1)}" cy="${coords[k].y.toFixed(1)}" r="16" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+        <text x="${coords[k].x.toFixed(1)}" y="${(coords[k].y + 5).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="${textFill}">${k}</text>
+      `;
+    }
+    return `<svg width="270" height="270" viewBox="0 0 270 270" aria-label="Циферблат Z12">
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#334155" stroke-dasharray="4 4" />
+      ${polys}
+      ${nodes}
+      <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#94a3b8">ℤ₁₂</text>
+    </svg>`;
+  }
+
+  // === Step definitions per tab ===
+  const TABS = [
+    {
+      steps: [
+        {
+          pill: '1. Группа S₃ и A₃',
+          render: () => `
+            <div class="explain">
+              <h2>Шаг 1. Выделяем подгруппу A₃ ◁ S₃ и проверяем теорему Лагранжа</h2>
+              В группе перестановок <b>S₃</b> (|S₃| = 6) рассмотрим знакопеременную подгруппу чётных перестановок
+              <span class="mono">A₃ = {e, (123), (132)}</span> порядка <b>|A₃| = 3</b>.
+              По теореме Лагранжа индекс равен <span class="mono">[S₃ : A₃] = 6 / 3 = 2</span> — а всякая подгруппа индекса 2 <b>нормальна</b>!
+            </div>
+            <div class="grid2">
+              <div class="box">
+                <h3>Все 6 элементов S₃ <span class="badge info">|S₃| = 6</span></h3>
+                <div class="coset-row">
+                  <span class="coset-name">Чётные (A₃):</span>
+                  ${elTag('e', 'c0')} ${elTag('r1', 'c0')} ${elTag('r2', 'c0')}
+                </div>
+                <div class="coset-row">
+                  <span class="coset-name">Нечётные:</span>
+                  ${elTag('s12', 'c-neutral')} ${elTag('s13', 'c-neutral')} ${elTag('s23', 'c-neutral')}
+                </div>
+              </div>
+              <div class="box">
+                <h3>Формула Лагранжа <span class="badge ok">индекс = 2</span></h3>
+                <div class="formula-box ok">|S₃| = [S₃ : A₃] · |A₃| ⇔ 6 = 2 · 3</div>
+                <p class="hint">Подгруппа A₃ разбивает S₃ на ровно 2 смежных класса размера 3.</p>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '2. Левые классы gA₃',
+          render: () => `
+            <div class="explain">
+              <h2>Шаг 2. Строим левые смежные классы gA₃ = { g ∘ h | h ∈ A₃ }</h2>
+              Первый класс — сама подгруппа <span class="mono">eA₃ = A₃</span>. Берём любой элемент вне A₃, например <span class="mono">g = (12)</span>,
+              и умножаем на него элементы A₃ <b>слева</b> (композиция справа налево):
+              <span class="mono">(12)∘e = (12)</span>, <span class="mono">(12)∘(123) = (23)</span>, <span class="mono">(12)∘(132) = (13)</span>.
+            </div>
+            <div class="box">
+              <h3>Разбиение S₃ на левые смежные классы по A₃ <span class="badge info">2 класса по 3 эл.</span></h3>
+              <div class="coset-row">
+                <span class="coset-name" style="color:var(--g)">C₀ = eA₃ = A₃</span>
+                ${elTag('e', 'c0')} ${elTag('r1', 'c0')} ${elTag('r2', 'c0')}
+                <span class="hint mono">e∘e=e, e∘(123)=(123), e∘(132)=(132)</span>
+              </div>
+              <div class="coset-row">
+                <span class="coset-name" style="color:var(--a)">C₁ = (12)A₃</span>
+                ${elTag('s12', 'c1')} ${elTag('s23', 'c1')} ${elTag('s13', 'c1')}
+                <span class="hint mono">(12)∘e=(12), (12)∘(123)=(23), (12)∘(132)=(13)</span>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '3. Левые = Правые!',
+          render: () => `
+            <div class="explain ok">
+              <h2>Шаг 3. Сравниваем левые gA₃ и правые A₃g смежные классы</h2>
+              Вычислим правый класс <span class="mono">A₃(12)</span>:
+              <span class="mono">e∘(12)=(12)</span>, <span class="mono">(123)∘(12)=(13)</span>, <span class="mono">(132)∘(12)=(23)</span>.
+              <b>Важно:</b> поэлементной коммутативности нет (<span class="mono">(12)(123)=(23) ≠ (13)=(123)(12)</span>),
+              но <b>как множества</b> классы совпали: <span class="mono">(12)A₃ = A₃(12)</span>! Значит, <b>A₃ ◁ S₃</b>.
+            </div>
+            <div class="grid2">
+              <div class="box">
+                <h3>Левые классы gA₃ <span class="badge ok">совпадают</span></h3>
+                <div class="coset-row"><span class="coset-name">eA₃</span>${elTag('e','c0')} ${elTag('r1','c0')} ${elTag('r2','c0')}</div>
+                <div class="coset-row"><span class="coset-name">(12)A₃</span>${elTag('s12','c1')} ${elTag('s23','c1')} ${elTag('s13','c1')}</div>
+              </div>
+              <div class="box">
+                <h3>Правые классы A₃g <span class="badge ok">совпадают</span></h3>
+                <div class="coset-row"><span class="coset-name">A₃e</span>${elTag('e','c0')} ${elTag('r1','c0')} ${elTag('r2','c0')}</div>
+                <div class="coset-row"><span class="coset-name">A₃(12)</span>${elTag('s12','c1')} ${elTag('s13','c1')} ${elTag('s23','c1')}</div>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '4. Проверка: пара 1',
+          render: () => `
+            <div class="explain ok">
+              <h2>Шаг 4. Умножение классов C₁ · C₁ — выбор представителей №1</h2>
+              Проверим операцию <span class="mono">(aA₃)(bA₃) = (ab)A₃</span> для <span class="mono">C₁ · C₁</span>.
+              Возьмём первую пару представителей: <span class="mono">a = (12) ∈ C₁</span> и <span class="mono">b = (12) ∈ C₁</span>.
+              Их произведение: <span class="mono">(12) ∘ (12) = e ∈ C₀ = A₃</span>. Значит результат — класс <b>C₀ = A₃</b>.
+            </div>
+            <div class="formula-box ok">
+              Пара №1: a = (12) ∈ C₁, b = (12) ∈ C₁  ⟹  a ∘ b = e ∈ C₀ = A₃
+            </div>
+            <div class="box">
+              <h3>Таблица Кэли S₃ (сгруппирована по A₃ и (12)A₃)</h3>
+              ${renderCayleyS3(['e','r1','r2','s12','s23','s13'], [3,3], a3ClassOf, ['c0','c1'], [['s12','s12']])}
+            </div>
+          `
+        },
+        {
+          pill: '5. Проверка: пара 2 + тест',
+          render: () => {
+            const p = mulS3(state.t0A, state.t0B);
+            const cA = a3ClassOf(state.t0A), cB = a3ClassOf(state.t0B), cP = a3ClassOf(p);
+            const opts = S3_DEF.map(x => `<option value="${x.id}">${x.label} (из C${a3ClassOf(x.id)})</option>`).join('');
+            return `
+              <div class="explain ok">
+                <h2>Шаг 5. Другие представители тех же классов — результат тот же!</h2>
+                Возьмём теперь <b>другую пару</b> из тех же классов C₁ и C₁: <span class="mono">a' = (13) ∈ C₁</span>, <span class="mono">b' = (23) ∈ C₁</span>.
+                Произведение <span class="mono">(13) ∘ (23) = (132) ∈ C₀ = A₃</span> — попали в <b>тот же класс C₀</b>!
+                Посмотрите на 6×6 таблицу Кэли: каждый из четырёх 3×3 блоков полностью <b>одноцветный</b>!
+              </div>
+              <div class="formula-box ok">
+                Пара №1: (12)∘(12) = e ∈ C₀ &nbsp;|&nbsp; Пара №2: (13)∘(23) = (132) ∈ C₀  ⟹  класс произведения НЕ зависит от представителей!
+              </div>
+              <div class="sandbox">
+                <b>Проверь сам:</b>
+                a = <select id="selT0A">${opts}</select>
+                ∘ b = <select id="selT0B">${opts}</select>
+                <span>=</span>
+                ${elTag(p, A3_COSETS[cP].cls, 'hl')}
+                <span class="mono">⇒ C${cA} · C${cB} = <b>C${cP}</b></span>
+              </div>
+              <div class="box" style="margin-top:12px;">
+                <h3>Однородные 3×3 блоки таблицы Кэли S₃ <span class="badge ok">операция корректна</span></h3>
+                ${renderCayleyS3(['e','r1','r2','s12','s23','s13'], [3,3], a3ClassOf, ['c0','c1'], [['s12','s12'], ['s13','s23'], [state.t0A, state.t0B]])}
+              </div>
+            `;
+          }
+        },
+        {
+          pill: '6. Факторгруппа S₃/A₃ ≅ ℤ₂',
+          render: () => `
+            <div class="explain ok">
+              <h2>Шаг 6. Склеиваем одноцветные блоки → факторгруппа S₃/A₃ ≅ ℤ₂</h2>
+              Каждый 3×3 блок целиком имеет один цвет, поэтому мы можем «схлопнуть» его в одну клетку.
+              Получаем 2×2 таблицу Кэли факторгруппы <b>S₃ / A₃ = {A₃, (12)A₃}</b> порядка <span class="mono">|S₃/A₃| = 6/3 = 2</span>,
+              изоморфную <span class="mono">⟨ℤ₂, +⟩</span> (чётность перестановок!).
+            </div>
+            <div class="grid2">
+              <div class="box">
+                <h3>Таблица Кэли S₃/A₃ <span class="badge ok">|S₃/A₃| = 2</span></h3>
+                <table class="cayley">
+                  <thead><tr><th>·</th><th><span class="el c0">A₃</span></th><th><span class="el c1">(12)A₃</span></th></tr></thead>
+                  <tbody>
+                    <tr><th><span class="el c0">A₃</span></th><td class="c0">A₃</td><td class="c1">(12)A₃</td></tr>
+                    <tr><th><span class="el c1">(12)A₃</span></th><td class="c1">(12)A₃</td><td class="c0">A₃</td></tr>
+                  </tbody>
+                </table>
+                <div class="formula-box ok">e' = A₃, &nbsp; ((12)A₃)⁻¹ = (12)A₃</div>
+              </div>
+              <div class="box">
+                <h3>Изоморфизм с ⟨ℤ₂, +⟩ <span class="badge info">A₃ ↔ 0, (12)A₃ ↔ 1</span></h3>
+                <table class="cayley">
+                  <thead><tr><th>+</th><th><span class="el c0">0</span></th><th><span class="el c1">1</span></th></tr></thead>
+                  <tbody>
+                    <tr><th><span class="el c0">0</span></th><td class="c0">0</td><td class="c1">1</td></tr>
+                    <tr><th><span class="el c1">1</span></th><td class="c1">1</td><td class="c0">0</td></tr>
+                  </tbody>
+                </table>
+                <p class="hint">Чётная × чётная = чётная; нечётная × нечётная = чётная!</p>
+              </div>
+            </div>
+          `
+        }
+      ]
+    },
+    {
+      steps: [
+        {
+          pill: '1. Подгруппа H = {e,(12)}',
+          render: () => `
+            <div class="explain">
+              <h2>Шаг 1. Берём подгруппу H = {e, (12)} ≤ S₃ индекса 3</h2>
+              Подгруппа <span class="mono">H = {e, (12)}</span> имеет порядок <b>|H| = 2</b>.
+              По теореме Лагранжа число смежных классов равно <span class="mono">[S₃ : H] = 6 / 2 = 3</span>.
+              Индекс равен 3 (не 2!), поэтому нормальность <b>не гарантирована</b> — проверим её!
+            </div>
+            <div class="box">
+              <h3>Подгруппа H и оставшиеся элементы S₃ <span class="badge info">[S₃ : H] = 3</span></h3>
+              <div class="coset-row">
+                <span class="coset-name" style="color:var(--g)">H = {e, (12)}</span>
+                ${elTag('e','c0')} ${elTag('s12','c0')}
+              </div>
+              <div class="coset-row">
+                <span class="coset-name">Вне H:</span>
+                ${elTag('s13','c-neutral')} ${elTag('r1','c-neutral')} ${elTag('s23','c-neutral')} ${elTag('r2','c-neutral')}
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '2. Три левых класса',
+          render: () => `
+            <div class="explain">
+              <h2>Шаг 2. Разбиваем S₃ на левые смежные классы gH</h2>
+              Вычисляем (справа налево):
+              <span class="mono">(13)∘(12) = (123)</span> и <span class="mono">(23)∘(12) = (132)</span>.
+              Получаем 3 непересекающихся левых класса размера 2: <b>L₀, L₁, L₂</b>.
+            </div>
+            <div class="box">
+              <h3>Левые смежные классы gH <span class="badge info">3 класса по 2 эл.</span></h3>
+              <div class="coset-row"><span class="coset-name" style="color:var(--g)">L₀ = eH</span>${elTag('e','c0')} ${elTag('s12','c0')} <span class="hint mono">e∘e=e, e∘(12)=(12)</span></div>
+              <div class="coset-row"><span class="coset-name" style="color:var(--a)">L₁ = (13)H</span>${elTag('s13','c1')} ${elTag('r1','c1')} <span class="hint mono">(13)∘e=(13), (13)∘(12)=(123)</span></div>
+              <div class="coset-row"><span class="coset-name" style="color:var(--y)">L₂ = (23)H</span>${elTag('s23','c2')} ${elTag('r2','c2')} <span class="hint mono">(23)∘e=(23), (23)∘(12)=(132)</span></div>
+            </div>
+          `
+        },
+        {
+          pill: '3. Левые ≠ Правые!',
+          render: () => `
+            <div class="explain err">
+              <h2>Шаг 3. Строим правые классы Hg — они НЕ совпадают с левыми!</h2>
+              Вычисляем правые сдвиги (справа налево): <span class="mono">(12)∘(13) = (132)</span> и <span class="mono">(12)∘(23) = (123)</span>.
+              Видим: <span class="mono">(13)H = {(13), (123)} ≠ {(13), (132)} = H(13)</span>!
+              А сопряжение выкидывает элемент из H: <span class="mono">(13)(12)(13)⁻¹ = (23) ∉ H</span>.
+              Следовательно, <b>H не нормальна в S₃</b> (<span class="mono">H ⋪ S₃</span>).
+            </div>
+            <div class="grid2">
+              <div class="box">
+                <h3>Левые классы gH</h3>
+                <div class="coset-row"><span class="coset-name">L₀ = eH</span>${elTag('e','c0')} ${elTag('s12','c0')}</div>
+                <div class="coset-row"><span class="coset-name">L₁ = (13)H</span>${elTag('s13','c1')} ${elTag('r1','c1')}</div>
+                <div class="coset-row"><span class="coset-name">L₂ = (23)H</span>${elTag('s23','c2')} ${elTag('r2','c2')}</div>
+              </div>
+              <div class="box">
+                <h3>Правые классы Hg <span class="badge err">конфликт!</span></h3>
+                <div class="coset-row"><span class="coset-name">R₀ = He</span>${elTag('e','c0')} ${elTag('s12','c0')}</div>
+                <div class="coset-row"><span class="coset-name">R₁ = H(13)</span>${elTag('s13','c-err')} ${elTag('r2','c-err')} <span class="hint">≠ L₁</span></div>
+                <div class="coset-row"><span class="coset-name">R₂ = H(23)</span>${elTag('s23','c-err')} ${elTag('r1','c-err')} <span class="hint">≠ L₂</span></div>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '4. Умножаем L₁·L₂ (пара 1)',
+          render: () => `
+            <div class="explain">
+              <h2>Шаг 4. Попытка умножить L₁ · L₂ — пара представителей №1</h2>
+              Попробуем всё-таки задать умножение левых классов формулой <span class="mono">(aH)(bH) = (ab)H</span>.
+              Для классов <span class="mono">L₁ = {(13), (123)}</span> и <span class="mono">L₂ = {(23), (132)}</span>
+              выберем первую пару представителей:
+              <span class="mono">a = (13) ∈ L₁</span> и <span class="mono">b = (23) ∈ L₂</span>.
+              Вычисляем произведение (справа налево): <span class="mono">(13) ∘ (23) = (132) ∈ L₂</span>!
+            </div>
+            <div class="formula-box">
+              Пара №1: a = (13) ∈ L₁, &nbsp; b = (23) ∈ L₂ &nbsp;⟹&nbsp; a ∘ b = (132) ∈ <b>L₂</b>
+            </div>
+            <div class="box">
+              <h3>Таблица Кэли S₃ (сгруппирована по L₀, L₁, L₂)</h3>
+              ${renderCayleyS3(['e','s12','s13','r1','s23','r2'], [2,2,2], hLeftOf, ['c0','c1','c2'], [['s13','s23']])}
+            </div>
+          `
+        },
+        {
+          pill: '5. СЛОМ корректности!',
+          render: () => `
+            <div class="explain err">
+              <h2>Шаг 5. СЛОМ КОРРЕКТНОСТИ — другая пара из тех же классов L₁ и L₂!</h2>
+              Заменим представителя класса L₁ с <span class="mono">(13)</span> на <span class="mono">a' = (123) ∈ L₁</span>,
+              а второго оставим <span class="mono">b' = (23) ∈ L₂</span>.
+              Вычисляем: <span class="mono">(123) ∘ (23) = (12) ∈ <b>L₀</b></span>!
+              <b>КАТАСТРОФА:</b> <span class="mono">L₂ ≠ L₀</span>! Посмотрите на 2×2 блок <span class="mono">L₁ × L₂</span> в таблице Кэли:
+              он <b>разноцветный</b> (содержит элементы из L₂, L₀ и L₁)! Склеить его в один класс невозможно!
+            </div>
+            <div class="formula-box err">
+              Пара №1: (13)∘(23) = (132) ∈ <b>L₂</b> &nbsp;&nbsp;≠&nbsp;&nbsp; Пара №2: (123)∘(23) = (12) ∈ <b>L₀</b> &nbsp;⟹&nbsp; операция НЕ корректна!
+            </div>
+            <div class="box">
+              <h3>«Развалившиеся» 2×2 блоки таблицы Кэли S₃ <span class="badge err">факторгруппы НЕТ</span></h3>
+              ${renderCayleyS3(['e','s12','s13','r1','s23','r2'], [2,2,2], hLeftOf, ['c0','c1','c2'], [['s13','s23'], ['r1','s23']])}
+            </div>
+          `
+        },
+        {
+          pill: '6. Эксперимент слома',
+          render: () => {
+            const p1 = mulS3(state.t1A, state.t1B);
+            const p2 = mulS3(state.t1A2, state.t1B2);
+            const c1 = hLeftOf(p1), c2 = hLeftOf(p2);
+            const sameInputs = hLeftOf(state.t1A) === hLeftOf(state.t1A2) && hLeftOf(state.t1B) === hLeftOf(state.t1B2);
+            const broken = sameInputs && c1 !== c2;
+            const opts = S3_DEF.map(x => `<option value="${x.id}">${x.label} (из L${hLeftOf(x.id)})</option>`).join('');
+            return `
+              <div class="explain ${broken ? 'err' : ''}">
+                <h2>Шаг 6. Интерактивный эксперимент: сравни две пары представителей</h2>
+                Выбирай пары (a, b) и (a', b') из <b>одних и тех же</b> левых классов и смотри, когда они дают <b>разные</b> классы произведения.
+                По критерию из Теоремы 5.8 (см. конспект) операция корректна <b>тогда и только тогда</b>, когда подгруппа нормальна!
+              </div>
+              <div class="sandbox">
+                <div>
+                  <b>Пара 1:</b>
+                  a = <select id="selT1A">${opts}</select>
+                  ∘ b = <select id="selT1B">${opts}</select>
+                  = ${elTag(p1, H_LEFT[c1].cls, 'hl')} ∈ <b>L${c1}</b>
+                </div>
+                <div style="width:100%;">
+                  <b>Пара 2:</b>
+                  a' = <select id="selT1A2">${opts}</select>
+                  ∘ b' = <select id="selT1B2">${opts}</select>
+                  = ${elTag(p2, H_LEFT[c2].cls, 'hl')} ∈ <b>L${c2}</b>
+                </div>
+              </div>
+              <div class="formula-box ${broken ? 'err' : (sameInputs ? 'ok' : '')}">
+                ${!sameInputs
+                  ? 'Выбери a и a\' из ОДНОГО левого класса (и b, b\' из ОДНОГО класса), чтобы проверить корректность!'
+                  : (broken
+                      ? `СЛОМ! Обе пары из L${hLeftOf(state.t1A)} × L${hLeftOf(state.t1B)}, но результаты в РАЗНЫХ классах: L${c1} ≠ L${c2}!`
+                      : `Для этих двух пар из L${hLeftOf(state.t1A)} × L${hLeftOf(state.t1B)} класс совпал (L${c1}), но попробуй поменять представителя внутри L₁ или L₂!`)}
+              </div>
+              <div class="box">
+                <h3>Таблица Кэли S₃ по левым классам H</h3>
+                ${renderCayleyS3(['e','s12','s13','r1','s23','r2'], [2,2,2], hLeftOf, ['c0','c1','c2'], [[state.t1A, state.t1B], [state.t1A2, state.t1B2]])}
+              </div>
+            `;
+          }
+        }
+      ]
+    },
+    {
+      steps: [
+        {
+          pill: '1. Группа ℤ₁₂ и 4ℤ₁₂',
+          render: () => `
+            <div class="explain">
+              <h2>Шаг 1. Группа ⟨ℤ₁₂, +⟩ и подгруппа H = 4ℤ₁₂ = {0, 4, 8}</h2>
+              Группа <span class="mono">⟨ℤ₁₂, +⟩</span> <b>абелева</b> (коммутативна), поэтому любая её подгруппа автоматически <b>нормальна</b>!
+              Выделим подгруппу <span class="mono">H = 4ℤ₁₂ = {0, 4, 8}</span> порядка <b>|H| = 3</b>.
+              На циферблате элементы H образуют равносторонний треугольник.
+            </div>
+            <div class="grid2">
+              <div class="box svg-wrap">${renderClockSVG('H', [0, 4, 8])}</div>
+              <div class="box">
+                <h3>Параметры по теореме Лагранжа <span class="badge ok">H ◁ ℤ₁₂</span></h3>
+                <div class="formula-box ok">|ℤ₁₂| = 12, &nbsp; |4ℤ₁₂| = 3 &nbsp;⟹&nbsp; [ℤ₁₂ : 4ℤ₁₂] = 12 / 3 = 4</div>
+                <div class="coset-row"><span class="coset-name" style="color:var(--g)">H = 4ℤ₁₂</span>
+                  <span class="el c0">0</span> <span class="el c0">4</span> <span class="el c0">8</span>
+                </div>
+                <p class="hint">В аддитивной записи смежные классы имеют вид g + H = {g + h mod 12 | h ∈ H}.</p>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '2. 4 смежных класса',
+          render: () => `
+            <div class="explain ok">
+              <h2>Шаг 2. Разбиение циферблата на 4 смежных класса по 3 элемента</h2>
+              Поворачивая треугольник <span class="mono">H = {0, 4, 8}</span> на +1, +2, +3 деления, получаем ровно 4 непересекающихся смежных класса —
+              в точности классы чисел с одинаковым остатком от деления на 4!
+            </div>
+            <div class="grid2">
+              <div class="box svg-wrap">${renderClockSVG('all', [])}</div>
+              <div class="box">
+                <h3>Все 4 смежных класса ℤ₁₂ / 4ℤ₁₂</h3>
+                ${Z12_COSETS.map(c => `
+                  <div class="coset-row">
+                    <span class="coset-name" style="color:${c.color}">${c.name}</span>
+                    ${c.els.map(v => `<span class="el ${c.cls}">${v}</span>`).join(' ')}
+                    <span class="hint mono">≡ ${c.els[0]} (mod 4)</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '3. Проверка сложения',
+          render: () => `
+            <div class="explain ok">
+              <h2>Шаг 3. Проверяем независимость сложения классов (2 + H) + (3 + H)</h2>
+              Возьмём три разные пары представителей из <span class="mono">2 + H = {2, 6, 10}</span> и <span class="mono">3 + H = {3, 7, 11}</span>:
+              все суммы по модулю 12 попадают в один и тот же класс <span class="mono">1 + H = {1, 5, 9}</span>!
+            </div>
+            <div class="grid2">
+              <div class="box svg-wrap">${renderClockSVG('all', [2, 3, 5, 10, 7, 1, 6, 11])}</div>
+              <div class="box">
+                <h3>Разные представители → один и тот же класс <span class="badge ok">1 + H</span></h3>
+                <div class="formula-box ok">2 + 3 = 5 (mod 12) ∈ <b>1 + H</b></div>
+                <div class="formula-box ok">10 + 7 = 17 ≡ 5 (mod 12) ∈ <b>1 + H</b></div>
+                <div class="formula-box ok">6 + 11 = 17 ≡ 5 (mod 12) ∈ <b>1 + H</b></div>
+                <div class="formula-box ok">10 + 11 = 21 ≡ 9 (mod 12) ∈ <b>1 + H</b></div>
+                <p class="hint">Потому что (2 + 4k) + (3 + 4m) = 5 + 4(k + m) ≡ 1 (mod 4)!</p>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '4. Факторгруппа ≅ ℤ₄',
+          render: () => `
+            <div class="explain ok">
+              <h2>Шаг 4. Таблица Кэли факторгруппы ℤ₁₂ / 4ℤ₁₂ ≅ ℤ₄</h2>
+              Склеивая каждый из 4 треугольников в одну точку, получаем группу порядка 4 с операцией
+              <span class="mono">(a + H) + (b + H) = ((a + b) mod 4) + H</span> — в точности циклическую группу <b>⟨ℤ₄, +⟩</b>!
+            </div>
+            <div class="grid2">
+              <div class="box">
+                <h3>Таблица Кэли ℤ₁₂ / 4ℤ₁₂ <span class="badge ok">|G/H| = 4</span></h3>
+                <table class="cayley">
+                  <thead><tr><th>+</th>${Z12_COSETS.map(c => `<th><span class="el ${c.cls}">${c.name}</span></th>`).join('')}</tr></thead>
+                  <tbody>
+                    ${Z12_COSETS.map((r, ri) => `
+                      <tr><th><span class="el ${r.cls}">${r.name}</span></th>
+                      ${Z12_COSETS.map((_, ci) => {
+                        const s = (ri + ci) % 4;
+                        return `<td class="${Z12_COSETS[s].cls}">${Z12_COSETS[s].name}</td>`;
+                      }).join('')}</tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="box">
+                <h3>Свойства факторгруппы</h3>
+                <div class="formula-box ok">Нейтральный элемент: 0 + H = {0, 4, 8}</div>
+                <div class="formula-box ok">Обратные: -(1+H) = 3+H, &nbsp; -(2+H) = 2+H</div>
+                <div class="formula-box ok">Порядки: ord(1+H)=4, ord(2+H)=2, ord(3+H)=4</div>
+                <p class="hint">Ср. Билет 15 (Теорема о гомоморфизме): φ: ℤ₁₂ → ℤ₄, x ↦ x mod 4 имеет ker φ = 4ℤ₁₂!</p>
+              </div>
+            </div>
+          `
+        },
+        {
+          pill: '5. Калькулятор классов',
+          render: () => {
+            const a = state.t2A, b = state.t2B, s = (a + b) % 12;
+            const cA = a % 4, cB = b % 4, cS = s % 4;
+            const opts = Array.from({length: 12}, (_, k) => `<option value="${k}">${k} (из ${k%4}+H)</option>`).join('');
+            return `
+              <div class="explain ok">
+                <h2>Шаг 5. Интерактивный калькулятор в ℤ₁₂ / 4ℤ₁₂</h2>
+                Меняй любых представителей <b>a</b> и <b>b</b> из ℤ₁₂ (например, заменяй 2 на 6 или 10):
+                сумма <span class="mono">(a + b) mod 12</span> может меняться внутри треугольника, но <b>смежный класс</b> остаётся строго тем же!
+              </div>
+              <div class="sandbox">
+                <b>Выбери представителей:</b>
+                a = <select id="selT2A">${opts}</select>
+                + b = <select id="selT2B">${opts}</select>
+                <span>≡</span>
+                <span class="el ${Z12_COSETS[cS].cls} hl">${s} (mod 12)</span>
+                <span class="mono">∈ <b>${cS} + H</b></span>
+              </div>
+              <div class="grid2" style="margin-top:12px;">
+                <div class="box svg-wrap">${renderClockSVG('all', [a, b, s])}</div>
+                <div class="box">
+                  <h3>В факторгруппе ℤ₁₂ / 4ℤ₁₂</h3>
+                  <div class="formula-box ok">(${cA} + H) + (${cB} + H) = (${cS} + H)</div>
+                  <table class="cayley">
+                    <thead><tr><th>+</th>${Z12_COSETS.map(c => `<th><span class="el ${c.cls}">${c.name}</span></th>`).join('')}</tr></thead>
+                    <tbody>
+                      ${Z12_COSETS.map((r, ri) => `
+                        <tr><th><span class="el ${r.cls}">${r.name}</span></th>
+                        ${Z12_COSETS.map((_, ci) => {
+                          const sumC = (ri + ci) % 4;
+                          const f = (ri === cA && ci === cB) ? 'focus' : '';
+                          return `<td class="${Z12_COSETS[sumC].cls} ${f}">${Z12_COSETS[sumC].name}</td>`;
+                        }).join('')}</tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `;
+          }
+        }
+      ]
+    }
+  ];
+
+  function render() {
+    const steps = TABS[state.tab].steps;
+    if (state.step >= steps.length) state.step = steps.length - 1;
+    if (state.step < 0) state.step = 0;
+
+    document.querySelectorAll('.tab').forEach((btn, idx) => {
+      btn.classList.toggle('on', idx === state.tab);
+    });
+
+    document.getElementById('prog').textContent = `Шаг ${state.step + 1} / ${steps.length}`;
+    document.getElementById('btnFirst').disabled = state.step === 0;
+    document.getElementById('btnPrev').disabled = state.step === 0;
+    document.getElementById('btnNext').disabled = state.step === steps.length - 1;
+    document.getElementById('btnLast').disabled = state.step === steps.length - 1;
+
+    const bar = document.getElementById('stepBar');
+    bar.innerHTML = steps.map((s, i) => {
+      const cls = i === state.step ? 'active' : (i < state.step ? 'done' : '');
+      return `<button class="pill ${cls}" data-step="${i}">${s.pill}</button>`;
+    }).join('');
+    bar.querySelectorAll('.pill').forEach(p => {
+      p.addEventListener('click', () => { state.step = Number(p.dataset.step); render(); });
+    });
+
+    document.getElementById('stage').innerHTML = steps[state.step].render();
+    bindSandboxes();
+  }
+
+  function bindSandboxes() {
+    const bind = (id, key, isNum) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = String(state[key]);
+      el.addEventListener('change', () => {
+        state[key] = isNum ? Number(el.value) : el.value;
+        render();
+      });
+    };
+    bind('selT0A', 't0A', false);
+    bind('selT0B', 't0B', false);
+    bind('selT1A', 't1A', false);
+    bind('selT1B', 't1B', false);
+    bind('selT1A2', 't1A2', false);
+    bind('selT1B2', 't1B2', false);
+    bind('selT2A', 't2A', true);
+    bind('selT2B', 't2B', true);
+  }
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = Number(btn.dataset.tab);
+      state.step = 0;
+      render();
+    });
+  });
+
+  document.getElementById('btnFirst').addEventListener('click', () => { state.step = 0; render(); });
+  document.getElementById('btnPrev').addEventListener('click', () => { state.step--; render(); });
+  document.getElementById('btnNext').addEventListener('click', () => { state.step++; render(); });
+  document.getElementById('btnLast').addEventListener('click', () => {
+    state.step = TABS[state.tab].steps.length - 1;
+    render();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT')) return;
+    if (e.key === 'ArrowRight') { state.step++; render(); }
+    else if (e.key === 'ArrowLeft') { state.step--; render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

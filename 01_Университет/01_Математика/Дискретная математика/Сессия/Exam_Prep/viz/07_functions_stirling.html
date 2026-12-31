@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07. Функции на конечных множествах и числа Стирлинга</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .tab:hover, button.c:hover:not(:disabled) { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 14px;
+  }
+  .tri-box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .tri-box h3 { margin: 0 0 8px; font-size: 0.98rem; display: flex; justify-content: space-between; align-items: center; }
+  .badge {
+    font-size: 0.76rem;
+    font-family: ui-monospace, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid var(--b);
+    color: var(--m);
+  }
+  table.tri {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, monospace;
+    font-size: 0.86rem;
+  }
+  table.tri th, table.tri td {
+    border: 1px solid #26354d;
+    padding: 6px 4px;
+    text-align: center;
+    min-width: 36px;
+  }
+  table.tri th { background: #131e33; color: #94a3b8; font-size: 0.78rem; }
+  td.cell-click { cursor: pointer; transition: background 0.12s; }
+  td.cell-click:hover { background: rgba(56, 189, 248, 0.14); }
+  td.cur {
+    background: #065f46 !important;
+    color: #ecfdf5 !important;
+    font-weight: 800;
+    box-shadow: inset 0 0 0 2px var(--g);
+  }
+  td.p1 {
+    background: #0c4a6e !important;
+    color: #e0f2fe !important;
+    font-weight: 800;
+    box-shadow: inset 0 0 0 2px var(--a);
+  }
+  td.p2 {
+    background: #451a03 !important;
+    color: #fef3c7 !important;
+    font-weight: 800;
+    box-shadow: inset 0 0 0 2px var(--y);
+  }
+  td.sum-col { background: #111b2e; color: #94a3b8; font-weight: 700; }
+  td.empty { color: #334155; }
+  .eq-panel {
+    background: #131e33;
+    border: 1px solid #26354d;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.9rem;
+  }
+  .hl-a { color: var(--a); font-weight: 700; }
+  .hl-g { color: var(--g); font-weight: 700; }
+  .hl-y { color: var(--y); font-weight: 700; }
+  .hl-r { color: var(--r); font-weight: 700; }
+  .hl-p { color: var(--p); font-weight: 700; }
+  .scheme {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .scheme-card {
+    background: #0b1220;
+    border: 1px solid #26354d;
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 0.82rem;
+  }
+  .scheme-card.c1 { border-left: 3px solid var(--a); }
+  .scheme-card.c2 { border-left: 3px solid var(--y); }
+  .ex-list {
+    margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.78rem;
+  }
+  .chip {
+    background: #17233a;
+    border: 1px solid #2d4060;
+    border-radius: 5px;
+    padding: 3px 6px;
+    color: #e2e8f0;
+  }
+  .new-el {
+    color: var(--g);
+    font-weight: 800;
+  }
+  .exp {
+    background: var(--panel2);
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.92rem;
+  }
+  .grid4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .fcard {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 12px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .fcard.hi {
+    border-color: var(--g);
+    box-shadow: 0 0 0 1px var(--g);
+    background: #0e1e2b;
+  }
+  .fcard .k { font-size: 0.78rem; color: var(--m); }
+  .fcard .f { font-family: ui-monospace, monospace; font-size: 0.86rem; color: #cbd5e1; margin: 4px 0; }
+  .fcard .v { font-family: ui-monospace, monospace; font-size: 1.32rem; font-weight: 800; color: #f8fafc; }
+  .param-bar {
+    display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+    background: var(--panel2); border: 1px solid var(--b); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px; font-size: 0.9rem;
+  }
+  .preset {
+    background: #17233a; border: 1px solid var(--b); color: var(--t);
+    padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+  }
+  .preset.on { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  input[type="range"] { accent-color: var(--a); cursor: pointer; width: 110px; vertical-align: middle; }
+  table.std {
+    width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem;
+  }
+  table.std th, table.std td {
+    border: 1px solid var(--b); padding: 7px 9px; text-align: center;
+  }
+  table.std th { background: #0b1220; color: #cbd5e1; }
+  table.std td.left { text-align: left; }
+  .mono { font-family: ui-monospace, monospace; }
+  .map-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-top: 10px;
+  }
+  .map-box {
+    background: var(--panel2); border: 1px solid var(--b); border-radius: 10px; padding: 12px;
+  }
+  .map-box h4 { margin: 0 0 8px; font-size: 0.92rem; }
+  .legend {
+    display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.82rem; color: var(--m); margin-bottom: 10px;
+  }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>07. Функции на конечных множествах и числа Стирлинга</h1>
+  <p class="sub">Офлайн-визуализация к билету №7 (Дискретная математика, курс Зухбы А. В.). Листай шаги кнопками или клавишами <strong>← / →</strong>.</p>
+
+  <div class="tabs">
+    <button class="tab on" id="tab0" onclick="switchTab(0)">1. Треугольники Стирлинга c(n,k) и S(n,k) (n = 0…5)</button>
+    <button class="tab" id="tab1" onclick="switchTab(1)">2. Подсчёт 4 типов функций f: X → Y и пример n = 4, m = 3</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="b0" onclick="go(0)">⏮</button>
+    <button class="c" id="bp" onclick="go(curStep() - 1)">← Назад</button>
+    <button class="c" id="bn" onclick="go(curStep() + 1)">Вперёд →</button>
+    <button class="c" id="bl" onclick="go(maxStep())">⏭</button>
+    <span class="prog" id="pr"></span>
+  </div>
+
+  <div class="card" id="main"></div>
+</div>
+
+<script>
+const MAXN = 5;
+const C1 = Array.from({ length: MAXN + 1 }, () => Array(MAXN + 1).fill(0));
+const S2 = Array.from({ length: MAXN + 1 }, () => Array(MAXN + 1).fill(0));
+C1[0][0] = 1;
+S2[0][0] = 1;
+for (let n = 1; n <= MAXN; n++) {
+  for (let k = 1; k <= n; k++) {
+    C1[n][k] = C1[n - 1][k - 1] + (n - 1) * C1[n - 1][k];
+    S2[n][k] = S2[n - 1][k - 1] + k * S2[n - 1][k];
+  }
+}
+
+function fact(n) {
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+function comb(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - i + 1)) / i;
+  return Math.round(r);
+}
+function falling(m, n) {
+  if (n > m) return 0;
+  let r = 1;
+  for (let i = 0; i < n; i++) r *= (m - i);
+  return r;
+}
+function stirling2(n, k) {
+  if (k < 0 || k > n) return 0;
+  if (n === 0 && k === 0) return 1;
+  let sum = 0;
+  for (let j = 0; j <= k; j++) {
+    sum += (j % 2 === 0 ? 1 : -1) * comb(k, j) * Math.pow(k - j, n);
+  }
+  return Math.round(sum / fact(k));
+}
+function intPartitions(n, k) {
+  if (n === 0 && k === 0) return 1;
+  if (n <= 0 || k <= 0 || k > n) return 0;
+  const dp = Array.from({ length: n + 1 }, () => Array(k + 1).fill(0));
+  dp[0][0] = 1;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= Math.min(i, k); j++) {
+      dp[i][j] = dp[i - 1][j - 1] + dp[i - j][j];
+    }
+  }
+  return dp[n][k];
+}
+
+// Generate all partitions of {1..n} into k blocks (for n <= 4)
+function genPartitions(n, k) {
+  if (k === 0) return n === 0 ? [[]] : [];
+  if (n === 0 || k > n) return [];
+  const res = [];
+  for (const p of genPartitions(n - 1, k - 1)) {
+    res.push(p.concat([[n]]));
+  }
+  for (const p of genPartitions(n - 1, k)) {
+    for (let i = 0; i < p.length; i++) {
+      const copy = p.map((blk, idx) => idx === i ? blk.concat([n]) : blk.slice());
+      res.push(copy);
+    }
+  }
+  return res;
+}
+
+// Generate all permutations of {1..n} with k cycles as array of cycles (for n <= 4)
+function genCycles(n, k) {
+  if (k === 0) return n === 0 ? [[]] : [];
+  if (n === 0 || k > n) return [];
+  const res = [];
+  // Case 1: new 1-cycle (n)
+  for (const cycs of genCycles(n - 1, k - 1)) {
+    res.push(cycs.concat([[n]]));
+  }
+  // Case 2: insert n immediately after each existing element
+  for (const cycs of genCycles(n - 1, k)) {
+    for (let ci = 0; ci < cycs.length; ci++) {
+      for (let pos = 0; pos < cycs[ci].length; pos++) {
+        const copy = cycs.map((c, idx) => {
+          if (idx !== ci) return c.slice();
+          const nc = c.slice();
+          nc.splice(pos + 1, 0, n);
+          return nc;
+        });
+        res.push(copy);
+      }
+    }
+  }
+  return res;
+}
+
+const TOUR = [
+  { n: 1, k: 1, title: '(1, 1) база' },
+  { n: 2, k: 1, title: '(2, 1)' },
+  { n: 3, k: 2, title: '(3, 2)' },
+  { n: 4, k: 2, title: '(4, 2) первое расхождение!' },
+  { n: 4, k: 3, title: '(4, 3) задача 42' },
+  { n: 5, k: 2, title: '(5, 2)' },
+  { n: 5, k: 3, title: '(5, 3)' },
+  { n: 5, k: 4, title: '(5, 4)' }
+];
+
+const FUNC_STEPS = [
+  '1. Все функции mⁿ',
+  '2. Инъекции [m]ₙ',
+  '3. Биекции n!',
+  '4. Сюръекции: m!·S(n,m)',
+  '5. Сюръекции: ПВИ',
+  '6. Таблица 16 случаев'
+];
+
+let tab = 0;
+let step0 = 4; // starts at (4, 3) or 0? Start at 0 for clean walkthrough!
+step0 = 0;
+let customCell = null; // {n, k} when user clicks directly in triangle
+let step1 = 0;
+let fnN = 4, fnM = 3;
+let chosenPartIdx = 0;
+
+function curStep() { return tab === 0 ? step0 : step1; }
+function maxStep() { return tab === 0 ? TOUR.length - 1 : FUNC_STEPS.length - 1; }
+
+function go(s) {
+  const clamped = Math.max(0, Math.min(maxStep(), s));
+  if (tab === 0) { step0 = clamped; customCell = null; }
+  else step1 = clamped;
+  render();
+}
+function switchTab(t) { tab = t; render(); }
+function pickCell(n, k) {
+  if (n < 1 || k < 1 || k > n) return;
+  customCell = { n, k };
+  const idx = TOUR.findIndex(x => x.n === n && x.k === k);
+  if (idx >= 0) step0 = idx;
+  render();
+}
+function setParams(n, m) {
+  fnN = Math.max(1, Math.min(6, Number(n)));
+  fnM = Math.max(1, Math.min(6, Number(m)));
+  chosenPartIdx = 0;
+  render();
+}
+function pickPart(i) { chosenPartIdx = i; render(); }
+
+function fmtCycleHtml(cycs, newVal) {
+  return cycs.map(c => '(' + c.map(x => x === newVal ? `<span class="new-el">${x}</span>` : x).join(' ') + ')').join('');
+}
+function fmtPartHtml(blks, newVal) {
+  return blks.map(b => '{' + b.map(x => x === newVal ? `<span class="new-el">${x}</span>` : x).join(',') + '}').join(' | ');
+}
+
+function buildTriangleTable(kind, selN, selK) {
+  const arr = kind === 1 ? C1 : S2;
+  let head = '<tr><th>n \\ k</th>';
+  for (let k = 0; k <= MAXN; k++) head += `<th>${k}</th>`;
+  head += `<th>${kind === 1 ? 'Σ = n!' : 'Σ = Bₙ'}</th></tr>`;
+
+  let body = '';
+  for (let n = 0; n <= MAXN; n++) {
+    let row = `<tr><th>${n}</th>`;
+    let rowSum = 0;
+    for (let k = 0; k <= MAXN; k++) {
+      if (k > n) {
+        row += '<td class="empty">·</td>';
+      } else {
+        const val = arr[n][k];
+        rowSum += val;
+        let cls = n >= 1 && k >= 1 ? 'cell-click' : '';
+        if (n === selN && k === selK) cls += ' cur';
+        else if (n === selN - 1 && k === selK - 1) cls += ' p1';
+        else if (n === selN - 1 && k === selK) cls += ' p2';
+        const click = n >= 1 && k >= 1 ? ` onclick="pickCell(${n},${k})"` : '';
+        row += `<td class="${cls}"${click}>${val}</td>`;
+      }
+    }
+    row += `<td class="sum-col">${rowSum}</td></tr>`;
+    body += row;
+  }
+  return `<table class="tri"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderTab0() {
+  const cell = customCell || TOUR[step0];
+  const n = cell.n, k = cell.k;
+  const cVal = C1[n][k], cP1 = C1[n - 1][k - 1], cP2 = C1[n - 1][k];
+  const sVal = S2[n][k], sP1 = S2[n - 1][k - 1], sP2 = S2[n - 1][k];
+  const signedVal = ((n - k) % 2 === 0 ? 1 : -1) * cVal;
+
+  const pills = TOUR.map((t, i) => {
+    const active = !customCell && i === step0;
+    return `<button class="pill ${active ? 'active' : (i < step0 && !customCell ? 'done' : '')}" onclick="go(${i})">${t.title}</button>`;
+  }).join('');
+
+  // Concrete combinatorial examples for n <= 4, or representative examples for n = 5
+  let cyc1Html = '', cyc2Html = '', part1Html = '', part2Html = '';
+  if (n <= 4) {
+    const allC = genCycles(n, k);
+    const aloneC = allC.filter(cs => cs.some(c => c.length === 1 && c[0] === n));
+    const insC = allC.filter(cs => !cs.some(c => c.length === 1 && c[0] === n));
+    cyc1Html = aloneC.length
+      ? aloneC.map(cs => `<span class="chip">${fmtCycleHtml(cs, n)}</span>`).join('')
+      : '<span class="chip" style="color:var(--m)">0 вариантов (c = 0)</span>';
+    cyc2Html = insC.length
+      ? insC.slice(0, 12).map(cs => `<span class="chip">${fmtCycleHtml(cs, n)}</span>`).join('') +
+        (insC.length > 12 ? `<span class="chip" style="color:var(--m)">… ещё ${insC.length - 12}</span>` : '')
+      : '<span class="chip" style="color:var(--m)">0 вариантов</span>';
+
+    const allP = genPartitions(n, k);
+    const aloneP = allP.filter(ps => ps.some(b => b.length === 1 && b[0] === n));
+    const insP = allP.filter(ps => !ps.some(b => b.length === 1 && b[0] === n));
+    part1Html = aloneP.length
+      ? aloneP.map(ps => `<span class="chip">${fmtPartHtml(ps, n)}</span>`).join('')
+      : '<span class="chip" style="color:var(--m)">0 вариантов (S = 0)</span>';
+    part2Html = insP.length
+      ? insP.slice(0, 12).map(ps => `<span class="chip">${fmtPartHtml(ps, n)}</span>`).join('') +
+        (insP.length > 12 ? `<span class="chip" style="color:var(--m)">… ещё ${insP.length - 12}</span>` : '')
+      : '<span class="chip" style="color:var(--m)">0 вариантов</span>';
+  } else {
+    // n = 5: show representative concrete transitions from n = 4
+    const prevC1 = genCycles(4, k - 1).slice(0, 3);
+    const prevC2 = genCycles(4, k).slice(0, 1);
+    cyc1Html = prevC1.length
+      ? prevC1.map(cs => `<span class="chip">${fmtCycleHtml(cs.concat([[5]]), 5)}</span>`).join('') +
+        (cP1 > 3 ? `<span class="chip" style="color:var(--m)">… всего ${cP1}</span>` : '')
+      : '<span class="chip" style="color:var(--m)">0 вариантов</span>';
+    if (prevC2.length) {
+      const sample = prevC2[0];
+      const inserted = [];
+      for (let ci = 0; ci < sample.length; ci++) {
+        for (let pos = 0; pos < sample[ci].length; pos++) {
+          const cp = sample.map((c, idx) => {
+            if (idx !== ci) return c.slice();
+            const nc = c.slice(); nc.splice(pos + 1, 0, 5); return nc;
+          });
+          inserted.push(cp);
+        }
+      }
+      cyc2Html = inserted.map(cs => `<span class="chip">${fmtCycleHtml(cs, 5)}</span>`).join('') +
+        `<span class="chip" style="color:var(--m)">4 позиции × ${cP2} перест. = ${(n - 1) * cP2}</span>`;
+    } else {
+      cyc2Html = '<span class="chip" style="color:var(--m)">0 вариантов</span>';
+    }
+
+    const prevP1 = genPartitions(4, k - 1).slice(0, 3);
+    const prevP2 = genPartitions(4, k).slice(0, 1);
+    part1Html = prevP1.length
+      ? prevP1.map(ps => `<span class="chip">${fmtPartHtml(ps.concat([[5]]), 5)}</span>`).join('') +
+        (sP1 > 3 ? `<span class="chip" style="color:var(--m)">… всего ${sP1}</span>` : '')
+      : '<span class="chip" style="color:var(--m)">0 вариантов</span>';
+    if (prevP2.length) {
+      const sample = prevP2[0];
+      const inserted = sample.map((_, idx) => sample.map((b, bi) => bi === idx ? b.concat([5]) : b.slice()));
+      part2Html = inserted.map(ps => `<span class="chip">${fmtPartHtml(ps, 5)}</span>`).join('') +
+        `<span class="chip" style="color:var(--m)">${k} блоков × ${sP2} разб. = ${k * sP2}</span>`;
+    } else {
+      part2Html = '<span class="chip" style="color:var(--m)">0 вариантов</span>';
+    }
+  }
+
+  return `
+    <div class="step-bar">${pills}</div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--g)"></i>Выбранная ячейка (n=${n}, k=${k}) — можно кликнуть на любую ячейку!</span>
+      <span><i class="dot" style="background:var(--a)"></i>Родитель (n−1, k−1): элемент ${n} сам по себе (×1)</span>
+      <span><i class="dot" style="background:var(--y)"></i>Родитель (n−1, k): элемент ${n} вставляется в существующий цикл (×${n - 1}) / блок (×${k})</span>
+    </div>
+    <div class="two-col">
+      <div class="tri-box">
+        <h3>
+          <span>1-й род: c(n, k) — циклы перестановок</span>
+          <span class="badge">s(${n},${k}) = ${signedVal >= 0 ? '+' : ''}${signedVal}</span>
+        </h3>
+        ${buildTriangleTable(1, n, k)}
+        <div class="eq-panel">
+          <span class="hl-g">c(${n}, ${k})</span> = <span class="hl-a">c(${n - 1}, ${k - 1})</span> + <span class="hl-y">${n - 1} · c(${n - 1}, ${k})</span><br>
+          <span class="hl-g">${cVal}</span> = <span class="hl-a">${cP1}</span> + <span class="hl-y">${n - 1} · ${cP2}</span> = ${cP1} + ${(n - 1) * cP2}
+        </div>
+        <div class="scheme">
+          <div class="scheme-card c1">
+            <div><strong class="hl-a">Новый 1-цикл (${n})</strong>: ${cP1} шт.</div>
+            <div class="ex-list">${cyc1Html}</div>
+          </div>
+          <div class="scheme-card c2">
+            <div><strong class="hl-y">Вставка после 1…${n - 1}</strong>: ${n - 1}·${cP2} = ${(n - 1) * cP2} шт.</div>
+            <div class="ex-list">${cyc2Html}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tri-box">
+        <h3>
+          <span>2-й род: S(n, k) — разбиения на блоки</span>
+          <span class="badge">k!·S(${n},${k}) = ${fact(k) * sVal} сюр.</span>
+        </h3>
+        ${buildTriangleTable(2, n, k)}
+        <div class="eq-panel">
+          <span class="hl-g">S(${n}, ${k})</span> = <span class="hl-a">S(${n - 1}, ${k - 1})</span> + <span class="hl-y">${k} · S(${n - 1}, ${k})</span><br>
+          <span class="hl-g">${sVal}</span> = <span class="hl-a">${sP1}</span> + <span class="hl-y">${k} · ${sP2}</span> = ${sP1} + ${k * sP2}
+        </div>
+        <div class="scheme">
+          <div class="scheme-card c1">
+            <div><strong class="hl-a">Отдельный блок {${n}}</strong>: ${sP1} шт.</div>
+            <div class="ex-list">${part1Html}</div>
+          </div>
+          <div class="scheme-card c2">
+            <div><strong class="hl-y">В один из ${k} блоков</strong>: ${k}·${sP2} = ${k * sP2} шт.</div>
+            <div class="ex-list">${part2Html}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="exp">
+      <strong>Главное отличие двух рекурсий:</strong> при вставке элемента <strong>${n}</strong> в уже готовые <strong>${k}</strong> циклов (1-й род) важна <em>позиция внутри цикла</em> — его можно вставить после любого из <strong>n − 1 = ${n - 1}</strong> элементов (множитель зависит от <strong>n</strong>). При добавлении <strong>${n}</strong> в уже готовые <strong>${k}</strong> блоков (2-й род) порядок внутри блока не важен — выбирается лишь один из <strong>k = ${k}</strong> блоков (множитель зависит от <strong>k</strong>).
+      ${n === 4 && k === 2 ? ' Поэтому при (4, 2) числа впервые расходятся: c(4, 2) = 11 (множитель n−1 = 3), а S(4, 2) = 7 (множитель k = 2)!' : ''}
+    </div>`;
+}
+
+function renderTab1() {
+  const n = fnN, m = fnM;
+  const total = Math.pow(m, n);
+  const inj = falling(m, n);
+  const bij = n === m ? fact(n) : 0;
+  const sNM = stirling2(n, m);
+  const sur = fact(m) * sNM;
+
+  const pills = FUNC_STEPS.map((lbl, i) => {
+    const cls = i === step1 ? 'active' : (i < step1 ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  const presets = [[4, 3], [3, 4], [4, 4], [5, 3], [3, 2]].map(([pn, pm]) =>
+    `<button class="preset ${pn === n && pm === m ? 'on' : ''}" onclick="setParams(${pn},${pm})">n=${pn}, m=${pm}</button>`
+  ).join('');
+
+  const cards = `
+    <div class="grid4">
+      <div class="fcard ${step1 === 0 ? 'hi' : ''}">
+        <div class="k">1. Произвольные функции</div>
+        <div class="f">mⁿ = ${m}<sup>${n}</sup></div>
+        <div class="v">${total}</div>
+      </div>
+      <div class="fcard ${step1 === 1 ? 'hi' : ''}">
+        <div class="k">2. Инъекции (|f⁻¹(y)| ≤ 1)</div>
+        <div class="f">[m]ₙ = ${n <= m ? Array.from({ length: n }, (_, i) => m - i).join('·') : '0 (n > m)'}</div>
+        <div class="v hl-a">${inj}</div>
+      </div>
+      <div class="fcard ${step1 === 2 ? 'hi' : ''}">
+        <div class="k">3. Биекции (|f⁻¹(y)| = 1)</div>
+        <div class="f">${n === m ? `${n}!` : '0 (n ≠ m)'}</div>
+        <div class="v hl-p">${bij}</div>
+      </div>
+      <div class="fcard ${step1 === 3 || step1 === 4 ? 'hi' : ''}">
+        <div class="k">4. Сюръекции (|f⁻¹(y)| ≥ 1)</div>
+        <div class="f">m!·S(n,m) = ${fact(m)}·${sNM}</div>
+        <div class="v hl-g">${sur}</div>
+      </div>
+    </div>`;
+
+  const letters = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, m);
+  const elems = Array.from({ length: n }, (_, i) => i + 1);
+  let detail = '';
+
+  if (step1 === 0) {
+    detail = `
+      <div class="eq-panel">
+        X = {${elems.join(', ')}} (|X| = n = ${n}) &nbsp;→&nbsp; Y = {${letters.join(', ')}} (|Y| = m = ${m})<br>
+        Каждый из <strong>${n}</strong> элементов X независимо выбирает любой из <strong>${m}</strong> образов в Y:<br>
+        <span class="hl-g">Всего функций = ${Array(n).fill(m).join(' · ')} = ${m}<sup>${n}</sup> = ${total}</span>
+      </div>
+      <div class="exp">
+        <strong>Шаг 1 (Правило произведения):</strong> Функция f: X → Y полностью задаётся словом длины n = ${n} в алфавите Y размера m = ${m}: (f(1), …, f(${n})). Ограничений на повторения значений нет → mⁿ = ${total}.
+      </div>`;
+  } else if (step1 === 1) {
+    const prod = n <= m
+      ? `${Array.from({ length: n }, (_, i) => m - i).join(' · ')} = ${m}! / ${m - n}! = ${inj}`
+      : `0 (так как n = ${n} > m = ${m} — по принципу Дирихле минимум два элемента X попадут в один y ∈ Y!)`;
+    detail = `
+      <div class="eq-panel">
+        Условие инъекции: x₁ ≠ x₂ ⇒ f(x₁) ≠ f(x₂) &nbsp;⇔&nbsp; ∀y ∈ Y: |f⁻¹(y)| ≤ 1.<br>
+        Выбор образов без повторений: <span class="hl-a">[${m}]<sub>${n}</sub> = ${prod}</span>
+      </div>
+      <div class="exp">
+        <strong>Шаг 2 (Инъекции):</strong> Для f(1) есть ${m} вариантов, для f(2) — ${Math.max(0, m - 1)}, …, для f(${n}) — ${Math.max(0, m - n + 1)}.
+        ${n > m ? 'При n = ' + n + ', m = ' + m + ' свободные элементы в Y заканчиваются раньше, чем элементы X, поэтому инъекций строго 0. Попробуй переключить пресет на n=3, m=4!' : 'Все множители положительны, получаем нижний факториал [m]ₙ = ' + inj + '.'}
+      </div>`;
+  } else if (step1 === 2) {
+    detail = `
+      <div class="eq-panel">
+        Условие биекции: инъекция (n ≤ m) И сюръекция (n ≥ m) &nbsp;⇒&nbsp; необходимо <span class="hl-p">n = m</span>.<br>
+        Для n = ${n}, m = ${m}: <span class="hl-p">Биекций = ${n === m ? `${n}! = ${bij}` : `0 (так как ${n} ≠ ${m})`}</span>
+      </div>
+      <div class="exp">
+        <strong>Шаг 3 (Биекции):</strong> При n = m любая инъекция между конечными множествами автоматически покрывает всё Y (образ имеет мощность n = |Y|), поэтому биекции совпадают с перестановками: n! способов. При n ≠ m биекций не существует.
+      </div>`;
+  } else if (step1 === 3) {
+    let partsHtml = '';
+    if (n < m) {
+      partsHtml = `<div class="eq-panel"><span class="hl-r">При n = ${n} &lt; m = ${m} разбить ${n} элементов на ${m} непустых блоков невозможно → S(${n}, ${m}) = 0 и сюръекций 0!</span></div>`;
+    } else if (n <= 4) {
+      const parts = genPartitions(n, m);
+      const safeIdx = Math.min(chosenPartIdx, Math.max(0, parts.length - 1));
+      const pChips = parts.map((p, i) =>
+        `<button class="preset ${i === safeIdx ? 'on' : ''}" onclick="pickPart(${i})">${fmtPartHtml(p, -1)}</button>`
+      ).join('');
+      const selP = parts[safeIdx] || [];
+      // Generate permutations of Y labels (up to 6 shown)
+      function perms(arr) {
+        if (arr.length <= 1) return [arr];
+        const out = [];
+        for (let i = 0; i < arr.length; i++) {
+          const rest = arr.slice(0, i).concat(arr.slice(i + 1));
+          for (const pr of perms(rest)) out.push([arr[i]].concat(pr));
+        }
+        return out;
+      }
+      const lblPerms = perms(letters);
+      const mapExamples = lblPerms.slice(0, 6).map(lp => {
+        const pairs = selP.map((blk, bi) => `{${blk.join(',')}} → <strong class="hl-g">${lp[bi]}</strong>`).join(', &nbsp; ');
+        return `<div class="chip" style="width:100%">${pairs}</div>`;
+      }).join('');
+      partsHtml = `
+        <div class="map-grid">
+          <div class="map-box">
+            <h4>Этап A: S(${n}, ${m}) = <span class="hl-a">${parts.length}</span> неупорядоченных разбиений X (кликни!)</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">${pChips}</div>
+          </div>
+          <div class="map-box">
+            <h4>Этап B: ${m}! = <span class="hl-g">${fact(m)}</span> способов раздать метки {${letters.join(',')}} блокам</h4>
+            <div class="ex-list">${mapExamples}${lblPerms.length > 6 ? `<span class="chip" style="color:var(--m)">… всего ${lblPerms.length} перестановок меток</span>` : ''}</div>
+          </div>
+        </div>`;
+    } else {
+      partsHtml = `<div class="eq-panel">
+        Этап A: разбиваем ${n} элементов X на ${m} непустых неупорядоченных блоков → <span class="hl-a">S(${n}, ${m}) = ${sNM}</span> способов.<br>
+        Этап B: сопоставляем ${m} различным блокам метки {${letters.join(', ')}} → <span class="hl-y">${m}! = ${fact(m)}</span> способов.<br>
+        Итого по правилу произведения: <span class="hl-g">Sur(${n}, ${m}) = ${fact(m)} · ${sNM} = ${sur}</span>.
+      </div>`;
+    }
+    detail = `
+      <div class="eq-panel">
+        <strong>Биекция:</strong> сюръекция f: X → Y &nbsp;⇔&nbsp; <strong>упорядоченный</strong> кортеж непустых прообразов (f⁻¹(${letters[0]}), …, f⁻¹(${letters[m - 1]})).<br>
+        <span class="hl-g">Sur(${n}, ${m}) = ${m}! · S(${n}, ${m}) = ${fact(m)} · ${sNM} = ${sur}</span>
+      </div>
+      ${partsHtml}
+      <div class="exp">
+        <strong>Шаг 4 (Сюръекции через S(n, m)):</strong> Каждый элемент y ∈ Y обязан иметь непустой прообраз. Блоки прообразов попарно не пересекаются и непусты (а значит, все различны), поэтому снятие меток уменьшает число вариантов ровно в m! раз: Sur(n, m) = m!·S(n, m).
+      </div>`;
+  } else if (step1 === 4) {
+    let rows = '', sumTerms = [];
+    for (let j = 0; j <= m; j++) {
+      const sign = j % 2 === 0 ? 1 : -1;
+      const c = comb(m, j);
+      const pw = Math.pow(m - j, n);
+      const term = sign * c * pw;
+      sumTerms.push((j === 0 ? '' : (sign > 0 ? ' + ' : ' − ')) + Math.abs(term));
+      rows += `<tr>
+        <td class="mono">${j}</td>
+        <td class="mono ${sign > 0 ? 'hl-g' : 'hl-r'}">${sign > 0 ? '+' : '−'}</td>
+        <td class="mono">C(${m}, ${j}) = ${c}</td>
+        <td class="mono">(${m} − ${j})<sup>${n}</sup> = ${pw}</td>
+        <td class="mono ${sign > 0 ? 'hl-g' : 'hl-r'}"><strong>${sign > 0 ? '+' : '−'}${Math.abs(term)}</strong></td>
+        <td class="left">${j === 0 ? 'Все функции U' : `Пропускают фиксированные ${j} элем. из Y`}</td>
+      </tr>`;
+    }
+    detail = `
+      <div class="eq-panel">
+        <strong>Формула включений–исключений (ПВИ):</strong> Aᵢ = {f : yᵢ ∉ f(X)}, &nbsp; Sur(n, m) = |U \\ ⋃Aᵢ|:<br>
+        <span class="hl-g">Sur(${n}, ${m}) = ∑<sub>j=0..${m}</sub> (−1)<sup>j</sup> C(${m}, j)(${m}−j)<sup>${n}</sup> = ${sumTerms.join('')} = ${sur}</span><br>
+        Отсюда сразу <strong>явная формула Стирлинга 2-го рода</strong>: <span class="hl-a">S(${n}, ${m}) = Sur(${n}, ${m}) / ${m}! = ${sur} / ${fact(m)} = ${sNM}</span>
+      </div>
+      <table class="std">
+        <thead><tr><th>j</th><th>Знак</th><th>Выбор j пропущенных</th><th>Функций в пересечении</th><th>Вклад</th><th>Смысл</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="exp">
+        <strong>Шаг 5 (ПВИ и явная формула):</strong> Вычитая из всех mⁿ функций объединение «плохих» множеств Aᵢ, получаем ту же величину ${sur}, что и по формуле m!·S(n, m). Деление на m! даёт явную формулу для S(n, m).
+      </div>`;
+  } else {
+    // Full 16-cell table (section 4.4 of Kombinatorika.pdf) with live numbers!
+    const sumS = Array.from({ length: m }, (_, i) => stirling2(n, i + 1)).reduce((a, b) => a + b, 0);
+    const sumP = Array.from({ length: m }, (_, i) => intPartitions(n, i + 1)).reduce((a, b) => a + b, 0);
+    const pNM = intPartitions(n, m);
+    detail = `
+      <table class="std">
+        <thead>
+          <tr>
+            <th>Различимость (n = ${n} шаров, m = ${m} ящиков)</th>
+            <th>Произвольное</th>
+            <th>Инъективное (≤ 1)</th>
+            <th>Сюръективное (≥ 1)</th>
+            <th>Биективное (= 1)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="left"><strong>X разл., Y разл.</strong> (функции)</td>
+            <td class="mono">mⁿ = <strong class="hl-a">${total}</strong></td>
+            <td class="mono">[m]ₙ = <strong class="hl-a">${inj}</strong></td>
+            <td class="mono">m!·S(n,m) = <strong class="hl-g">${sur}</strong></td>
+            <td class="mono">${n === m ? `m! = <strong class="hl-p">${bij}</strong>` : '0'}</td>
+          </tr>
+          <tr>
+            <td class="left"><strong>X неразл., Y разл.</strong> (шары и перегородки)</td>
+            <td class="mono">[m]ⁿ/n! = C(${n + m - 1},${n}) = <strong>${comb(n + m - 1, n)}</strong></td>
+            <td class="mono">C(m,n) = <strong>${comb(m, n)}</strong></td>
+            <td class="mono">C(n−1,m−1) = <strong>${n >= m ? comb(n - 1, m - 1) : 0}</strong></td>
+            <td class="mono">${n === m ? '<strong>1</strong>' : '0'}</td>
+          </tr>
+          <tr>
+            <td class="left"><strong>X разл., Y неразл.</strong> (разбиения множества)</td>
+            <td class="mono">∑ S(n,k) = <strong>${sumS}</strong></td>
+            <td class="mono">${n <= m ? '<strong>1</strong>' : '0'}</td>
+            <td class="mono">S(n,m) = <strong class="hl-y">${sNM}</strong></td>
+            <td class="mono">${n === m ? '<strong>1</strong>' : '0'}</td>
+          </tr>
+          <tr>
+            <td class="left"><strong>X неразл., Y неразл.</strong> (разбиения числа)</td>
+            <td class="mono">∑ P(n,k) = <strong>${sumP}</strong></td>
+            <td class="mono">${n <= m ? '<strong>1</strong>' : '0'}</td>
+            <td class="mono">P(n,m) = <strong>${pNM}</strong></td>
+            <td class="mono">${n === m ? '<strong>1</strong>' : '0'}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="exp">
+        <strong>Шаг 6 (Полная таблица разд. 4.4 «Комбинаторика.pdf»):</strong> Вся комбинаторика раскладок сводится к 4 строкам (различимость X и Y) и 4 столбцам (ограничение на число прообразов). Меняй ползунки n и m выше и наблюдай, как синхронно пересчитываются все 16 ячеек!
+      </div>`;
+  }
+
+  return `
+    <div class="step-bar">${pills}</div>
+    <div class="param-bar">
+      <span><strong>|X| = n = <span class="hl-a">${n}</span></strong> <input type="range" min="1" max="6" value="${n}" oninput="setParams(this.value, fnM)"></span>
+      <span><strong>|Y| = m = <span class="hl-y">${m}</span></strong> <input type="range" min="1" max="6" value="${m}" oninput="setParams(fnN, this.value)"></span>
+      <span style="display:flex;gap:5px;flex-wrap:wrap;margin-left:auto">${presets}</span>
+    </div>
+    ${cards}
+    ${detail}`;
+}
+
+function render() {
+  document.getElementById('tab0').className = 'tab' + (tab === 0 ? ' on' : '');
+  document.getElementById('tab1').className = 'tab' + (tab === 1 ? ' on' : '');
+  const s = curStep(), mx = maxStep();
+  document.getElementById('b0').disabled = s === 0;
+  document.getElementById('bp').disabled = s === 0;
+  document.getElementById('bn').disabled = s === mx;
+  document.getElementById('bl').disabled = s === mx;
+  document.getElementById('pr').textContent = `Шаг ${s + 1} / ${mx + 1}`;
+  document.getElementById('main').innerHTML = tab === 0 ? renderTab0() : renderTab1();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(curStep() + 1);
+  if (e.key === 'ArrowLeft') go(curStep() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05. Пути по решётке и производящие функции — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel-dark: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.42rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 0.92rem; font-weight: 700; transition: 0.15s; }
+  .tab:hover { border-color: #64748b; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .subtabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+  .subtab { background: var(--panel-dark); border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.84rem; font-weight: 600; transition: 0.15s; }
+  .subtab:hover { color: var(--text); border-color: #64748b; }
+  .subtab.active { background: #1e3a5f; border-color: var(--accent); color: #e0f2fe; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.87rem; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.32fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  .explain { background: var(--panel-dark); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain b { color: #f8fafc; }
+  .formula-box { background: var(--panel-dark); border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px; margin-bottom: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.89rem; color: #f8fafc; overflow-x: auto; line-height: 1.55; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 0.83rem; margin-top: 6px; }
+  table.data th, table.data td { border-bottom: 1px solid var(--border); padding: 6px 6px; text-align: center; }
+  table.data th { color: var(--muted); font-weight: 600; background: var(--panel-dark); }
+  table.data tr.cur { background: #172554; }
+  table.data tr.cur td { color: #f8fafc; font-weight: 700; }
+  table.data tr.done td { color: #cbd5e1; }
+  table.data tr.future td { opacity: 0.35; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: var(--panel-dark); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+  .c-cyan { color: var(--accent); font-weight: 700; }
+  .c-green { color: var(--green); font-weight: 700; }
+  .c-amber { color: var(--amber); font-weight: 700; }
+  .c-rose { color: var(--rose); font-weight: 700; }
+  .c-violet { color: var(--violet); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>05. Пути по решётке и производящие функции (ОПФ)</h1>
+  <p class="sub">Два взгляда на биномиальные тождества: (1) комбинаторные пути на сетке для Вандермонда и «клюшки», (2) алгебра ОПФ — свёртка, дифференцирование и интегрирование.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="mainTab0" onclick="selectMainTab(0)">Вкладка 1. Пути по решётке (0,0) → (A,B)</button>
+    <button class="tab" id="mainTab1" onclick="selectMainTab(1)">Вкладка 2. Алгебра производящих функций (ОПФ)</button>
+  </div>
+
+  <div class="subtabs" id="subTabs"></div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(getStepCount() - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="leftTitle">Визуализация</h2>
+      <svg id="mainSvg" viewBox="0 0 620 420"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="rightTitle">Пошаговая таблица</h2>
+      <div class="formula-box" id="formulaBox"></div>
+      <div id="rightTable"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+function binom(n, k) {
+  if (k < 0 || k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  let r = 1;
+  for (let i = 1; i <= Math.min(k, n - k); i++) {
+    r = (r * (n - i + 1)) / i;
+  }
+  return Math.round(r);
+}
+
+// Generate up to maxPaths monotone paths from (x1,y1) to (x2,y2)
+function samplePaths(x1, y1, x2, y2, maxPaths) {
+  const dx = x2 - x1, dy = y2 - y1;
+  if (dx < 0 || dy < 0) return [];
+  const res = [];
+  function dfs(x, y, cur) {
+    if (res.length >= maxPaths) return;
+    if (x === x2 && y === y2) { res.push(cur.slice()); return; }
+    if (x < x2) { cur.push([x + 1, y]); dfs(x + 1, y, cur); cur.pop(); }
+    if (y < y2) { cur.push([x, y + 1]); dfs(x, y + 1, cur); cur.pop(); }
+  }
+  dfs(x1, y1, [[x1, y1]]);
+  return res;
+}
+
+const SUBMODES = [
+  [
+    { id: 'vand_gen', label: 'Вандермонд: m=3, n=4, r=4 → (4,3)', type: 'vandermonde', m: 3, n: 4, r: 4 },
+    { id: 'vand_sq',  label: 'Сумма квадратов: m=3, n=3, r=3 → (3,3)', type: 'vandermonde', m: 3, n: 3, r: 3 },
+    { id: 'hockey',   label: '«Клюшка»: k=2, n=5 → (3,3) по посл. шагу вправо', type: 'hockey', k: 2, n: 5 }
+  ],
+  [
+    { id: 'gf_conv', label: 'Свёртка: (1+x)³·(1+x)⁴ = (1+x)⁷ (при x⁴)', type: 'gf_conv', m: 3, n: 4, r: 4 },
+    { id: 'gf_calc', label: 'Дифференцирование и интегрирование (1+x)⁴', type: 'gf_calc', n: 4 }
+  ]
+];
+
+let mainTab = 0;
+let subIdx = [0, 0];
+let step = 0;
+
+function curSub() {
+  return SUBMODES[mainTab][subIdx[mainTab]];
+}
+
+function getStepCount() {
+  const cfg = curSub();
+  if (cfg.type === 'vandermonde') return cfg.r + 3; // 0=overview, 1..r+1 = k=0..r, r+2=summary
+  if (cfg.type === 'hockey') return (cfg.n - cfg.k + 1) + 2; // 0=overview, 1..=y=0..n-k, last=summary
+  if (cfg.type === 'gf_conv') return cfg.r + 3; // 0=overview, 1..r+1 = k=0..r, r+2=summary
+  if (cfg.type === 'gf_calc') return 6;
+  return 1;
+}
+
+function selectMainTab(t) {
+  mainTab = t;
+  step = 0;
+  document.getElementById('mainTab0').classList.toggle('active', t === 0);
+  document.getElementById('mainTab1').classList.toggle('active', t === 1);
+  renderSubTabs();
+  render();
+}
+
+function selectSub(i) {
+  subIdx[mainTab] = i;
+  step = 0;
+  renderSubTabs();
+  render();
+}
+
+function renderSubTabs() {
+  const box = document.getElementById('subTabs');
+  const list = SUBMODES[mainTab];
+  box.innerHTML = list.map((item, i) =>
+    `<button class="subtab ${i === subIdx[mainTab] ? 'active' : ''}" onclick="selectSub(${i})">${item.label}</button>`
+  ).join('');
+}
+
+function go(s) {
+  const maxS = getStepCount() - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  render();
+}
+
+// ============================================================
+// RENDER TAB 1A: VANDERMONDE ON GRID
+// ============================================================
+function renderVandermonde(cfg) {
+  const { m, n, r } = cfg;
+  const W = r;
+  const H = m + n - r;
+  const total = binom(m + n, r);
+  const svg = document.getElementById('mainSvg');
+  const ox = W === 3 ? 115 : 85;
+  const oy = 355;
+  const cw = W === 3 ? 125 : 108;
+  const ch = 92;
+  const sx = x => ox + x * cw;
+  const sy = y => oy - y * ch;
+
+  let html = '';
+  // Grid background lines
+  for (let x = 0; x <= W; x++) {
+    html += `<line x1="${sx(x)}" y1="${sy(0)}" x2="${sx(x)}" y2="${sy(H)}" stroke="#334155" stroke-width="1.4"/>`;
+    html += `<text x="${sx(x)}" y="${sy(0) + 22}" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">${x}</text>`;
+  }
+  for (let y = 0; y <= H; y++) {
+    html += `<line x1="${sx(0)}" y1="${sy(y)}" x2="${sx(W)}" y2="${sy(y)}" stroke="#334155" stroke-width="1.4"/>`;
+    html += `<text x="${sx(0) - 18}" y="${sy(y) + 4}" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">${y}</text>`;
+  }
+  html += `<text x="${sx(W) + 22}" y="${sy(0) + 4}" fill="#64748b" font-size="12" font-weight="700">x</text>`;
+  html += `<text x="${sx(0) - 2}" y="${sy(H) - 18}" fill="#64748b" font-size="12" font-weight="700">y</text>`;
+
+  // Diagonal line x + y = m
+  const xMinD = Math.max(0, m - H) - 0.35;
+  const xMaxD = Math.min(W, m) + 0.35;
+  html += `<line x1="${sx(xMinD)}" y1="${sy(m - xMinD)}" x2="${sx(xMaxD)}" y2="${sy(m - xMaxD)}" stroke="#fb7185" stroke-width="2.6" stroke-dasharray="7 5" opacity="0.9"/>`;
+  html += `<text x="${sx(Math.max(0, m - H)) - 10}" y="${sy(Math.min(H, m)) - 16}" fill="#fb7185" font-size="12.5" font-weight="700">диагональ x + y = ${m}</text>`;
+
+  const isKStep = (step >= 1 && step <= r + 1);
+  const curK = isKStep ? (step - 1) : -1;
+  const isSummary = (step === r + 2);
+
+  // Highlight bounding boxes and sample paths for active k
+  if (isKStep) {
+    const px = curK, py = m - curK;
+    const valid = (px >= 0 && px <= W && py >= 0 && py <= H);
+    if (valid) {
+      // Subgrid 1: (0,0) -> (px, py)
+      html += `<rect x="${sx(0) - 4}" y="${sy(py) - 4}" width="${px * cw + 8}" height="${py * ch + 8}" rx="8" fill="#38bdf8" opacity="0.10" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      // Subgrid 2: (px, py) -> (W, H)
+      html += `<rect x="${sx(px) - 4}" y="${sy(H) - 4}" width="${(W - px) * cw + 8}" height="${(H - py) * ch + 8}" rx="8" fill="#34d399" opacity="0.10" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+
+      const p1 = samplePaths(0, 0, px, py, 6);
+      p1.forEach((path, idx) => {
+        const off = (idx - (p1.length - 1) / 2) * 2.4;
+        const d = path.map((pt, j) => `${j === 0 ? 'M' : 'L'} ${sx(pt[0]) + off} ${sy(pt[1]) + off}`).join(' ');
+        html += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="${idx === 0 ? 3.2 : 1.7}" opacity="${idx === 0 ? 0.95 : 0.45}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      });
+      const p2 = samplePaths(px, py, W, H, 6);
+      p2.forEach((path, idx) => {
+        const off = (idx - (p2.length - 1) / 2) * 2.4;
+        const d = path.map((pt, j) => `${j === 0 ? 'M' : 'L'} ${sx(pt[0]) + off} ${sy(pt[1]) + off}`).join(' ');
+        html += `<path d="${d}" fill="none" stroke="#34d399" stroke-width="${idx === 0 ? 3.2 : 1.7}" opacity="${idx === 0 ? 0.95 : 0.45}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      });
+    }
+  }
+
+  // Draw lattice points
+  for (let x = 0; x <= W; x++) {
+    for (let y = 0; y <= H; y++) {
+      const onDiag = (x + y === m);
+      const isStart = (x === 0 && y === 0);
+      const isEnd = (x === W && y === H);
+      const isCurP = (isKStep && x === curK && y === m - curK);
+      let fill = '#1e293b', stroke = '#475569', rad = 5;
+      if (isStart) { fill = '#38bdf8'; stroke = '#e0f2fe'; rad = 8; }
+      else if (isEnd) { fill = '#34d399'; stroke = '#d1fae5'; rad = 8; }
+      else if (isCurP) { fill = '#fbbf24'; stroke = '#fef3c7'; rad = 10; }
+      else if (onDiag) { fill = isSummary ? '#fbbf24' : '#7f1d1d'; stroke = isSummary ? '#fef3c7' : '#fb7185'; rad = isSummary ? 8.5 : 7; }
+      html += `<circle cx="${sx(x)}" cy="${sy(y)}" r="${rad}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+      if (onDiag) {
+        const cnt = binom(m, x) * binom(n, r - x);
+        html += `<text x="${sx(x) + 12}" y="${sy(y) - 10}" fill="${isCurP || isSummary ? '#fbbf24' : '#fda4af'}" font-size="11.5" font-weight="700">P${x}(${x},${y})${isSummary ? ': ' + cnt : ''}</text>`;
+      }
+    }
+  }
+
+  // Out-of-bounds ghost point if curK yields y < 0 or y > H
+  if (isKStep && (m - curK < 0 || m - curK > H)) {
+    const gx = sx(Math.min(W, curK));
+    const gy = sy(0) + 38;
+    html += `<rect x="${gx - 78}" y="${gy - 14}" width="156" height="24" rx="6" fill="#4c0519" stroke="#fb7185" stroke-width="1.5"/>`;
+    html += `<text x="${gx}" y="${gy + 2}" text-anchor="middle" fill="#fecdd3" font-size="11" font-weight="700">P${curK}(${curK},${m - curK}) вне сетки → 0</text>`;
+  }
+
+  // Start & End labels
+  html += `<text x="${sx(0) - 8}" y="${sy(0) + 38}" fill="#38bdf8" font-size="12" font-weight="700">Старт (0,0)</text>`;
+  html += `<text x="${sx(W) - 36}" y="${sy(H) - 16}" fill="#34d399" font-size="12.5" font-weight="700">Финиш (${W},${H})</text>`;
+
+  svg.innerHTML = html;
+
+  // Right panel
+  const leftTitle = document.getElementById('leftTitle');
+  const rightTitle = document.getElementById('rightTitle');
+  const formulaBox = document.getElementById('formulaBox');
+  const rightTable = document.getElementById('rightTable');
+  const metricsBox = document.getElementById('metricsBox');
+  const legendBox = document.getElementById('legendBox');
+  const explainBox = document.getElementById('explainBox');
+
+  leftTitle.innerHTML = `Сетка (0,0) → (${W}, ${H}) и диагональ x + y = ${m} <span class="badge" style="background:#38bdf822;color:#38bdf8">всего ${total} путей</span>`;
+  rightTitle.innerHTML = `Разбиение по точкам P<sub>k</sub> = (k, ${m}−k)`;
+  formulaBox.textContent = `Σ_{k=0}^{${r}} C(${m}, k) · C(${n}, ${r} − k) = C(${m + n}, ${r}) = ${total}`;
+
+  let cum = 0;
+  let tbl = `<table class="data"><thead><tr><th>k</th><th>Точка P<sub>k</sub></th><th>Сегмент 1</th><th>Сегмент 2</th><th>Произведение</th><th>Сумма</th></tr></thead><tbody>`;
+  for (let k = 0; k <= r; k++) {
+    const c1 = binom(m, k), c2 = binom(n, r - k), prod = c1 * c2;
+    const shown = (step >= k + 1);
+    if (shown) cum += prod;
+    const cls = (step === k + 1) ? 'cur' : (shown ? 'done' : 'future');
+    const ptStr = (m - k >= 0 && m - k <= H) ? `(${k}, ${m - k})` : `(${k}, ${m - k}) ✕`;
+    tbl += `<tr class="${cls}"><td>${k}</td><td>${ptStr}</td><td class="c-cyan">C(${m},${k})=${c1}</td><td class="c-green">C(${n},${r - k})=${c2}</td><td class="c-amber">${prod}</td><td>${shown ? cum : '—'}</td></tr>`;
+  }
+  tbl += `</tbody></table>`;
+  rightTable.innerHTML = tbl;
+
+  legendBox.innerHTML = `
+    <span><i class="dot" style="background:#38bdf8"></i>Сегмент 1: (0,0) → P<sub>k</sub> (m=${m} шагов)</span>
+    <span><i class="dot" style="background:#34d399"></i>Сегмент 2: P<sub>k</sub> → (${W},${H}) (n=${n} шагов)</span>
+    <span><i class="dot" style="background:#fb7185"></i>Диагональ x + y = ${m}</span>`;
+
+  if (step === 0) {
+    explainBox.innerHTML = `<b>Идея доказательства Вандермонда на сетке:</b> любой монотонный путь из (0,0) в (${W},${H}) имеет длину ${m}+${n} = ${m + n} шагов. После каждого шага сумма x + y растёт ровно на +1, значит <b>каждый</b> путь пересекает прямую <b>x + y = ${m}</b> в единственной точке P<sub>k</sub> = (k, ${m}−k).`;
+  } else if (isKStep) {
+    const c1 = binom(m, curK), c2 = binom(n, r - curK);
+    if (m - curK < 0 || m - curK > H) {
+      explainBox.innerHTML = `<b>Шаг k = ${curK}:</b> точка P<sub>${curK}</sub>(${curK}, ${m - curK}) лежит вне прямоугольника [0,${W}]×[0,${H}]! Алгебраически это отражается соглашением C(${m}, ${curK}) = 0 (или C(${n}, ${r - curK}) = 0), вклад равен <b>0</b>.`;
+    } else {
+      explainBox.innerHTML = `<b>Шаг k = ${curK}, точка P<sub>${curK}</sub>(${curK}, ${m - curK}):</b> до диагонали нужно сделать ${curK} шагов вправо и ${m - curK} вверх → <b class="c-cyan">C(${m},${curK}) = ${c1}</b> путей. От P<sub>${curK}</sub> до (${W},${H}) нужно ${r - curK} вправо и ${H - (m - curK)} вверх → <b class="c-green">C(${n},${r - curK}) = ${c2}</b> путей. По правилу произведения: <b>${c1} × ${c2} = ${c1 * c2}</b> путей.`;
+    }
+  } else {
+    explainBox.innerHTML = `<b>Итог доказательства:</b> классы путей через разные точки диагонали P<sub>k</sub> попарно не пересекаются и покрывают все пути. Сумма <b>${cum}</b> в точности равна полному числу путей <b>C(${m + n}, ${r}) = ${total}</b>!${m === n && r === n ? ' Поскольку C(n, n−k) = C(n, k), получили сумму квадратов Σ C(n,k)² = C(2n, n)!' : ''}`;
+  }
+
+  metricsBox.innerHTML = `
+    <div class="metric"><div class="k">Длина пути (m + n)</div><div class="v">${m} + ${n} = ${m + n} шагов</div></div>
+    <div class="metric"><div class="k">Накоплено / Всего</div><div class="v" style="color:#fbbf24">${cum} / ${total}</div></div>`;
+}
+
+// ============================================================
+// RENDER TAB 1B: HOCKEY-STICK ON GRID (LAST RIGHT STEP)
+// ============================================================
+function renderHockey(cfg) {
+  const { k, n } = cfg; // target (k+1, n-k) = (3, 3), sum_{i=k}^n C(i,k) = C(n+1, k+1)
+  const W = k + 1, H = n - k;
+  const total = binom(n + 1, k + 1);
+  const svg = document.getElementById('mainSvg');
+  const ox = 115, oy = 355, cw = 125, ch = 92;
+  const sx = x => ox + x * cw;
+  const sy = y => oy - y * ch;
+
+  let html = '';
+  // Grid
+  for (let x = 0; x <= W; x++) {
+    html += `<line x1="${sx(x)}" y1="${sy(0)}" x2="${sx(x)}" y2="${sy(H)}" stroke="#334155" stroke-width="1.4"/>`;
+    html += `<text x="${sx(x)}" y="${sy(0) + 22}" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">${x}</text>`;
+  }
+  for (let y = 0; y <= H; y++) {
+    html += `<line x1="${sx(0)}" y1="${sy(y)}" x2="${sx(W)}" y2="${sy(y)}" stroke="#334155" stroke-width="1.4"/>`;
+    html += `<text x="${sx(0) - 18}" y="${sy(y) + 4}" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">${y}</text>`;
+  }
+  // Vertical cut between x=k and x=k+1
+  const cutX = (sx(k) + sx(k + 1)) / 2;
+  html += `<line x1="${cutX}" y1="${sy(H) - 24}" x2="${cutX}" y2="${sy(0) + 14}" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="6 5" opacity="0.85"/>`;
+  html += `<text x="${cutX}" y="${sy(H) - 30}" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="700">последний шаг вправо (x=${k}→${k + 1})</text>`;
+
+  const isYStep = (step >= 1 && step <= H + 1);
+  const curY = isYStep ? (step - 1) : -1;
+  const isSummary = (step === H + 2);
+
+  if (isYStep) {
+    // Prefix subgrid (0,0) -> (k, curY)
+    html += `<rect x="${sx(0) - 4}" y="${sy(curY) - 4}" width="${k * cw + 8}" height="${curY * ch + 8}" rx="8" fill="#38bdf8" opacity="0.11" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    const p1 = samplePaths(0, 0, k, curY, 6);
+    p1.forEach((path, idx) => {
+      const off = (idx - (p1.length - 1) / 2) * 2.4;
+      const d = path.map((pt, j) => `${j === 0 ? 'M' : 'L'} ${sx(pt[0]) + off} ${sy(pt[1]) + off}`).join(' ');
+      html += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="${idx === 0 ? 3.2 : 1.7}" opacity="${idx === 0 ? 0.95 : 0.45}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    });
+    // Last right step: (k, curY) -> (k+1, curY)
+    html += `<line x1="${sx(k)}" y1="${sy(curY)}" x2="${sx(k + 1) - 10}" y2="${sy(curY)}" stroke="#fbbf24" stroke-width="4.5" stroke-linecap="round"/>`;
+    html += `<polygon points="${sx(k + 1) - 3},${sy(curY)} ${sx(k + 1) - 15},${sy(curY) - 7} ${sx(k + 1) - 15},${sy(curY) + 7}" fill="#fbbf24"/>`;
+    // Forced vertical tail: (k+1, curY) -> (k+1, H)
+    if (curY < H) {
+      html += `<line x1="${sx(k + 1)}" y1="${sy(curY)}" x2="${sx(k + 1)}" y2="${sy(H) + 8}" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>`;
+    }
+  } else if (isSummary) {
+    for (let y = 0; y <= H; y++) {
+      html += `<line x1="${sx(k)}" y1="${sy(y)}" x2="${sx(k + 1) - 10}" y2="${sy(y)}" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>`;
+      html += `<polygon points="${sx(k + 1) - 3},${sy(y)} ${sx(k + 1) - 13},${sy(y) - 5.5} ${sx(k + 1) - 13},${sy(y) + 5.5}" fill="#fbbf24"/>`;
+    }
+  }
+
+  for (let x = 0; x <= W; x++) {
+    for (let y = 0; y <= H; y++) {
+      let fill = '#1e293b', stroke = '#475569', rad = 5;
+      if (x === 0 && y === 0) { fill = '#38bdf8'; stroke = '#e0f2fe'; rad = 8; }
+      else if (x === W && y === H) { fill = '#34d399'; stroke = '#d1fae5'; rad = 8; }
+      else if (isYStep && x === k && y === curY) { fill = '#fbbf24'; stroke = '#fef3c7'; rad = 9.5; }
+      else if (x === k) { fill = '#0c4a6e'; stroke = '#38bdf8'; rad = 7; }
+      html += `<circle cx="${sx(x)}" cy="${sy(y)}" r="${rad}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+      if (x === k) {
+        const iVal = k + y;
+        html += `<text x="${sx(x) - 12}" y="${sy(y) - 10}" text-anchor="end" fill="${(isYStep && y === curY) || isSummary ? '#fbbf24' : '#7dd3fc'}" font-size="11.5" font-weight="700">C(${iVal},${k})=${binom(iVal, k)}</text>`;
+      }
+    }
+  }
+  html += `<text x="${sx(0) - 8}" y="${sy(0) + 38}" fill="#38bdf8" font-size="12" font-weight="700">Старт (0,0)</text>`;
+  html += `<text x="${sx(W) - 20}" y="${sy(H) - 16}" fill="#34d399" font-size="12.5" font-weight="700">Финиш (${W},${H})</text>`;
+  svg.innerHTML = html;
+
+  // Right panel
+  document.getElementById('leftTitle').innerHTML = `«Клюшка» на сетке (0,0) → (${W}, ${H}) <span class="badge" style="background:#fbbf2422;color:#fbbf24">всего C(${n + 1},${k + 1}) = ${total}</span>`;
+  document.getElementById('rightTitle').innerHTML = `Классификация по высоте y последнего шага вправо`;
+  document.getElementById('formulaBox').textContent = `Σ_{i=${k}}^{${n}} C(i, ${k}) = C(${n + 1}, ${k + 1}) = ${total}   (подстановка i = ${k} + y)`;
+
+  let cum = 0;
+  let tbl = `<table class="data"><thead><tr><th>Высота y</th><th>i = k + y</th><th>Префикс (0,0)→(${k},y)</th><th>Хвост</th><th>Вклад</th><th>Сумма</th></tr></thead><tbody>`;
+  for (let y = 0; y <= H; y++) {
+    const iVal = k + y;
+    const ways = binom(iVal, k);
+    const shown = (step >= y + 1);
+    if (shown) cum += ways;
+    const cls = (step === y + 1) ? 'cur' : (shown ? 'done' : 'future');
+    tbl += `<tr class="${cls}"><td>y = ${y}</td><td>i = ${iVal}</td><td class="c-cyan">C(${iVal},${k}) = ${ways}</td><td class="c-green">1 (вверх)</td><td class="c-amber">${ways}</td><td>${shown ? cum : '—'}</td></tr>`;
+  }
+  tbl += `</tbody></table>`;
+  document.getElementById('rightTable').innerHTML = tbl;
+
+  document.getElementById('legendBox').innerHTML = `
+    <span><i class="dot" style="background:#38bdf8"></i>Префикс (0,0) → (${k}, y): C(${k}+y, ${k}) путей</span>
+    <span><i class="dot" style="background:#fbbf24"></i>Последний шаг вправо (${k},y) → (${k + 1},y)</span>
+    <span><i class="dot" style="background:#34d399"></i>Обязательный хвост вверх (1 путь)</span>`;
+
+  if (step === 0) {
+    document.getElementById('explainBox').innerHTML = `<b>Идея «клюшки» на сетке:</b> любой путь в (${W}, ${H}) делает ${W} шага вправо, значит он ровно один раз пересекает вертикальный барьер <b>x = ${k} → x = ${k + 1}</b> на некоторой высоте y ∈ {0, …, ${H}}. После этого остаётся идти только строго вверх (1 способ)!`;
+  } else if (isYStep) {
+    const iVal = k + curY, ways = binom(iVal, k);
+    document.getElementById('explainBox').innerHTML = `<b>Высота y = ${curY} (шаг i = ${k} + ${curY} = ${iVal}):</b> до точки (${k}, ${curY}) ведут <b class="c-cyan">C(${iVal}, ${k}) = ${ways}</b> путей. Затем фиксированный последний шаг вправо (${k},${curY}) → (${W},${curY}) и ${H - curY} обязательных шагов вверх до (${W},${H}). Вклад = <b>${ways}</b>.`;
+  } else {
+    document.getElementById('explainBox').innerHTML = `<b>Итог:</b> 1 + 3 + 6 + 10 = <b>${cum} = C(${n + 1}, ${k + 1})</b>! Разбиение по координате последнего шага вправо на (k+1, n−k) симметрично разбиению по последнему шагу вверх на (n−k, k+1).`;
+  }
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Параметры</div><div class="v">k = ${k}, n = ${n}</div></div>
+    <div class="metric"><div class="k">Накоплено / Цель</div><div class="v" style="color:#fbbf24">${cum} / ${total}</div></div>`;
+}
+
+// ============================================================
+// RENDER TAB 2A: OGF CONVOLUTION (1+x)^m * (1+x)^n = (1+x)^(m+n)
+// ============================================================
+function renderGFConv(cfg) {
+  const { m, n, r } = cfg;
+  const total = binom(m + n, r);
+  const svg = document.getElementById('mainSvg');
+
+  const isKStep = (step >= 1 && step <= r + 1);
+  const curK = isKStep ? (step - 1) : -1;
+  const isSummary = (step === r + 2);
+
+  let html = '';
+  // Labels for polynomials
+  html += `<text x="20" y="34" fill="#38bdf8" font-size="14" font-weight="800">A(x) = (1 + x)^${m}:</text>`;
+  html += `<text x="20" y="220" fill="#34d399" font-size="14" font-weight="800">B(x) = (1 + x)^${n}:</text>`;
+  html += `<text x="20" y="352" fill="#fbbf24" font-size="14" font-weight="800">[x^${r}] (A · B)(x) = [x^${r}](1 + x)^${m + n}:</text>`;
+
+  const boxW = 92, boxH = 44, gap = 14, startX = 24;
+  const posA = [], posB = [];
+  for (let i = 0; i <= r; i++) {
+    const x = startX + i * (boxW + gap);
+    posA.push({ x: x + boxW / 2, y: 74 });
+    const existsA = (i <= m);
+    const activeA = (isKStep && i === curK) || (isSummary && existsA);
+    const fill = !existsA ? '#111827' : (activeA ? '#0c4a6e' : '#0f172a');
+    const stroke = !existsA ? '#fb7185' : (activeA ? '#38bdf8' : '#334155');
+    const dash = !existsA ? '4 3' : '';
+    html += `<rect x="${x}" y="52" width="${boxW}" height="${boxH}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${activeA ? 2.5 : 1.3}" stroke-dasharray="${dash}"/>`;
+    html += `<text x="${x + boxW / 2}" y="71" text-anchor="middle" fill="${existsA ? '#f8fafc' : '#fb7185'}" font-size="13" font-weight="700">${binom(m, i)}·x^${i}</text>`;
+    html += `<text x="${x + boxW / 2}" y="88" text-anchor="middle" fill="#94a3b8" font-size="10.5">C(${m},${i}) = ${binom(m, i)}</text>`;
+  }
+
+  for (let j = 0; j <= n; j++) {
+    const x = startX + j * (boxW + gap);
+    posB.push({ x: x + boxW / 2, y: 260 });
+    const activeB = (isKStep && j === r - curK) || (isSummary && r - j <= m && r - j >= 0);
+    const fill = activeB ? '#064e3b' : '#0f172a';
+    const stroke = activeB ? '#34d399' : '#334155';
+    html += `<rect x="${x}" y="238" width="${boxW}" height="${boxH}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${activeB ? 2.5 : 1.3}"/>`;
+    html += `<text x="${x + boxW / 2}" y="257" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">${binom(n, j)}·x^${j}</text>`;
+    html += `<text x="${x + boxW / 2}" y="274" text-anchor="middle" fill="#94a3b8" font-size="10.5">C(${n},${j}) = ${binom(n, j)}</text>`;
+  }
+
+  // Pairing curves for shown k
+  for (let k = 0; k <= r; k++) {
+    const j = r - k;
+    const shown = (step >= k + 1);
+    if (!shown) continue;
+    const isCur = (step === k + 1);
+    const pA = posA[k], pB = posB[j];
+    const prod = binom(m, k) * binom(n, j);
+    const col = prod === 0 ? '#fb7185' : (isCur ? '#fbbf24' : '#64748b');
+    const op = isCur ? 1 : (isSummary ? 0.78 : 0.35);
+    const midX = (pA.x + pB.x) / 2;
+    const midY = 166;
+    html += `<path d="M ${pA.x} 96 C ${pA.x} ${midY}, ${pB.x} ${midY}, ${pB.x} 238" fill="none" stroke="${col}" stroke-width="${isCur ? 3.2 : 1.8}" opacity="${op}" stroke-dasharray="${prod === 0 ? '5 4' : ''}"/>`;
+    if (isCur || isSummary) {
+      const lx = isCur ? midX : (pA.x * 0.55 + pB.x * 0.45);
+      const ly = isCur ? 166 : (130 + k * 21);
+      html += `<rect x="${lx - 42}" y="${ly - 13}" width="84" height="24" rx="12" fill="#0b1220" stroke="${col}" stroke-width="1.6"/>`;
+      html += `<text x="${lx}" y="${ly + 3}" text-anchor="middle" fill="${prod === 0 ? '#fda4af' : '#fef3c7'}" font-size="11.5" font-weight="700">${binom(m, k)}·${binom(n, j)} = ${prod}</text>`;
+    }
+  }
+
+  // Accumulated result box at bottom
+  let cum = 0, parts = [];
+  for (let k = 0; k <= r; k++) {
+    if (step >= k + 1) {
+      const p = binom(m, k) * binom(n, r - k);
+      cum += p;
+      parts.push(`${p}`);
+    }
+  }
+  html += `<rect x="20" y="366" width="580" height="40" rx="10" fill="#0b1220" stroke="#fbbf24" stroke-width="2"/>`;
+  const sumText = parts.length === 0
+    ? `Выбираем пары (x^k, x^(${r}−k)), чтобы сумма степеней была k + (${r}−k) = ${r}`
+    : `${parts.join(' + ')} = ${cum}·x^${r}   ${step === r + 2 ? '≡  C(' + (m + n) + ',' + r + ')·x^' + r + ' = ' + total + '·x^' + r : ''}`;
+  html += `<text x="310" y="391" text-anchor="middle" fill="#fef3c7" font-size="13.5" font-weight="700">${sumText}</text>`;
+  svg.innerHTML = html;
+
+  // Right panel
+  document.getElementById('leftTitle').innerHTML = `Свёртка Коши: (1+x)<sup>${m}</sup> · (1+x)<sup>${n}</sup> = (1+x)<sup>${m + n}</sup>`;
+  document.getElementById('rightTitle').innerHTML = `Извлечение коэффициента [x<sup>${r}</sup>]`;
+  document.getElementById('formulaBox').textContent = `[x^${r}] (1+x)^${m}(1+x)^${n} = Σ_{k=0}^{${r}} C(${m},k)·C(${n},${r}−k) = C(${m + n},${r}) = ${total}`;
+
+  let acc = 0;
+  let tbl = `<table class="data"><thead><tr><th>Пара степеней</th><th>Из A(x)</th><th>Из B(x)</th><th>Вклад в x<sup>${r}</sup></th><th>Сумма</th></tr></thead><tbody>`;
+  for (let k = 0; k <= r; k++) {
+    const j = r - k;
+    const c1 = binom(m, k), c2 = binom(n, j), prod = c1 * c2;
+    const shown = (step >= k + 1);
+    if (shown) acc += prod;
+    const cls = (step === k + 1) ? 'cur' : (shown ? 'done' : 'future');
+    tbl += `<tr class="${cls}"><td>x<sup>${k}</sup> · x<sup>${j}</sup></td><td class="c-cyan">${c1}</td><td class="c-green">${c2}</td><td class="c-amber">${prod}</td><td>${shown ? acc : '—'}</td></tr>`;
+  }
+  tbl += `</tbody></table>`;
+  document.getElementById('rightTable').innerHTML = tbl;
+
+  document.getElementById('legendBox').innerHTML = `
+    <span><i class="dot" style="background:#38bdf8"></i>Коэффициенты A(x) = (1+x)<sup>${m}</sup></span>
+    <span><i class="dot" style="background:#34d399"></i>Коэффициенты B(x) = (1+x)<sup>${n}</sup></span>
+    <span><i class="dot" style="background:#fbbf24"></i>Текущая пара свёртки</span>`;
+
+  if (step === 0) {
+    document.getElementById('explainBox').innerHTML = `<b>Алгебраический метод (ОПФ):</b> по определению произведения рядов (свёртки Коши) коэффициент при x<sup>${r}</sup> в произведении A(x)·B(x) равен сумме произведений коэффициентов при x<sup>k</sup> и x<sup>${r}−k</sup> по всем k = 0…${r}.`;
+  } else if (isKStep) {
+    const j = r - curK, c1 = binom(m, curK), c2 = binom(n, j);
+    document.getElementById('explainBox').innerHTML = c1 === 0
+      ? `<b>k = ${curK}:</b> в многочлене (1+x)<sup>${m}</sup> нет степени x<sup>${curK}</sup> (C(${m},${curK}) = 0), поэтому пара x<sup>${curK}</sup>·x<sup>${j}</sup> даёт нулевой вклад <b>0</b>.`
+      : `<b>k = ${curK}:</b> берём <b class="c-cyan">${c1}·x<sup>${curK}</sup></b> из (1+x)<sup>${m}</sup> и <b class="c-green">${c2}·x<sup>${j}</sup></b> из (1+x)<sup>${n}</sup>. Произведение: <b>${c1 * c2}·x<sup>${r}</sup></b>.`;
+  } else {
+    document.getElementById('explainBox').innerHTML = `<b>Тождество Вандермонда доказано алгебраически:</b> слева сумма свёртки равна <b>${acc}</b>, а справа в (1+x)<sup>${m + n}</sup> коэффициент при x<sup>${r}</sup> по биному Ньютона равен <b>C(${m + n}, ${r}) = ${total}</b>.`;
+  }
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Степень извлечения</div><div class="v">x<sup>${r}</sup> (k + j = ${r})</div></div>
+    <div class="metric"><div class="k">Накопленный [x<sup>${r}</sup>]</div><div class="v" style="color:#fbbf24">${acc} / ${total}</div></div>`;
+}
+
+// ============================================================
+// RENDER TAB 2B: DIFFERENTIATION & INTEGRATION OF (1+x)^4
+// ============================================================
+const CALC_STEPS = [
+  {
+    badge: "Базовая ОПФ",
+    color: "#38bdf8",
+    op: "Исходный многочлен f(x) = (1 + x)⁴",
+    closed: "f(x) = (1 + x)⁴   →   f(1) = 2⁴ = 16",
+    terms: ["1", "4x", "6x²", "4x³", "1x⁴"],
+    vals: ["1", "4", "6", "4", "1"],
+    sumStr: "1 + 4 + 6 + 4 + 1 = 16 = 2⁴",
+    formula: "Σ C(4, k) = 2⁴ = 16",
+    note: "Стартовая точка: производящая функция 4-й строки треугольника Паскаля. Подстановка x = 1 немедленно даёт сумму всех биномиальных коэффициентов 2⁴ = 16."
+  },
+  {
+    badge: "d/dx → вес k",
+    color: "#34d399",
+    op: "Дифференцирование: f'(x) = d/dx [(1 + x)⁴]",
+    closed: "f'(x) = 4(1 + x)³   →   f'(1) = 4·2³ = 32",
+    terms: ["0", "4", "12x", "12x²", "4x³"],
+    vals: ["0", "4", "12", "12", "4"],
+    sumStr: "0 + 4 + 12 + 12 + 4 = 32 = 4·2³",
+    formula: "Σ k·C(4, k) = n·2^(n−1) = 4·8 = 32",
+    note: "Производная «спускает» показатель k перед каждым C(4,k)xᵏ⁻¹ (константа k=0 обнуляется!). Подстановка x = 1 даёт Σ k·C(n,k) = n·2ⁿ⁻¹ = 32."
+  },
+  {
+    badge: "× x (сдвиг назад)",
+    color: "#a78bfa",
+    op: "Умножение на x: g(x) = x·f'(x) = 4x(1 + x)³",
+    closed: "x·f'(x) = 4x(1 + x)³   (восстановили степень xᵏ!)",
+    terms: ["0", "4x", "12x²", "12x³", "4x⁴"],
+    vals: ["0", "4", "12", "12", "4"],
+    sumStr: "x·f'(x) при x = 1 по-прежнему даёт 32",
+    formula: "Σ k·C(4, k) xᵏ = n·x·(1 + x)^(n−1)",
+    note: "Критически важный шаг перед вторым дифференцированием! Если продифференцировать f'(x) сразу, получится k(k−1), а НЕ k². Домножение на x возвращает показатель к xᵏ."
+  },
+  {
+    badge: "d/dx от x·f'(x) → k²",
+    color: "#fbbf24",
+    op: "Повторное дифференцирование: [x·f'(x)]' = 4(1+x)³ + 12x(1+x)²",
+    closed: "При x=1: 4·2³ + 4·3·2² = 32 + 48 = 80 = 4·5·2²",
+    terms: ["0", "4", "24x", "36x²", "16x³"],
+    vals: ["0", "4", "24", "36", "16"],
+    sumStr: "0 + 4 + 24 + 36 + 16 = 80 = 4·5·2²",
+    formula: "Σ k²·C(4, k) = n(n+1)·2^(n−2) = 4·5·4 = 80",
+    note: "Второе дифференцирование спускает степень k во второй раз: k·k = k²! Слева применяется правило произведения Лейбница: [nx(1+x)ⁿ⁻¹]' = n(1+x)ⁿ⁻¹ + n(n−1)x(1+x)ⁿ⁻²."
+  },
+  {
+    badge: "∫₀ˣ → делитель 1/(k+1)",
+    color: "#fb7185",
+    op: "Интегрирование: ∫₀ˣ (1 + t)⁴ dt = [(1 + x)⁵ − 1] / 5",
+    closed: "При x=1: (2⁵ − 1) / 5 = 31 / 5 = 6.2",
+    terms: ["x", "2x²", "2x³", "x⁴", "⅕x⁵"],
+    vals: ["1", "2", "2", "1", "1/5"],
+    sumStr: "1 + 2 + 2 + 1 + 1/5 = 31/5 = (2⁵ − 1)/5",
+    formula: "Σ C(4, k)/(k+1) = (2^(n+1) − 1)/(n+1) = 31/5",
+    note: "Интегрирование ∫₀ˣ tᵏ dt = xᵏ⁺¹/(k+1) порождает знаменатель (k+1). Не забудьте вычесть нижний предел при t = 0: (1+0)⁵/5 = 1/5, откуда в числителе именно 2⁵ − 1!"
+  },
+  {
+    badge: "Сборка задачи из ДЗ",
+    color: "#38bdf8",
+    op: "Итог ДЗ: Σ C(4, k)·(k² + 2k − 1/(k+1))",
+    closed: "n(n+5)·2^(n−2) − (2^(n+1)−1)/(n+1) = 4·9·4 − 31/5 = 689/5",
+    terms: ["−1", "10", "46", "59", "119/5"],
+    vals: ["−1", "10", "46", "59", "23.8"],
+    sumStr: "80 + 2·32 − 31/5 = 144 − 6.2 = 137.8 = 689/5",
+    formula: "S(4) = 80 + 64 − 31/5 = 689/5 (проверено почленно!)",
+    note: "По линейности объединяем три найденные суммы: Σ k²C(4,k) = 80, Σ 2kC(4,k) = 64, −Σ C(4,k)/(k+1) = −31/5. Почленная проверка: (−1) + 10 + 46 + 59 + 23.8 = 137.8 = 689/5!"
+  }
+];
+
+function renderGFCalc() {
+  const st = CALC_STEPS[step];
+  const svg = document.getElementById('mainSvg');
+  let html = '';
+
+  // Closed-form banner on top
+  html += `<rect x="18" y="18" width="584" height="68" rx="11" fill="#0b1220" stroke="${st.color}" stroke-width="2.2"/>`;
+  html += `<text x="36" y="44" fill="${st.color}" font-size="13" font-weight="800">${st.op}</text>`;
+  html += `<text x="36" y="70" fill="#f8fafc" font-size="13.5" font-weight="700" font-family="ui-monospace, monospace">${st.closed}</text>`;
+
+  // Original polynomial row (n=4)
+  const boxW = 104, gap = 14, startX = 20;
+  const orig = ["1", "4x", "6x²", "4x³", "x⁴"];
+  html += `<text x="20" y="114" fill="#94a3b8" font-size="12" font-weight="700">Исходные члены (1 + x)⁴:</text>`;
+  for (let k = 0; k <= 4; k++) {
+    const x = startX + k * (boxW + gap);
+    html += `<rect x="${x}" y="124" width="${boxW}" height="44" rx="8" fill="#0f172a" stroke="#475569" stroke-width="1.4"/>`;
+    html += `<text x="${x + boxW / 2}" y="143" text-anchor="middle" fill="#cbd5e1" font-size="13" font-weight="700">${orig[k]}</text>`;
+    html += `<text x="${x + boxW / 2}" y="159" text-anchor="middle" fill="#64748b" font-size="10.5">k = ${k}, C(4,${k})=${binom(4, k)}</text>`;
+    // Arrow downward
+    const cx = x + boxW / 2;
+    html += `<line x1="${cx}" y1="170" x2="${cx}" y2="226" stroke="${st.color}" stroke-width="2.2"/>`;
+    html += `<polygon points="${cx},232 ${cx - 5.5},222 ${cx + 5.5},222" fill="${st.color}"/>`;
+  }
+
+  // Operation pill across arrows
+  html += `<rect x="210" y="188" width="200" height="26" rx="13" fill="#1e293b" stroke="${st.color}" stroke-width="1.6"/>`;
+  html += `<text x="310" y="205" text-anchor="middle" fill="${st.color}" font-size="12" font-weight="800">${st.badge}</text>`;
+
+  // Transformed terms row
+  html += `<text x="20" y="252" fill="${st.color}" font-size="12" font-weight="700">После преобразования (и подстановка x = 1):</text>`;
+  for (let k = 0; k <= 4; k++) {
+    const x = startX + k * (boxW + gap);
+    html += `<rect x="${x}" y="262" width="${boxW}" height="62" rx="9" fill="#0b1220" stroke="${st.color}" stroke-width="2"/>`;
+    html += `<text x="${x + boxW / 2}" y="285" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800">${st.terms[k]}</text>`;
+    html += `<line x1="${x + 12}" y1="296" x2="${x + boxW - 12}" y2="296" stroke="#334155" stroke-width="1"/>`;
+    html += `<text x="${x + boxW / 2}" y="314" text-anchor="middle" fill="${st.color}" font-size="12" font-weight="700">x=1 → ${st.vals[k]}</text>`;
+  }
+
+  // Sum banner
+  html += `<rect x="20" y="348" width="580" height="52" rx="10" fill="#172554" stroke="${st.color}" stroke-width="2"/>`;
+  html += `<text x="310" y="370" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-weight="600">Сумма при x = 1:</text>`;
+  html += `<text x="310" y="390" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800" font-family="ui-monospace, monospace">${st.sumStr}</text>`;
+
+  svg.innerHTML = html;
+
+  // Right panel
+  document.getElementById('leftTitle').innerHTML = `Операторы над ОПФ (1 + x)⁴ <span class="badge" style="background:${st.color}22;color:${st.color}">${st.badge}</span>`;
+  document.getElementById('rightTitle').innerHTML = `Сводная карта шагов (n = 4)`;
+  document.getElementById('formulaBox').textContent = st.formula;
+
+  let tbl = `<table class="data"><thead><tr><th>Шаг</th><th>Операция над (1+x)ⁿ</th><th>Вес при C(n,k)</th><th>Значение (n=4)</th></tr></thead><tbody>`;
+  const summaryRows = [
+    ["1", "f(1)", "1", "16"],
+    ["2", "f'(1)", "k", "32"],
+    ["3", "x·f'(x)", "k (возврат xᵏ)", "32"],
+    ["4", "[x·f'(x)]'|_{x=1}", "k²", "80"],
+    ["5", "∫₀¹ f(x) dx", "1 / (k + 1)", "31/5"],
+    ["6", "ДЗ: k² + 2k − 1/(k+1)", "комбинация", "689/5"]
+  ];
+  summaryRows.forEach((row, idx) => {
+    const cls = idx === step ? 'cur' : (idx < step ? 'done' : 'future');
+    tbl += `<tr class="${cls}"><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td class="c-amber">${row[3]}</td></tr>`;
+  });
+  tbl += `</tbody></table>`;
+  document.getElementById('rightTable').innerHTML = tbl;
+
+  document.getElementById('legendBox').innerHTML = `
+    <span><i class="dot" style="background:#34d399"></i>d/dx даёт множитель k</span>
+    <span><i class="dot" style="background:#fbbf24"></i>(x·d/dx)² даёт множитель k²</span>
+    <span><i class="dot" style="background:#fb7185"></i>∫₀¹ даёт делитель 1/(k+1)</span>`;
+  document.getElementById('explainBox').innerHTML = st.note;
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="k">Общая формула (n)</div><div class="v" style="font-size:0.86rem;color:${st.color}">${step === 0 ? '2ⁿ' : step <= 2 ? 'n·2ⁿ⁻¹' : step === 3 ? 'n(n+1)·2ⁿ⁻²' : step === 4 ? '(2ⁿ⁺¹−1)/(n+1)' : 'n(n+5)2ⁿ⁻² − (2ⁿ⁺¹−1)/(n+1)'}</div></div>
+    <div class="metric"><div class="k">Статус проверки</div><div class="v" style="color:#34d399">n = 4: точно совпало</div></div>`;
+}
+
+function render() {
+  const count = getStepCount();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${count}`;
+  document.getElementById('btnFirst').disabled = (step === 0);
+  document.getElementById('btnPrev').disabled = (step === 0);
+  document.getElementById('btnNext').disabled = (step === count - 1);
+  document.getElementById('btnLast').disabled = (step === count - 1);
+
+  const cfg = curSub();
+  if (cfg.type === 'vandermonde') renderVandermonde(cfg);
+  else if (cfg.type === 'hockey') renderHockey(cfg);
+  else if (cfg.type === 'gf_conv') renderGFConv(cfg);
+  else if (cfg.type === 'gf_calc') renderGFCalc();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(getStepCount() - 1);
+});
+
+renderSubTabs();
+render();
+</script>
+</body>
+</html>

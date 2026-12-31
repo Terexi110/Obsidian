@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>17. Деревья: 4 эквивалентных свойства, мосты, хорды и остовные деревья</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181c26;
+    --panel2: #12151e;
+    --border: #2a3142;
+    --text: #e6ebf5;
+    --muted: #93a0b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #fb7185;
+    --purple: #a78bfa;
+    --orange: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 18px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.38rem; letter-spacing: -0.01em; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  button.btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); }
+  button.btn.active {
+    background: #103a56;
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  button.btn:disabled { opacity: 0.38; cursor: default; }
+  .prog {
+    margin-left: auto;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .pill.active {
+    background: #103a56;
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  .pill.done { border-color: #1c5c47; color: var(--green); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .step-box {
+    background: var(--panel2);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .step-title { font-weight: 700; font-size: 1rem; margin: 0 0 4px; color: #f8fafc; }
+  .step-desc { margin: 0; font-size: 0.9rem; color: #cbd5e1; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .pane {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .pane h3 {
+    margin: 0 0 10px;
+    font-size: 0.94rem;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  svg.graph {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .b-ok { background: #0f3a2f; color: var(--green); border: 1px solid #1c6b54; }
+  .b-err { background: #3b1925; color: var(--red); border: 1px solid #7a2943; }
+  .b-info { background: #103a56; color: var(--accent); border: 1px solid #1d5d86; }
+  .b-warn { background: #3b2d12; color: var(--yellow); border: 1px solid #78591c; }
+  .prop-list { display: flex; flex-direction: column; gap: 8px; }
+  .prop-item {
+    background: #0d121c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 0.86rem;
+  }
+  .prop-item.hl {
+    border-color: var(--accent);
+    background: #102336;
+  }
+  .prop-item.hl-warn {
+    border-color: var(--yellow);
+    background: #29200e;
+  }
+  .prop-item.hl-red {
+    border-color: var(--red);
+    background: #2c141d;
+  }
+  .formula-box {
+    background: #0d121c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    color: #dbeafe;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--muted);
+  }
+  table.tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    margin-top: 8px;
+  }
+  table.tbl th, table.tbl td {
+    border: 1px solid var(--border);
+    padding: 5px 8px;
+    text-align: center;
+  }
+  table.tbl th { background: #1a2130; color: var(--muted); }
+  .sub-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>17. Деревья: эквивалентность четырёх свойств, леммы и построение остовного дерева</h1>
+  <p class="sub">Интерактивный разбор к билету №17 (курс «Дискретная математика», 1-й семестр ВШПИ). Управление: кнопки или клавиши <span class="kbd">←</span> / <span class="kbd">→</span>.</p>
+
+  <div class="bar">
+    <button class="btn active" id="tab1Btn" onclick="switchTab(1)">Вкладка 1: Карта 4 свойств дерева T (n = 8, m = 7)</button>
+    <button class="btn" id="tab2Btn" onclick="switchTab(2)">Вкладка 2: Остовное дерево (удаление циклов vs BFS)</button>
+    <span class="prog" id="progLabel">Шаг 1 / 7</span>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="firstBtn" onclick="goStep(0)">⏮ В начало</button>
+    <button class="btn" id="prevBtn" onclick="goStep(step - 1)">← Назад</button>
+    <button class="btn" id="nextBtn" onclick="goStep(step + 1)">Вперёд →</button>
+    <button class="btn" id="lastBtn" onclick="goStep(stepsCount() - 1)">В конец ⏭</button>
+  </div>
+
+  <div class="pills" id="pillsBar"></div>
+
+  <div class="card">
+    <div class="step-box">
+      <div class="step-title" id="stepTitle"></div>
+      <p class="step-desc" id="stepDesc"></p>
+    </div>
+
+    <div id="tab1View">
+      <div class="grid">
+        <div class="pane">
+          <h3>
+            <span id="t1GraphTitle">Дерево T (n = 8, m = 7)</span>
+            <span class="badge b-ok" id="t1InvBadge">|E| = |V| - 1 (7 = 8 - 1)</span>
+          </h3>
+          <svg class="graph" id="svgTree" viewBox="0 0 480 285"></svg>
+          <div class="legend" id="t1Legend"></div>
+          <div class="formula-box" id="t1Formula"></div>
+        </div>
+
+        <div class="pane">
+          <h3>
+            <span>Четыре свойства дерева («Графы 3.pdf», стр. 21) + мосты и хорды</span>
+          </h3>
+          <div class="prop-list" id="propList"></div>
+          <div class="formula-box" id="t1ProofBox" style="border-left:3px solid #38bdf8;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab2View" style="display:none;">
+      <div class="sub-tabs">
+        <button class="btn active" id="modeABtn" onclick="setSpanMode('A')">Способ A: Вырезание рёбер из циклов (top-down)</button>
+        <button class="btn" id="modeBBtn" onclick="setSpanMode('B')">Способ B: Построение BFS-дерева от вершины 1 (bottom-up)</button>
+      </div>
+      <div class="grid">
+        <div class="pane">
+          <h3>
+            <span id="t2GraphTitle">Связный граф G (n = 7, m = 10)</span>
+            <span class="badge b-info" id="t2EdgeBadge">Рёбер в остове: 10 / 6</span>
+          </h3>
+          <svg class="graph" id="svgSpan" viewBox="0 0 460 295"></svg>
+          <div class="legend" id="t2Legend"></div>
+        </div>
+        <div class="pane">
+          <h3><span>Трассировка алгоритма</span></h3>
+          <div class="formula-box" id="t2StateBox"></div>
+          <table class="tbl" id="t2Table"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== TAB 1 DATA: TREE T (n=8, m=7) ======
+const T_NODES = [
+  { id: 1, x: 55,  y: 130 },
+  { id: 2, x: 145, y: 130 },
+  { id: 3, x: 240, y: 130 },
+  { id: 4, x: 335, y: 130 },
+  { id: 5, x: 425, y: 130 },
+  { id: 6, x: 145, y: 230 },
+  { id: 7, x: 240, y: 40  },
+  { id: 8, x: 335, y: 230 }
+];
+const T_EDGES = [
+  [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [3, 7], [4, 8]
+];
+
+const TAB1_STEPS = [
+  {
+    pill: '1. Свойство (1)',
+    activeProp: 1,
+    removedNodes: [],
+    removedEdge: null,
+    addedChord: null,
+    hlPath: null,
+    hlLeaves: [1, 5, 6, 7, 8],
+    title: 'Шаг 1. Свойство (1): T — дерево (связен и ацикличен)',
+    desc: 'Граф T имеет n = 8 вершин и m = 7 рёбер. Он связен и не содержит циклов. Пять вершин степени 1 — листья {1, 5, 6, 7, 8}; три внутренние вершины {2, 3, 4} имеют степень 3.',
+    formula: 'Формула листьев (Теорема 17.4): L = 2 + Σ(deg(v) − 2) = 2 + (3−2) + (3−2) + (3−2) = 5 ✓',
+    proof: 'Цикл доказательства Теоремы 17.1: (1) ⇒ (2) ⇒ (3) ⇒ (4) ⇒ (1). На следующих шагах проследим каждую ключевую лемму и импликацию.'
+  },
+  {
+    pill: '2. Лемма о 2 листьях',
+    activeProp: 1,
+    removedNodes: [],
+    removedEdge: null,
+    addedChord: null,
+    hlPath: [1, 2, 3, 4, 5],
+    hlLeaves: [1, 5],
+    title: 'Шаг 2. Лемма 17.1: максимальный простой путь даёт ≥ 2 листа',
+    desc: 'Возьмём простой путь максимальной длины P = (1 → 2 → 3 → 4 → 5) (длина 4). У конца 1 не может быть другого соседа w: если w ∉ P, путь удлинится; если w ∈ P, замкнётся простой цикл! То же верно для конца 5. Значит deg(1) = deg(5) = 1.',
+    formula: 'Максимальный путь P = (1, 2, 3, 4, 5), длина k = 4 ⇒ оба конца (1 и 5) — листья!',
+    proof: '⚠️ Краевой случай: при n = 1 (граф K₁) листьев 0, поэтому в Лемме 17.1 обязательно условие n ≥ 2!'
+  },
+  {
+    pill: '3. Индукция: шаг 1 (отрываем лист 1)',
+    activeProp: 3,
+    removedNodes: [1],
+    removedEdge: null,
+    addedChord: null,
+    hlPath: null,
+    hlLeaves: [5, 6, 7, 8],
+    title: 'Шаг 3. Лемма 17.2 + Индукция (1) ⇒ (3): отрываем лист 1',
+    desc: 'Удаление листа 1 и его единственного ребра {1,2} сохраняет ацикличность (подграф дерева) и связность (лист степени 1 не может лежать внутри простого пути между другими вершинами). Осталось дерево с n = 7, m = 6.',
+    formula: 'После удаления {1}: |V| = 7, |E| = 6 ⇒ инвариант |E| = |V| − 1 сохраняется!',
+    proof: 'Лемма 17.2 делает возможным индуктивный переход (n − 1 → n) при доказательстве |E| = |V| − 1.'
+  },
+  {
+    pill: '4. Индукция: до K₁',
+    activeProp: 3,
+    removedNodes: [1, 6, 2, 7, 8, 5, 4],
+    removedEdge: null,
+    addedChord: null,
+    hlPath: null,
+    hlLeaves: [],
+    title: 'Шаг 4. Завершение индукции: отрываем листья 6 → 2 → 7 → 8 → 5 → 4 до базы K₁',
+    desc: 'Последовательно удалив 7 листьев (и ровно 7 рёбер: каждый шаг уменьшает |V| и |E| на 1), приходим к базе индукции K₁ = ({3}, ∅), где |V| = 1, |E| = 0 = 1 − 1. Обратное восстановление даёт |E(T)| = 0 + 7 = 8 − 1.',
+    formula: 'Траектория (|V|, |E|): (8,7) → (7,6) → (6,5) → (5,4) → (4,3) → (3,2) → (2,1) → (1,0) [база K₁]',
+    proof: 'Доказано: у любого дерева ровно |V| − 1 ребро. Это используется в шагах (3) ⇒ (4) и (4) ⇒ (1) без логического круга!'
+  },
+  {
+    pill: '5. Свойство (2): ∃! путь',
+    activeProp: 2,
+    removedNodes: [],
+    removedEdge: null,
+    addedChord: null,
+    hlPath: [6, 2, 3, 4, 8],
+    hlLeaves: [],
+    title: 'Шаг 5. Свойство (2): единственный простой путь между 6 и 8',
+    desc: 'Между вершинами 6 и 8 существует единственный простой путь (6 → 2 → 3 → 4 → 8). Если бы существовал второй простой путь от 6 к 8, их расхождение и последующая встреча образовали бы простой цикл (доказательство (1) ⇒ (2)).',
+    formula: 'Единственный простой путь 6 ↝ 8: (6, 2, 3, 4, 8), длина = 4.',
+    proof: 'Обратно, (2) ⇒ (1): если есть простой цикл C = (w₀, w₁, ..., wₖ, w₀), то между w₀ и w₁ сразу два простых пути: ребро (w₀, w₁) и дуга (w₀, wₖ, ..., w₁)!'
+  },
+  {
+    pill: '6. Удаление ребра (мост)',
+    activeProp: 5,
+    removedNodes: [],
+    removedEdge: [3, 4],
+    addedChord: null,
+    hlPath: null,
+    hlLeaves: [],
+    title: 'Шаг 6. Свойство (5) и Лемма 17.3: удаление ребра {3, 4} разрывает дерево на 2 компоненты',
+    desc: 'Удалим ребро e = {3, 4}. Граф T − e распадается ровно на две связные компоненты (поддеревья): C₁ = {1, 2, 3, 6, 7} (синяя) и C₂ = {4, 5, 8} (фиолетовая). Каждое ребро дерева является мостом!',
+    formula: 'T − {3,4}: |V| = 8, |E| = 6, c = 2 ⇒ |E| = n − c = 8 − 2 = 6 (лес из 2 деревьев!).',
+    proof: 'Лемма 17.3: ребро — мост ⇔ оно не лежит ни на одном простом цикле. Поэтому связность + «все рёбра мосты» ⇔ связность + ацикличность!'
+  },
+  {
+    pill: '7. Добавление хорды (1 цикл)',
+    activeProp: 6,
+    removedNodes: [],
+    removedEdge: null,
+    addedChord: [6, 8],
+    hlPath: [6, 2, 3, 4, 8],
+    hlLeaves: [],
+    title: 'Шаг 7. Свойство (6): добавление хорды {6, 8} рождает ровно один простой цикл',
+    desc: 'Добавим ребро e* = {6, 8} ∉ E(T) между несмежными вершинами 6 и 8. Вместе с единственным простым путём (6 → 2 → 3 → 4 → 8) оно образует ровно один простой цикл (6 → 2 → 3 → 4 → 8 → 6) длины 5!',
+    formula: 'T + {6,8}: |V| = 8, |E| = 8 = |V| ⇒ ровно 1 фундаментальный простой цикл C₅.',
+    proof: 'Любое ребро, добавленное к дереву, замыкает ровно один цикл, а удаление любого ребра этого цикла вновь восстанавливает остовное дерево!'
+  }
+];
+
+// ====== TAB 2 DATA: SPANNING TREE ON G (n=7, m=10) ======
+const S_NODES = [
+  { id: 1, x: 230, y: 38  },
+  { id: 2, x: 365, y: 95  },
+  { id: 3, x: 365, y: 205 },
+  { id: 4, x: 230, y: 262 },
+  { id: 5, x: 95,  y: 205 },
+  { id: 6, x: 95,  y: 95  },
+  { id: 7, x: 230, y: 150 }
+];
+const S_EDGES = [
+  [1,2], [2,3], [3,4], [4,5], [5,6], [6,1], [7,1], [7,3], [7,5], [2,6]
+];
+
+const SPAN_A_STEPS = [
+  {
+    pill: 'A0. Старт (m = 10)',
+    deleted: [],
+    cycle: [],
+    actionEdge: null,
+    title: 'Способ A (Шаг 0): исходный связный граф G (n = 7, m = 10)',
+    desc: 'У графа n = 7 вершин и m = 10 рёбер. Любое остовное дерево должно иметь ровно n − 1 = 6 рёбер, поэтому мы должны удалить ровно 10 − 6 = 4 ребра из циклов, не нарушая связности (по Лемме 17.3).',
+    state: 'Текущие рёбра |F| = 10 (цель: 6). Удалено: 0. Связность: ДА. Циклы есть: ДА.'
+  },
+  {
+    pill: 'A1. Удалить {2,6}',
+    deleted: ['2-6'],
+    cycle: [1, 2, 6, 1],
+    actionEdge: '2-6',
+    title: 'Способ A (Шаг 1): найден цикл (1–2–6–1) → удаляем ребро {2, 6}',
+    desc: 'Ребро {2, 6} лежит на простом цикле (1–2–6–1), значит по Лемме 17.3 оно не является мостом. Удаляем {2, 6}; граф остаётся связным, осталось 9 рёбер.',
+    state: 'Найден цикл: (1 → 2 → 6 → 1). Удаляем {2,6}. |F| = 9 (нужно удалить ещё 3).'
+  },
+  {
+    pill: 'A2. Удалить {2,3}',
+    deleted: ['2-6', '2-3'],
+    cycle: [1, 2, 3, 7, 1],
+    actionEdge: '2-3',
+    title: 'Способ A (Шаг 2): найден цикл (1–2–3–7–1) → удаляем ребро {2, 3}',
+    desc: 'Ребро {2, 3} лежит на простом цикле (1–2–3–7–1), следовательно не мост. Удаляем {2, 3}; вершина 2 становится листом при вершине 1, связность сохранена!',
+    state: 'Найден цикл: (1 → 2 → 3 → 7 → 1). Удаляем {2,3}. |F| = 8 (нужно удалить ещё 2).'
+  },
+  {
+    pill: 'A3. Удалить {4,5}',
+    deleted: ['2-6', '2-3', '4-5'],
+    cycle: [3, 4, 5, 7, 3],
+    actionEdge: '4-5',
+    title: 'Способ A (Шаг 3): найден цикл (3–4–5–7–3) → удаляем ребро {4, 5}',
+    desc: 'Ребро {4, 5} лежит на цикле (3–4–5–7–3), значит не мост. Удаляем {4, 5}; вершина 4 становится листом при вершине 3, осталось 7 рёбер.',
+    state: 'Найден цикл: (3 → 4 → 5 → 7 → 3). Удаляем {4,5}. |F| = 7 (нужно удалить ещё 1).'
+  },
+  {
+    pill: 'A4. Удалить {5,6} → Готово!',
+    deleted: ['2-6', '2-3', '4-5', '5-6'],
+    cycle: [1, 6, 5, 7, 1],
+    actionEdge: '5-6',
+    title: 'Способ A (Шаг 4): последний цикл (1–6–5–7–1) → удаляем {5, 6}, получено остовное дерево!',
+    desc: 'Удаление {5, 6} разрушает последний цикл. Остался связный ациклический подграф на всех 7 вершинах с ровно 6 = 7 − 1 рёбрами: {1,2}, {1,6}, {1,7}, {7,3}, {3,4}, {7,5}.',
+    state: 'Удалены 4 ребра: {2,6}, {2,3}, {4,5}, {5,6}. Осталось |F| = 6 = n − 1. Остовное дерево построено ✓'
+  }
+];
+
+const SPAN_B_STEPS = [
+  {
+    pill: 'B0. Старт: корень 1',
+    treeEdges: [],
+    rejected: [],
+    visited: [1],
+    queue: [1],
+    current: 1,
+    title: 'Способ B (Шаг 0): инициализация BFS из стартовой вершины 1',
+    desc: 'Помечаем вершину 1 как посещённую и кладём в очередь Q = [1]. Остов F пока пуст (0 рёбер).',
+    state: 'visited = {1} | Q = [1] | |F| = 0 / 6'
+  },
+  {
+    pill: 'B1. Из 1 → {2,6,7}',
+    treeEdges: ['1-2', '1-6', '1-7'],
+    rejected: [],
+    visited: [1, 2, 6, 7],
+    queue: [2, 6, 7],
+    current: 1,
+    title: 'Способ B (Шаг 1): достаём 1 → открываем новых соседей 2, 6, 7',
+    desc: 'Все три соседа вершины 1 (2, 6, 7) ещё не посещены. Добавляем рёбра {1,2}, {1,6}, {1,7} в дерево F и помещаем 2, 6, 7 в очередь Q.',
+    state: 'cur = 1 | добавлены {1,2}, {1,6}, {1,7} | visited = {1,2,6,7} | Q = [2, 6, 7] | |F| = 3 / 6'
+  },
+  {
+    pill: 'B2. Из 2 → 3 (хорда {2,6})',
+    treeEdges: ['1-2', '1-6', '1-7', '2-3'],
+    rejected: ['2-6'],
+    visited: [1, 2, 6, 7, 3],
+    queue: [6, 7, 3],
+    current: 2,
+    title: 'Способ B (Шаг 2): достаём 2 → открываем 3, отбрасываем хорду {2, 6}',
+    desc: 'У вершины 2 три соседа: 1 (уже посещён), 3 (новый → добавляем {2,3} в дерево!), и 6 (уже посещён → ребро {2,6} создало бы цикл 1–2–6–1, отбрасываем!).',
+    state: 'cur = 2 | +{2,3}, пропуск {2,6} | visited = {1,2,3,6,7} | Q = [6, 7, 3] | |F| = 4 / 6'
+  },
+  {
+    pill: 'B3. Из 6 → 5',
+    treeEdges: ['1-2', '1-6', '1-7', '2-3', '5-6'],
+    rejected: ['2-6'],
+    visited: [1, 2, 6, 7, 3, 5],
+    queue: [7, 3, 5],
+    current: 6,
+    title: 'Способ B (Шаг 3): достаём 6 → открываем новую вершину 5',
+    desc: 'Соседи вершины 6: 1 и 2 уже посещены, а вершина 5 — новая! Добавляем ребро {6,5} в F и кладём 5 в очередь.',
+    state: 'cur = 6 | +{6,5} | visited = {1,2,3,5,6,7} | Q = [7, 3, 5] | |F| = 5 / 6'
+  },
+  {
+    pill: 'B4. Из 7 (хорды {7,3}, {7,5})',
+    treeEdges: ['1-2', '1-6', '1-7', '2-3', '5-6'],
+    rejected: ['2-6', '3-7', '5-7'],
+    visited: [1, 2, 6, 7, 3, 5],
+    queue: [3, 5],
+    current: 7,
+    title: 'Способ B (Шаг 4): достаём 7 → все соседи уже посещены, отбрасываем хорды {7,3}, {7,5}',
+    desc: 'Вершины 1, 3, 5 уже в visited. Добавление {7,3} или {7,5} замкнуло бы цикл — обе хорды отбрасываются.',
+    state: 'cur = 7 | пропуск {7,3}, {7,5} | visited = {1,2,3,5,6,7} | Q = [3, 5] | |F| = 5 / 6'
+  },
+  {
+    pill: 'B5. Из 3 → 4 (хорда {4,5}) → Готово!',
+    treeEdges: ['1-2', '1-6', '1-7', '2-3', '5-6', '3-4'],
+    rejected: ['2-6', '3-7', '5-7', '4-5'],
+    visited: [1, 2, 3, 4, 5, 6, 7],
+    queue: [],
+    current: 3,
+    title: 'Способ B (Шаг 5): достаём 3 → открываем последнюю вершину 4; хорда {4,5} отброшена!',
+    desc: 'Добавляем ребро {3,4}. Все 7 вершин посещены, и при извлечении 5 и 4 последнее ребро {4,5} отбрасывается. Получено BFS-остовное дерево (другое, чем в Способе A, но тоже из 6 рёбер!).',
+    state: 'cur = 3 → +{3,4}; пропуск {4,5} | visited = V (7/7) | |F| = 6 = n − 1 ✓'
+  }
+];
+
+let activeTab = 1;
+let spanMode = 'A';
+let step = 0;
+
+function eKey(a, b) { return a < b ? `${a}-${b}` : `${b}-${a}`; }
+
+function curList() {
+  if (activeTab === 1) return TAB1_STEPS;
+  return spanMode === 'A' ? SPAN_A_STEPS : SPAN_B_STEPS;
+}
+function stepsCount() { return curList().length; }
+
+function switchTab(t) {
+  activeTab = t;
+  step = 0;
+  document.getElementById('tab1Btn').classList.toggle('active', t === 1);
+  document.getElementById('tab2Btn').classList.toggle('active', t === 2);
+  document.getElementById('tab1View').style.display = t === 1 ? '' : 'none';
+  document.getElementById('tab2View').style.display = t === 2 ? '' : 'none';
+  render();
+}
+
+function setSpanMode(m) {
+  spanMode = m;
+  step = 0;
+  document.getElementById('modeABtn').classList.toggle('active', m === 'A');
+  document.getElementById('modeBBtn').classList.toggle('active', m === 'B');
+  render();
+}
+
+function goStep(s) {
+  step = Math.max(0, Math.min(stepsCount() - 1, s));
+  render();
+}
+
+function render() {
+  const list = curList();
+  const st = list[step];
+
+  document.getElementById('progLabel').textContent = `Шаг ${step + 1} / ${list.length}`;
+  document.getElementById('firstBtn').disabled = step === 0;
+  document.getElementById('prevBtn').disabled = step === 0;
+  document.getElementById('nextBtn').disabled = step === list.length - 1;
+  document.getElementById('lastBtn').disabled = step === list.length - 1;
+
+  document.getElementById('stepTitle').textContent = st.title;
+  document.getElementById('stepDesc').textContent = st.desc;
+
+  const pills = document.getElementById('pillsBar');
+  pills.innerHTML = '';
+  list.forEach((it, idx) => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (idx === step ? ' active' : idx < step ? ' done' : '');
+    b.textContent = it.pill;
+    b.onclick = () => goStep(idx);
+    pills.appendChild(b);
+  });
+
+  if (activeTab === 1) renderTab1(st);
+  else renderTab2(st);
+}
+
+function renderTab1(st) {
+  const remSet = new Set(st.removedNodes);
+  const remEdgeKey = st.removedEdge ? eKey(st.removedEdge[0], st.removedEdge[1]) : null;
+
+  const activeNodes = T_NODES.filter(n => !remSet.has(n.id));
+  const activeEdges = T_EDGES.filter(([u, v]) => !remSet.has(u) && !remSet.has(v) && eKey(u, v) !== remEdgeKey);
+  const nCnt = activeNodes.length;
+  const mCnt = activeEdges.length + (st.addedChord ? 1 : 0);
+
+  document.getElementById('t1GraphTitle').textContent =
+    st.removedEdge ? 'Граф T − {3,4} (несвязный лес)' :
+    st.addedChord ? 'Граф T + {6,8} (1 простой цикл)' :
+    `Дерево T (|V| = ${nCnt}, |E| = ${mCnt})`;
+
+  const invB = document.getElementById('t1InvBadge');
+  if (st.removedEdge) {
+    invB.className = 'badge b-err';
+    invB.textContent = `|E| = 6 = |V| − 2 (2 компоненты!)`;
+  } else if (st.addedChord) {
+    invB.className = 'badge b-warn';
+    invB.textContent = `|E| = 8 = |V| (1 цикл!)`;
+  } else {
+    invB.className = 'badge b-ok';
+    invB.textContent = `|E| = |V| − 1 (${mCnt} = ${nCnt} − 1 ✓)`;
+  }
+
+  document.getElementById('t1Formula').textContent = st.formula;
+  document.getElementById('t1ProofBox').textContent = st.proof;
+
+  // Render property cards
+  const props = [
+    { id: 1, title: '(1) G — дерево', text: 'G связен и ацикличен (не содержит циклов).' },
+    { id: 2, title: '(2) Единственный простой путь', text: 'Между любыми двумя различными вершинами G существует ровно один простой путь.' },
+    { id: 3, title: '(3) Связен и |E| = |V| − 1', text: 'Минимальное число рёбер, достаточное для связности.' },
+    { id: 4, title: '(4) Ацикличен и |E| = |V| − 1', text: 'Максимальное число рёбер без образования циклов.' },
+    { id: 5, title: '(5) Минимальная связность [доп.]', text: 'Удаление любого ребра (моста) разрывает граф на 2 компоненты.' },
+    { id: 6, title: '(6) Максимальная ацикличность [доп.]', text: 'Добавление любого ребра-хорды создаёт ровно один простой цикл.' }
+  ];
+  document.getElementById('propList').innerHTML = props.map(p => {
+    let cls = 'prop-item';
+    if (p.id === st.activeProp) {
+      cls += p.id === 5 ? ' hl-red' : (p.id === 6 ? ' hl-warn' : ' hl');
+    }
+    return `<div class="${cls}"><b>${p.title}:</b> ${p.text}</div>`;
+  }).join('');
+
+  // Legend
+  let leg = '<span><i class="dot" style="background:#38bdf8"></i>Активные вершины/рёбра</span>';
+  if (st.hlLeaves.length) leg += '<span><i class="dot" style="background:#34d399"></i>Выделенные листья (deg = 1)</span>';
+  if (st.hlPath) leg += '<span><i class="dot" style="background:#fbbf24"></i>Выделенный путь / цикл</span>';
+  if (st.removedNodes.length) leg += '<span><i class="dot" style="background:#475569"></i>Удалённые по индукции листья</span>';
+  if (st.removedEdge) leg += '<span><i class="dot" style="background:#fb7185"></i>Удалённый мост {3,4}</span>';
+  if (st.addedChord) leg += '<span><i class="dot" style="background:#fb923c"></i>Добавленная хорда {6,8}</span>';
+  document.getElementById('t1Legend').innerHTML = leg;
+
+  // Draw SVG Tree
+  const svg = document.getElementById('svgTree');
+  const pos = {};
+  T_NODES.forEach(n => { pos[n.id] = n; });
+
+  const pathEdgeSet = new Set();
+  if (st.hlPath) {
+    for (let i = 0; i < st.hlPath.length - 1; i++) {
+      pathEdgeSet.add(eKey(st.hlPath[i], st.hlPath[i + 1]));
+    }
+  }
+  const leafSet = new Set(st.hlLeaves);
+  const comp1 = new Set([1, 2, 3, 6, 7]);
+
+  let html = '';
+  if (st.removedEdge) {
+    html += `
+      <rect x="20" y="14" width="256" height="254" rx="14" fill="rgba(56,189,248,0.06)" stroke="#1e496b" stroke-dasharray="6,4"/>
+      <text x="34" y="34" fill="#38bdf8" font-size="11.5" font-weight="700">Компонента C₁ (5 вершин)</text>
+      <rect x="296" y="14" width="166" height="254" rx="14" fill="rgba(167,139,250,0.07)" stroke="#5b3b8c" stroke-dasharray="6,4"/>
+      <text x="308" y="34" fill="#a78bfa" font-size="11.5" font-weight="700">Компонента C₂ (3 верш.)</text>
+    `;
+  }
+
+  // Edges
+  for (const [u, v] of T_EDGES) {
+    const k = eKey(u, v);
+    const dead = remSet.has(u) || remSet.has(v);
+    if (k === remEdgeKey) {
+      html += `<line x1="${pos[u].x}" y1="${pos[u].y}" x2="${pos[v].x}" y2="${pos[v].y}" stroke="#fb7185" stroke-width="2.6" stroke-dasharray="5,5"/>`;
+      html += `<text x="${(pos[u].x+pos[v].x)/2}" y="${pos[u].y - 12}" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="700">✕ мост</text>`;
+      continue;
+    }
+    const inP = pathEdgeSet.has(k);
+    const stroke = dead ? '#262f42' : (inP ? '#fbbf24' : (st.removedEdge ? (comp1.has(u) ? '#38bdf8' : '#a78bfa') : '#64748b'));
+    const sw = inP ? 4 : (dead ? 1.5 : 2.6);
+    const dash = dead ? 'stroke-dasharray="4,4"' : '';
+    html += `<line x1="${pos[u].x}" y1="${pos[u].y}" x2="${pos[v].x}" y2="${pos[v].y}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+  }
+
+  // Added chord
+  if (st.addedChord) {
+    const [u, v] = st.addedChord;
+    html += `<path d="M ${pos[u].x} ${pos[u].y} Q 240 278 ${pos[v].x} ${pos[v].y}" fill="none" stroke="#fb923c" stroke-width="3.6" stroke-dasharray="7,3"/>`;
+    html += `<text x="240" y="274" text-anchor="middle" fill="#fb923c" font-size="11.5" font-weight="700">новая хорда {6, 8} → цикл (6–2–3–4–8–6)</text>`;
+  }
+
+  // Degrees in active tree
+  const curDeg = {};
+  T_NODES.forEach(n => { curDeg[n.id] = 0; });
+  activeEdges.forEach(([u, v]) => { curDeg[u]++; curDeg[v]++; });
+  if (st.addedChord) { curDeg[st.addedChord[0]]++; curDeg[st.addedChord[1]]++; }
+
+  // Nodes
+  for (const n of T_NODES) {
+    const dead = remSet.has(n.id);
+    const isLeafHl = leafSet.has(n.id);
+    const inP = st.hlPath && st.hlPath.includes(n.id);
+    let fill = '#0e293d', stroke = '#38bdf8';
+    if (dead) { fill = '#131722'; stroke = '#334155'; }
+    else if (isLeafHl) { fill = '#0f382d'; stroke = '#34d399'; }
+    else if (inP) { fill = '#33270d'; stroke = '#fbbf24'; }
+    else if (st.removedEdge && !comp1.has(n.id)) { fill = '#241a3d'; stroke = '#a78bfa'; }
+
+    html += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${dead ? 1.5 : 2.6}"/>`;
+    html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="${dead ? '#475569' : '#f8fafc'}" font-size="14" font-weight="700">${n.id}</text>`;
+    if (!dead) {
+      const ly = n.y < 100 ? n.y - 23 : n.y + 31;
+      html += `<text x="${n.x}" y="${ly}" text-anchor="middle" fill="${curDeg[n.id] === 1 ? '#34d399' : '#93a0b8'}" font-size="10.5" font-weight="700">d=${curDeg[n.id]}</text>`;
+    }
+  }
+  svg.innerHTML = html;
+}
+
+function renderTab2(st) {
+  const svg = document.getElementById('svgSpan');
+  const pos = {};
+  S_NODES.forEach(n => { pos[n.id] = n; });
+
+  document.getElementById('t2StateBox').textContent = st.state;
+
+  let html = '';
+  if (spanMode === 'A') {
+    const delSet = new Set(st.deleted);
+    const cycEdges = new Set();
+    for (let i = 0; i < st.cycle.length - 1; i++) {
+      cycEdges.add(eKey(st.cycle[i], st.cycle[i + 1]));
+    }
+    const remCount = S_EDGES.length - delSet.size;
+    document.getElementById('t2EdgeBadge').textContent = `Оставшихся рёбер: ${remCount} / 6`;
+    document.getElementById('t2EdgeBadge').className = remCount === 6 ? 'badge b-ok' : 'badge b-info';
+    document.getElementById('t2Legend').innerHTML =
+      '<span><i class="dot" style="background:#34d399"></i>Сохранённые рёбра (остов)</span>' +
+      '<span><i class="dot" style="background:#fbbf24"></i>Найденный простой цикл</span>' +
+      '<span><i class="dot" style="background:#fb7185"></i>Удаляемое/удалённое циклическое ребро</span>';
+
+    for (const [u, v] of S_EDGES) {
+      const k = eKey(u, v);
+      const isAct = k === st.actionEdge;
+      const isDel = delSet.has(k);
+      const inC = cycEdges.has(k);
+      let stroke = remCount === 6 ? '#34d399' : '#64748b';
+      let sw = remCount === 6 ? 3.2 : 2.4;
+      let dash = '';
+      if (isAct) { stroke = '#fb7185'; sw = 3.6; dash = 'stroke-dasharray="6,4"'; }
+      else if (isDel) { stroke = '#2c3447'; sw = 1.4; dash = 'stroke-dasharray="3,4"'; }
+      else if (inC) { stroke = '#fbbf24'; sw = 3.5; }
+
+      if (k === '2-6') {
+        html += `<path d="M ${pos[u].x} ${pos[u].y} Q 230 120 ${pos[v].x} ${pos[v].y}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+      } else {
+        html += `<line x1="${pos[u].x}" y1="${pos[u].y}" x2="${pos[v].x}" y2="${pos[v].y}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+      }
+      if (isAct) {
+        const mx = (pos[u].x + pos[v].x) / 2;
+        const my = k === '2-6' ? 108 : (pos[u].y + pos[v].y) / 2;
+        html += `<text x="${mx}" y="${my - 6}" text-anchor="middle" fill="#fb7185" font-size="11.5" font-weight="700">✕ удалить</text>`;
+      }
+    }
+    for (const n of S_NODES) {
+      const inC = st.cycle.includes(n.id);
+      const stroke = remCount === 6 ? '#34d399' : (inC ? '#fbbf24' : '#38bdf8');
+      const fill = remCount === 6 ? '#0f382d' : (inC ? '#33270d' : '#0e293d');
+      html += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
+      html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${n.id}</text>`;
+    }
+
+    // Trace table A
+    let tbl = '<tr><th>Шаг</th><th>Цикл</th><th>Удалено</th><th>|F|</th></tr>';
+    SPAN_A_STEPS.forEach((s, idx) => {
+      const mark = idx === step ? ' style="background:#103a56;color:#e0f2fe;font-weight:700;"' : '';
+      tbl += `<tr${mark}><td>A${idx}</td><td>${s.cycle.length ? s.cycle.join('–') : '—'}</td><td>${s.actionEdge ? '{'+s.actionEdge.replace('-',',')+'}' : '—'}</td><td>${10 - s.deleted.length}</td></tr>`;
+    });
+    document.getElementById('t2Table').innerHTML = tbl;
+  } else {
+    const tSet = new Set(st.treeEdges);
+    const rSet = new Set(st.rejected);
+    const vSet = new Set(st.visited);
+    document.getElementById('t2EdgeBadge').textContent = `Рёбер в BFS-дереве: ${tSet.size} / 6`;
+    document.getElementById('t2EdgeBadge').className = tSet.size === 6 ? 'badge b-ok' : 'badge b-info';
+    document.getElementById('t2Legend').innerHTML =
+      '<span><i class="dot" style="background:#34d399"></i>Рёбра BFS-остова</span>' +
+      '<span><i class="dot" style="background:#fb7185"></i>Отброшенные хорды (замыкают цикл)</span>' +
+      '<span><i class="dot" style="background:#fbbf24"></i>Текущая вершина из очереди Q</span>';
+
+    for (const [u, v] of S_EDGES) {
+      const k = eKey(u, v);
+      let stroke = '#334155', sw = 2, dash = '';
+      if (tSet.has(k)) { stroke = '#34d399'; sw = 3.5; }
+      else if (rSet.has(k)) { stroke = '#fb7185'; sw = 2.2; dash = 'stroke-dasharray="5,4"'; }
+      if (k === '2-6') {
+        html += `<path d="M ${pos[u].x} ${pos[u].y} Q 230 120 ${pos[v].x} ${pos[v].y}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+      } else {
+        html += `<line x1="${pos[u].x}" y1="${pos[u].y}" x2="${pos[v].x}" y2="${pos[v].y}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+      }
+    }
+    for (const n of S_NODES) {
+      const isCur = n.id === st.current;
+      const isVis = vSet.has(n.id);
+      const fill = isCur ? '#33270d' : (isVis ? '#0f382d' : '#181c26');
+      const stroke = isCur ? '#fbbf24' : (isVis ? '#34d399' : '#475569');
+      html += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${isCur ? 3.2 : 2.4}"/>`;
+      html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${n.id}</text>`;
+    }
+
+    // Trace table B
+    let tbl = '<tr><th>Шаг</th><th>Извлечено</th><th>Очередь Q</th><th>|F|</th></tr>';
+    SPAN_B_STEPS.forEach((s, idx) => {
+      const mark = idx === step ? ' style="background:#103a56;color:#e0f2fe;font-weight:700;"' : '';
+      tbl += `<tr${mark}><td>B${idx}</td><td>${s.current}</td><td>[${s.queue.join(', ')}]</td><td>${s.treeEdges.length} / 6</td></tr>`;
+    });
+    document.getElementById('t2Table').innerHTML = tbl;
+  }
+  svg.innerHTML = html;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') goStep(step - 1);
+  if (e.key === 'ArrowRight') goStep(step + 1);
+});
+
+render();
+</script>
+</body>
+</html>

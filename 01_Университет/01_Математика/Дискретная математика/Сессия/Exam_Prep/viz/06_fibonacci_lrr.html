@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06. Числа Фибоначчи, ЛРС и формула Бине</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1060px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .tab:hover, button.c:hover:not(:disabled) { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar {
+    display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .math-box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 10px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.96rem;
+    overflow-x: auto;
+  }
+  .eq-big {
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin: 6px 0;
+  }
+  .hl-a { color: var(--a); font-weight: 700; }
+  .hl-g { color: var(--g); font-weight: 700; }
+  .hl-y { color: var(--y); font-weight: 700; }
+  .hl-r { color: var(--r); font-weight: 700; }
+  .hl-p { color: var(--p); font-weight: 700; }
+  .exp {
+    background: var(--panel2);
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.93rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .k { font-size: 0.76rem; color: var(--m); margin-bottom: 3px; }
+  .v { font-weight: 700; font-family: ui-monospace, monospace; font-size: 0.98rem; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 0.86rem;
+    font-family: ui-monospace, monospace;
+  }
+  th, td {
+    border: 1px solid var(--b);
+    padding: 6px 8px;
+    text-align: center;
+  }
+  th { background: #0b1220; color: #cbd5e1; font-family: system-ui, sans-serif; }
+  tr.sel { background: rgba(56, 189, 248, 0.16); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: rgba(56, 189, 248, 0.09); }
+  .bar-wrap {
+    position: relative;
+    height: 16px;
+    background: #0f172a;
+    border-radius: 4px;
+    overflow: hidden;
+    min-width: 120px;
+    border: 1px solid #1e293b;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.2s;
+  }
+  .bar-half {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 2px;
+    background: var(--r);
+  }
+  .branch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .branch {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .branch.b1 { border-top: 3px solid var(--a); }
+  .branch.b2 { border-top: 3px solid var(--y); }
+  .branch h3 { margin: 0 0 8px; font-size: 0.96rem; }
+  .tiling-list { display: flex; flex-direction: column; gap: 8px; }
+  .tiling-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #131e33;
+    border: 1px solid #26354d;
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+  .strip {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .tile {
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    font-weight: 800;
+    font-family: ui-monospace, monospace;
+    font-size: 0.86rem;
+    border: 1.5px solid transparent;
+  }
+  .t1 {
+    width: 30px;
+    background: #0c4a6e;
+    border-color: var(--a);
+    color: #e0f2fe;
+  }
+  .t2 {
+    width: 64px;
+    background: #451a03;
+    border-color: var(--y);
+    color: #fef3c7;
+  }
+  .t-last {
+    box-shadow: 0 0 0 2px #34d399;
+  }
+  .comp {
+    font-family: ui-monospace, monospace;
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    white-space: nowrap;
+  }
+  .fib-seq {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .fib-chip {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.84rem;
+    text-align: center;
+  }
+  .fib-chip.cur { border-color: var(--g); background: #064e3b; color: #d1fae5; }
+  .fib-chip.prev1 { border-color: var(--a); background: #0c4a6e; color: #e0f2fe; }
+  .fib-chip.prev2 { border-color: var(--y); background: #451a03; color: #fef3c7; }
+  .slider-row {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: var(--panel2); border: 1px solid var(--b); border-radius: 8px;
+    padding: 10px 14px; margin: 10px 0;
+  }
+  input[type="range"] { accent-color: var(--a); cursor: pointer; width: 200px; }
+  .note-small { font-size: 0.82rem; color: var(--m); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>06. Числа Фибоначчи, ЛРС и формула Бине</h1>
+  <p class="sub">Офлайн-визуализация к билету №6 (Дискретная математика, курс Зухбы А. В.). Листай шаги кнопками или клавишами <strong>← / →</strong>.</p>
+
+  <div class="tabs">
+    <button class="tab on" id="tab0" onclick="switchTab(0)">1. Вывод формулы Бине и точность округления</button>
+    <button class="tab" id="tab1" onclick="switchTab(1)">2. Замощение 1×n и композиции из 1 и 2 (Fₙ₊₁)</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="b0" onclick="go(0)">⏮</button>
+    <button class="c" id="bp" onclick="go(curStep() - 1)">← Назад</button>
+    <button class="c" id="bn" onclick="go(curStep() + 1)">Вперёд →</button>
+    <button class="c" id="bl" onclick="go(maxStep())">⏭</button>
+    <span class="prog" id="pr"></span>
+  </div>
+
+  <div class="card" id="main"></div>
+</div>
+
+<script>
+const SQRT5 = Math.sqrt(5);
+const PHI = (1 + SQRT5) / 2;
+const PSI = (1 - SQRT5) / 2;
+const FIB = [0, 1];
+for (let i = 2; i <= 12; i++) FIB.push(FIB[i - 1] + FIB[i - 2]);
+
+let tab = 0;
+let step0 = 0;
+let step1 = 4; // default n = 4 on tab 2 so user immediately sees rich branching (or starts at 0? let's start at 0 when switching? actually start at 0 for clean step-by-step!)
+step1 = 0;
+let selectedN = 5;
+
+const BINET_LABELS = [
+  '1. Рекуррента',
+  '2. Характ. ур-е',
+  '3. Корни φ, ψ',
+  '4. СЛАУ по F₀, F₁',
+  '5. Формула Бине',
+  '6. Оценка |ψⁿ/√5| < ½'
+];
+
+function curStep() { return tab === 0 ? step0 : step1; }
+function maxStep() { return 5; } // 6 steps (0..5) on both tabs!
+
+function go(s) {
+  const clamped = Math.max(0, Math.min(maxStep(), s));
+  if (tab === 0) step0 = clamped;
+  else step1 = clamped;
+  render();
+}
+
+function switchTab(t) {
+  tab = t;
+  render();
+}
+
+function setN(n) {
+  selectedN = Math.max(0, Math.min(10, Number(n)));
+  render();
+}
+
+function getTilings(n) {
+  if (n === 0) return [[]];
+  if (n === 1) return [[1]];
+  const from1 = getTilings(n - 1).map(arr => arr.concat([1]));
+  const from2 = getTilings(n - 2).map(arr => arr.concat([2]));
+  return from1.concat(from2);
+}
+
+function fmtSigned(x, digits) {
+  return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(digits);
+}
+
+function renderBinetTable(highlightErr) {
+  let rows = '';
+  for (let n = 0; n <= 10; n++) {
+    const fn = FIB[n];
+    const mainTerm = Math.pow(PHI, n) / SQRT5;
+    const errTerm = Math.pow(PSI, n) / SQRT5;
+    const absErr = Math.abs(errTerm);
+    const pct = Math.min(100, (absErr / 0.5) * 100);
+    const rounded = Math.round(mainTerm);
+    const color = absErr < 0.1 ? 'var(--g)' : (absErr < 0.3 ? 'var(--a)' : 'var(--y)');
+    rows += `<tr class="clickable ${n === selectedN ? 'sel' : ''}" onclick="setN(${n})">
+      <td><strong>${n}</strong></td>
+      <td class="hl-g">${fn}</td>
+      <td>${mainTerm.toFixed(6)}</td>
+      <td class="${errTerm >= 0 ? 'hl-a' : 'hl-p'}">${fmtSigned(errTerm, 6)}</td>
+      <td>${(mainTerm - errTerm).toFixed(6)}</td>
+      <td><strong>${rounded}</strong> ${rounded === fn ? '✓' : '✗'}</td>
+      ${highlightErr ? `<td>
+        <div class="bar-wrap" title="|ψⁿ/√5| = ${absErr.toFixed(6)} из порога 0.5">
+          <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>
+          <div class="bar-half"></div>
+        </div>
+      </td>` : ''}
+    </tr>`;
+  }
+  return `<table>
+    <thead>
+      <tr>
+        <th>n</th>
+        <th>Fₙ (точное)</th>
+        <th>φⁿ / √5</th>
+        <th>ψⁿ / √5</th>
+        <th>(φⁿ − ψⁿ) / √5</th>
+        <th>round(φⁿ/√5)</th>
+        ${highlightErr ? '<th>|ψⁿ/√5| от порога 0.5</th>' : ''}
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function renderTab0() {
+  const pills = BINET_LABELS.map((lbl, i) => {
+    const cls = i === step0 ? 'active' : (i < step0 ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  let body = '';
+  if (step0 === 0) {
+    body = `
+      <div class="math-box">
+        <div class="eq-big">F<span class="hl-a">ₙ₊₂</span> = F<span class="hl-a">ₙ₊₁</span> + F<span class="hl-a">ₙ</span> &nbsp;&nbsp;(n ≥ 0), &nbsp;&nbsp; F₀ = <span class="hl-g">0</span>, &nbsp; F₁ = <span class="hl-g">1</span></div>
+        <div>Порядок ЛОРС: <span class="hl-y">d = 2</span>, коэффициенты <span class="hl-a">u₁ = 1, u₂ = 1 ≠ 0</span>.</div>
+        <div>По теореме 3.3 пространство всех решений 𝒮 имеет размерность <span class="hl-g">dim 𝒮 = 2</span>.</div>
+      </div>
+      <div class="fib-seq">
+        ${FIB.slice(0, 11).map((v, i) => `<div class="fib-chip ${i < 2 ? 'cur' : ''}">F<sub>${i}</sub> = <strong>${v}</strong></div>`).join('')}
+      </div>
+      <div class="exp">
+        <strong>Шаг 1 (Постановка):</strong> Задано линейное однородное рекуррентное соотношение 2-го порядка с постоянными коэффициентами. Чтобы получить явную формулу, достаточно найти <strong>2 линейно независимых</strong> решения — они образуют базис пространства 𝒮.
+      </div>`;
+  } else if (step0 === 1) {
+    body = `
+      <div class="math-box">
+        <div>Ищем ненулевое решение в виде геометрической прогрессии: <span class="hl-a">aₙ = λⁿ</span> &nbsp;(λ ≠ 0).</div>
+        <div style="margin-top:8px">Подставляем в рекурренту:</div>
+        <div class="eq-big">λⁿ⁺² = λⁿ⁺¹ + λⁿ &nbsp;&nbsp;⇔&nbsp;&nbsp; λⁿ · (<span class="hl-y">λ² − λ − 1</span>) = 0</div>
+        <div>Сокращаем на λⁿ ≠ 0 → <strong>характеристическое уравнение</strong>:</div>
+        <div class="eq-big"><span class="hl-y">χ(λ) = λ² − λ − 1 = 0</span></div>
+      </div>
+      <div class="exp">
+        <strong>Шаг 2 (Лемма 3.2):</strong> Поскольку u₂ = 1 ≠ 0, корень λ = 0 невозможен (χ(0) = −1 ≠ 0). Поэтому геометрическая прогрессия λⁿ является решением тогда и только тогда, когда λ — корень характеристического многочлена χ(λ) = λ² − λ − 1.
+      </div>`;
+  } else if (step0 === 2) {
+    body = `
+      <div class="math-box">
+        <div>Дискриминант: D = (−1)² − 4·1·(−1) = <span class="hl-g">5 &gt; 0</span> → два различных вещественных корня:</div>
+        <div class="eq-big">
+          <span class="hl-a">φ = (1 + √5) / 2 ≈ 1.618034</span> &nbsp;&nbsp;&nbsp;и&nbsp;&nbsp;&nbsp;
+          <span class="hl-p">ψ = (1 − √5) / 2 ≈ −0.618034</span>
+        </div>
+        <div style="margin-top:8px">Определитель Вандермонда для пары (φⁿ), (ψⁿ):</div>
+        <div>det V = det [[1, 1], [φ, ψ]] = ψ − φ = <span class="hl-y">−√5 ≠ 0</span> &nbsp;⇒&nbsp; решения линейно независимы!</div>
+      </div>
+      <div class="grid">
+        <div class="box"><div class="k">Сумма корней (Виет)</div><div class="v hl-a">φ + ψ = 1</div></div>
+        <div class="box"><div class="k">Произведение (Виет)</div><div class="v hl-p">φ · ψ = −1</div></div>
+        <div class="box"><div class="k">Разность корней</div><div class="v hl-g">φ − ψ = √5 ≈ 2.236068</div></div>
+        <div class="box"><div class="k">Общее решение (Теорема 3.4)</div><div class="v hl-y">aₙ = c₁·φⁿ + c₂·ψⁿ</div></div>
+      </div>
+      <div class="exp">
+        <strong>Шаг 3 (Базис решений):</strong> Так как φ ≠ ψ, два решения φⁿ и ψⁿ линейно независимы и образуют базис 2-мерного пространства 𝒮. Любое решение ЛОРС имеет вид c₁φⁿ + c₂ψⁿ.
+      </div>`;
+  } else if (step0 === 3) {
+    body = `
+      <div class="math-box">
+        <div>Подставляем начальные условия <span class="hl-g">F₀ = 0</span> и <span class="hl-g">F₁ = 1</span> в общее решение Fₙ = c₁φⁿ + c₂ψⁿ:</div>
+        <div class="eq-big">
+          { n = 0: &nbsp; c₁ + c₂ = 0 &nbsp;&nbsp;⇒&nbsp;&nbsp; c₂ = −c₁<br>
+          { n = 1: &nbsp; c₁φ + c₂ψ = 1 &nbsp;&nbsp;⇒&nbsp;&nbsp; c₁(φ − ψ) = 1
+        </div>
+        <div style="margin-top:8px">Так как φ − ψ = √5, получаем единственное решение системы Вандермонда:</div>
+        <div class="eq-big"><span class="hl-a">c₁ = 1 / √5</span>, &nbsp;&nbsp;&nbsp; <span class="hl-p">c₂ = −1 / √5</span></div>
+      </div>
+      <div class="exp">
+        <strong>Шаг 4 (Система по начальным условиям):</strong> Матрица этой СЛАУ — та же матрица Вандермонда V с det V = −√5 ≠ 0, поэтому коэффициенты c₁, c₂ существуют и единственны. (Тот же результат даёт разложение производящей функции x/(1−x−x²) = (1/√5)·[1/(1−φx) − 1/(1−ψx)].)
+      </div>`;
+  } else if (step0 === 4) {
+    const fn = FIB[selectedN];
+    const pTerm = Math.pow(PHI, selectedN) / SQRT5;
+    const qTerm = Math.pow(PSI, selectedN) / SQRT5;
+    body = `
+      <div class="math-box">
+        <div class="eq-big" style="color:#34d399">Fₙ = (φⁿ − ψⁿ) / √5 = (1 / √5) · [ ((1+√5)/2)ⁿ − ((1−√5)/2)ⁿ ]</div>
+      </div>
+      <div class="slider-row">
+        <strong>Проверка для n = <span class="hl-a">${selectedN}</span>:</strong>
+        <input type="range" min="0" max="10" value="${selectedN}" oninput="setN(this.value)">
+        <span>φ<sup>${selectedN}</sup>/√5 = <strong>${pTerm.toFixed(6)}</strong></span>
+        <span>− (ψ<sup>${selectedN}</sup>/√5) = <strong>${fmtSigned(-qTerm, 6)}</strong></span>
+        <span class="hl-g">= ${fn} (точно!)</span>
+      </div>
+      ${renderBinetTable(false)}
+      <div class="exp">
+        <strong>Шаг 5 (Живая проверка точности):</strong> Кликни на любую строку таблицы или двигай ползунок n = 0…10. Иррациональные слагаемые φⁿ/√5 и ψⁿ/√5 при вычитании взаимно гасят все дробные части, давая точное целое число Фибоначчи Fₙ!
+      </div>`;
+  } else {
+    const absErr = Math.abs(Math.pow(PSI, selectedN) / SQRT5);
+    body = `
+      <div class="math-box">
+        <div>Оценим поправку |ψⁿ / √5| для всех n ≥ 0:</div>
+        <div class="eq-big">
+          2 &lt; √5 &lt; 3 &nbsp;⇒&nbsp; <span class="hl-g">1/√5 ≈ 0.4472 &lt; 0.5</span> &nbsp;и&nbsp; <span class="hl-p">|ψ| = (√5−1)/2 ≈ 0.6180 &lt; 1</span>
+        </div>
+        <div>Следовательно, для любого целого n ≥ 0: &nbsp; <span class="hl-y">|φⁿ/√5 − Fₙ| = |ψ|ⁿ / √5 ≤ 1/√5 &lt; 1/2</span></div>
+        <div style="margin-top:6px">⇒ <strong>Fₙ = round(φⁿ / √5)</strong> — ближайшее целое к φⁿ / √5 при всех n ≥ 0!</div>
+      </div>
+      <div class="slider-row">
+        <strong>Выбранное n = <span class="hl-a">${selectedN}</span>:</strong>
+        <input type="range" min="0" max="10" value="${selectedN}" oninput="setN(this.value)">
+        <span>|ψ<sup>${selectedN}</sup>/√5| = <strong class="hl-y">${absErr.toFixed(6)}</strong> &lt; 0.500000</span>
+        <span class="hl-g">round(${(Math.pow(PHI, selectedN)/SQRT5).toFixed(4)}) = ${FIB[selectedN]}</span>
+      </div>
+      ${renderBinetTable(true)}
+      <div class="exp">
+        <strong>Шаг 6 (Экспоненциальное затухание):</strong> Красная линия справа в каждой полоске — порог 0.5. Даже при n = 0 погрешность 0.4472 строго меньше 0.5, а с ростом n она убывает геометрически в |ψ| ≈ 0.618 раз на каждом шаге (при n = 10 уже 0.0036).
+      </div>`;
+  }
+
+  return `<div class="step-bar">${pills}</div>${body}`;
+}
+
+function renderTiles(arr, highlightLast) {
+  if (arr.length === 0) {
+    return `<span class="comp" style="color:var(--m)">∅ (пустая полоса длины 0)</span>`;
+  }
+  return arr.map((v, idx) => {
+    const isLast = highlightLast && idx === arr.length - 1;
+    return `<span class="tile ${v === 1 ? 't1' : 't2'} ${isLast ? 't-last' : ''}">${v}</span>`;
+  }).join('');
+}
+
+function renderTab1() {
+  const n = step1; // 0..5
+  const pills = [0, 1, 2, 3, 4, 5].map(k => {
+    const cls = k === n ? 'active' : (k < n ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${k})">n = ${k} (B${k} = F${k + 1} = ${FIB[k + 1]})</button>`;
+  }).join('');
+
+  const all = getTilings(n);
+  const end1 = all.filter(a => a.length > 0 && a[a.length - 1] === 1);
+  const end2 = all.filter(a => a.length > 0 && a[a.length - 1] === 2);
+
+  const seqHtml = [0, 1, 2, 3, 4, 5].map(k => {
+    let cls = '';
+    if (k === n) cls = 'cur';
+    else if (n >= 2 && k === n - 1) cls = 'prev1';
+    else if (n >= 2 && k === n - 2) cls = 'prev2';
+    return `<div class="fib-chip ${cls}" style="cursor:pointer" onclick="go(${k})">
+      B<sub>${k}</sub> = F<sub>${k + 1}</sub> = <strong>${FIB[k + 1]}</strong>
+    </div>`;
+  }).join('');
+
+  let branchesHtml = '';
+  if (n === 0) {
+    branchesHtml = `
+      <div class="branch b1">
+        <h3>Базовый случай n = 0 (пустая полоса)</h3>
+        <div class="tiling-list">
+          <div class="tiling-item">
+            <div class="strip">${renderTiles([], false)}</div>
+            <span class="comp">пустая сумма (0 слагаемых)</span>
+          </div>
+        </div>
+        <p class="note-small">Существует ровно <strong>1</strong> способ не положить ни одной плитки: B₀ = 1 = F₁.</p>
+      </div>`;
+  } else if (n === 1) {
+    branchesHtml = `
+      <div class="branch b1">
+        <h3>Базовый случай n = 1 (только плитка 1×1)</h3>
+        <div class="tiling-list">
+          <div class="tiling-item">
+            <div class="strip">${renderTiles([1], true)}</div>
+            <span class="comp">1 = 1</span>
+          </div>
+        </div>
+        <p class="note-small">Плитка 1×2 не помещается: B₁ = 1 = F₂.</p>
+      </div>`;
+  } else {
+    branchesHtml = `
+      <div class="branch-grid">
+        <div class="branch b1">
+          <h3><span class="hl-a">Ветка 1:</span> оканчивается на плитку [1] → B<sub>${n - 1}</sub> = F<sub>${n}</sub> = <span class="hl-a">${end1.length}</span></h3>
+          <div class="tiling-list">
+            ${end1.map(a => `<div class="tiling-item">
+              <div class="strip">${renderTiles(a, true)}</div>
+              <span class="comp">${a.join(' + ')} = ${n}</span>
+            </div>`).join('')}
+          </div>
+        </div>
+        <div class="branch b2">
+          <h3><span class="hl-y">Ветка 2:</span> оканчивается на домино [2] → B<sub>${n - 2}</sub> = F<sub>${n - 1}</sub> = <span class="hl-y">${end2.length}</span></h3>
+          <div class="tiling-list">
+            ${end2.map(a => `<div class="tiling-item">
+              <div class="strip">${renderTiles(a, true)}</div>
+              <span class="comp">${a.join(' + ')} = ${n}</span>
+            </div>`).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const eqLine = n >= 2
+    ? `B<sub>${n}</sub> = <span class="hl-a">B<sub>${n - 1}</sub></span> + <span class="hl-y">B<sub>${n - 2}</sub></span> = <span class="hl-a">${FIB[n]}</span> + <span class="hl-y">${FIB[n - 1]}</span> = <span class="hl-g">${FIB[n + 1]}</span> = F<sub>${n + 1}</sub>`
+    : `Базовое значение: B<sub>${n}</sub> = <span class="hl-g">${FIB[n + 1]}</span> = F<sub>${n + 1}</sub>`;
+
+  return `
+    <div class="step-bar">${pills}</div>
+    <div class="math-box">
+      <div class="eq-big">Замощение полосы 1×${n} плитками [1] и [2] ⇔ упорядоченные суммы из {1, 2}</div>
+      <div style="margin-top:6px">${eqLine}</div>
+    </div>
+    <div class="fib-seq">${seqHtml}</div>
+    ${branchesHtml}
+    <div class="exp">
+      <strong>Почему именно F<sub>n+1</sub> (а не F<sub>n</sub>)?</strong> Рекуррента B<sub>n</sub> = B<sub>n−1</sub> + B<sub>n−2</sub> совпадает с Фибоначчи, но начальные условия сдвинуты на 1 индекс: B<sub>0</sub> = 1 = F<sub>1</sub>, B<sub>1</sub> = 1 = F<sub>2</sub>, B<sub>2</sub> = 2 = F<sub>3</sub>.
+      Зелёная рамка выделяет <strong>последнюю плитку</strong> (последнее слагаемое в разложении из <em>Задачи 40б</em>): убирая [1], получаем биекцию с B<sub>n−1</sub>; убирая [2], получаем биекцию с B<sub>n−2</sub>.
+    </div>
+    <div class="grid">
+      <div class="box"><div class="k">Задача 40 (а): слагаемые ≥ 2</div><div class="v">Aₙ = Fₙ₋₁ (при n ≥ 1)</div></div>
+      <div class="box"><div class="k">Задача 40 (б): слагаемые ∈ {1, 2}</div><div class="v hl-g">Bₙ = Fₙ₊₁ (показано выше)</div></div>
+      <div class="box"><div class="k">Задача 40 (в): нечётные слагаемые</div><div class="v hl-a">Cₙ = Fₙ</div></div>
+      <div class="box"><div class="k">Пример 3.2: двоичные слова без «11»</div><div class="v hl-y">Wₙ = Fₙ₊₂</div></div>
+    </div>`;
+}
+
+function render() {
+  document.getElementById('tab0').className = 'tab' + (tab === 0 ? ' on' : '');
+  document.getElementById('tab1').className = 'tab' + (tab === 1 ? ' on' : '');
+  const s = curStep(), mx = maxStep();
+  document.getElementById('b0').disabled = s === 0;
+  document.getElementById('bp').disabled = s === 0;
+  document.getElementById('bn').disabled = s === mx;
+  document.getElementById('bl').disabled = s === mx;
+  document.getElementById('pr').textContent = tab === 0
+    ? `Шаг ${s + 1} / ${mx + 1}`
+    : `Длина полосы n = ${s} (шаг ${s + 1} / ${mx + 1})`;
+  document.getElementById('main').innerHTML = tab === 0 ? renderTab0() : renderTab1();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') go(curStep() + 1);
+  if (e.key === 'ArrowLeft') go(curStep() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

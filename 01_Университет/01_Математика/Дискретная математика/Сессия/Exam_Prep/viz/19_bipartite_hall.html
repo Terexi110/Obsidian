@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>19. Двудольные графы, BFS 2-раскраска и теорема Холла</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .subtabs {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .subtab {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .subtab { padding: 5px 12px; font-size: 0.84rem; background: var(--panel2); }
+  .tab:hover, button.c:hover:not(:disabled), .subtab:hover { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  .subtab.on { background: #065f46; border-color: var(--g); color: #ecfdf5; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .explain {
+    background: #131c31;
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 14px;
+    font-size: 0.94rem;
+  }
+  .explain.ok { border-left-color: var(--g); }
+  .explain.err { border-left-color: var(--r); }
+  .explain.warn { border-left-color: var(--y); }
+  .explain h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 0.96rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 0.76rem;
+    font-family: ui-monospace, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid var(--b);
+    color: var(--m);
+  }
+  .badge.ok { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .badge.info { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .badge.warn { background: #451a03; border-color: var(--y); color: #fef3c7; }
+  .badge.err { background: #4c0519; border-color: var(--r); color: #ffe4e6; }
+  .mono { font-family: ui-monospace, monospace; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.82rem; color: var(--m); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 6px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #1e293b; text-align: left; }
+  th { color: var(--m); font-weight: 600; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .chip {
+    padding: 4px 10px; border-radius: 6px; font-family: ui-monospace, monospace;
+    font-weight: 700; font-size: 0.84rem; border: 1px solid var(--b); background: #1e293b;
+  }
+  .chip.c0 { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .chip.c1 { background: #451a03; border-color: var(--y); color: #fef3c7; }
+  .chip.ok { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .chip.err { background: #4c0519; border-color: var(--r); color: #ffe4e6; }
+  .chip.btn { cursor: pointer; user-select: none; }
+  .chip.btn:hover { border-color: var(--a); }
+  .hall-tester {
+    margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--b);
+  }
+  .hint { font-size: 0.82rem; color: var(--m); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Билет 19 · Двудольные графы, 2-раскраска и теорема Холла</h1>
+  <p class="sub">Интерактивный разбор: пошаговый BFS-детектор нечётного цикла + алгоритм Куна и проверка условия Холла. Управление: кнопки или клавиши <span class="mono">← / →</span>.</p>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="bfs">1. BFS 2-раскраска и нечётный цикл</button>
+    <button class="tab" data-tab="hall">2. Теорема Холла и паросочетания</button>
+  </div>
+
+  <div class="subtabs" id="subtabs"></div>
+
+  <div class="ctrl">
+    <button class="c" id="btnFirst" title="В начало">⏮ В начало</button>
+    <button class="c" id="btnPrev" title="Шаг назад (←)">← Назад</button>
+    <button class="c" id="btnNext" title="Шаг вперёд (→)">Вперёд →</button>
+    <button class="c" id="btnLast" title="В конец">В конец ⏭</button>
+    <span class="prog" id="prog"></span>
+  </div>
+
+  <div class="card">
+    <div class="step-bar" id="stepBar"></div>
+    <div class="explain" id="explain"></div>
+    <div class="grid">
+      <div class="box">
+        <h3 id="svgTitle">Граф <span class="badge" id="svgBadge"></span></h3>
+        <div id="svgHost"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="box">
+        <h3 id="infoTitle">Состояние алгоритма <span class="badge" id="infoBadge"></span></h3>
+        <div id="infoHost"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATE = {
+  tab: 'bfs',
+  sub: { bfs: 'bipartite', hall: 'kuhn' },
+  step: { 'bfs:bipartite': 0, 'bfs:odd': 0, 'hall:kuhn': 0, 'hall:counter': 0 },
+  customS: new Set(['a1', 'a2', 'a3'])
+};
+
+/* ================= TAB 1: BFS 2-COLORING ================= */
+const BFS_GRAPHS = {
+  bipartite: {
+    label: 'Двудольный граф (C₆ + хорда {1,4})',
+    nodes: [
+      { id: 1, x: 130, y: 155 },
+      { id: 2, x: 220, y: 65 },
+      { id: 3, x: 360, y: 65 },
+      { id: 4, x: 450, y: 155 },
+      { id: 5, x: 360, y: 245 },
+      { id: 6, x: 220, y: 245 }
+    ],
+    edges: [[1,2],[2,3],[3,4],[4,5],[5,6],[6,1],[1,4]],
+    steps: [
+      {
+        pill: 'Старт',
+        title: 'Исходный граф: C₆ с хордой {1, 4}',
+        desc: 'Запустим обход в ширину (BFS) из корня r = 1. Каждой вершине назначим цвет c(v) = dist(1, v) mod 2. Если ни одно ребро не соединит вершины одного цвета, граф двудолен.',
+        kind: '',
+        colors: {}, dists: {}, parent: {}, queue: [], active: null, treeEdges: [], okEdges: [], conflictEdge: null, cycleEdges: []
+      },
+      {
+        pill: 'Корень 1',
+        title: 'Шаг 1: красим корень r = 1 в цвет 0',
+        desc: 'Назначаем c(1) = 0, dist(1) = 0 и помещаем вершину 1 в очередь Q = [1].',
+        kind: '',
+        colors: {1:0}, dists: {1:0}, parent: {}, queue: [1], active: 1, treeEdges: [], okEdges: [], conflictEdge: null, cycleEdges: []
+      },
+      {
+        pill: 'Из 1 → {2,4,6}',
+        title: 'Шаг 2: обрабатываем u = 1 (цвет 0)',
+        desc: 'Соседи вершины 1 — это 2, 4 и 6 (включая хорду {1,4}!). Все три ещё не покрашены: назначаем им противоположный цвет 1 (dist = 1) и добавляем в очередь Q = [2, 4, 6].',
+        kind: '',
+        colors: {1:0, 2:1, 4:1, 6:1}, dists: {1:0, 2:1, 4:1, 6:1}, parent: {2:1, 4:1, 6:1}, queue: [2,4,6], active: 1,
+        treeEdges: [[1,2],[1,4],[1,6]], okEdges: [], conflictEdge: null, cycleEdges: []
+      },
+      {
+        pill: 'Из 2 → {3}',
+        title: 'Шаг 3: обрабатываем u = 2 (цвет 1)',
+        desc: 'Соседи вершины 2: вершина 1 уже цвета 0 ≠ 1 (ребро согласовано), а вершина 3 не покрашена → назначаем c(3) = 0 (dist = 2), parent(3) = 2, Q = [4, 6, 3].',
+        kind: '',
+        colors: {1:0, 2:1, 4:1, 6:1, 3:0}, dists: {1:0, 2:1, 4:1, 6:1, 3:2}, parent: {2:1, 4:1, 6:1, 3:2}, queue: [4,6,3], active: 2,
+        treeEdges: [[1,2],[1,4],[1,6],[2,3]], okEdges: [[1,2]], conflictEdge: null, cycleEdges: []
+      },
+      {
+        pill: 'Из 4 → {5}, проверка {3,4}',
+        title: 'Шаг 4: обрабатываем u = 4 (цвет 1)',
+        desc: 'Соседи вершины 4: 1 (цвет 0 ≠ 1 — OK), 3 (цвет 0 ≠ 1 — хорда/цикл чётной длины 4, OK!), вершина 5 не покрашена → назначаем c(5) = 0 (dist = 2), parent(5) = 4, Q = [6, 3, 5].',
+        kind: '',
+        colors: {1:0, 2:1, 4:1, 6:1, 3:0, 5:0}, dists: {1:0, 2:1, 4:1, 6:1, 3:2, 5:2}, parent: {2:1, 4:1, 6:1, 3:2, 5:4}, queue: [6,3,5], active: 4,
+        treeEdges: [[1,2],[1,4],[1,6],[2,3],[4,5]], okEdges: [[1,2],[1,4],[3,4]], conflictEdge: null, cycleEdges: []
+      },
+      {
+        pill: 'Из 6, 3, 5 (проверка)',
+        title: 'Шаг 5: проверяем оставшиеся рёбра {5, 6}',
+        desc: 'Вершины 6 (цвет 1), 3 (цвет 0) и 5 (цвет 0) выходят из очереди. Ребро {5, 6} соединяет цвета 0 и 1 — конфликтов нет! Все 7 рёбер проверены.',
+        kind: '',
+        colors: {1:0, 2:1, 4:1, 6:1, 3:0, 5:0}, dists: {1:0, 2:1, 4:1, 6:1, 3:2, 5:2}, parent: {2:1, 4:1, 6:1, 3:2, 5:4}, queue: [], active: 6,
+        treeEdges: [[1,2],[1,4],[1,6],[2,3],[4,5]], okEdges: [[1,2],[1,4],[1,6],[2,3],[3,4],[4,5],[5,6]], conflictEdge: null, cycleEdges: []
+      },
+      {
+        pill: 'Итог: двудольный!',
+        title: 'Вердикт: граф двудолен (χ(G) = 2)',
+        desc: 'Получена корректная 2-раскраска: доля V₁ = {1, 3, 5} (цвет 0) и доля V₂ = {2, 4, 6} (цвет 1). Все циклы в графе чётные (длины 4 и 6).',
+        kind: 'ok',
+        colors: {1:0, 2:1, 4:1, 6:1, 3:0, 5:0}, dists: {1:0, 2:1, 4:1, 6:1, 3:2, 5:2}, parent: {2:1, 4:1, 6:1, 3:2, 5:4}, queue: [], active: null,
+        treeEdges: [], okEdges: [[1,2],[2,3],[3,4],[4,5],[5,6],[6,1],[1,4]], conflictEdge: null, cycleEdges: []
+      }
+    ]
+  },
+  odd: {
+    label: 'Недвудольный граф (содержит C₅)',
+    nodes: [
+      { id: 1, x: 110, y: 155 },
+      { id: 2, x: 230, y: 65 },
+      { id: 3, x: 230, y: 245 },
+      { id: 4, x: 375, y: 80 },
+      { id: 5, x: 375, y: 230 },
+      { id: 6, x: 495, y: 230 }
+    ],
+    edges: [[1,2],[1,3],[2,4],[3,5],[4,5],[5,6]],
+    steps: [
+      {
+        pill: 'Старт',
+        title: 'Исходный граф на 6 вершинах (Dry Run 1)',
+        desc: 'Запустим BFS 2-раскраску из корня r = 1. Посмотрим, как алгоритм автоматически обнаруживает конфликт на одном уровне и выделяет простой нечётный цикл.',
+        kind: '',
+        colors: {}, dists: {}, parent: {}, queue: [], active: null, treeEdges: [], okEdges: [], conflictEdge: null, cycleEdges: [], lca: null
+      },
+      {
+        pill: 'Корень 1 (d=0)',
+        title: 'Шаг 1: красим корень r = 1 в цвет 0',
+        desc: 'c(1) = 0, dist(1) = 0, очередь Q = [1].',
+        kind: '',
+        colors: {1:0}, dists: {1:0}, parent: {}, queue: [1], active: 1, treeEdges: [], okEdges: [], conflictEdge: null, cycleEdges: [], lca: null
+      },
+      {
+        pill: 'Слой d=1: {2,3}',
+        title: 'Шаг 2: из 1 открываем соседей 2 и 3',
+        desc: 'Обе вершины получают цвет 1 (dist = 1), parent(2) = parent(3) = 1. Очередь Q = [2, 3].',
+        kind: '',
+        colors: {1:0, 2:1, 3:1}, dists: {1:0, 2:1, 3:1}, parent: {2:1, 3:1}, queue: [2,3], active: 1,
+        treeEdges: [[1,2],[1,3]], okEdges: [], conflictEdge: null, cycleEdges: [], lca: null
+      },
+      {
+        pill: 'Слой d=2: {4,5}',
+        title: 'Шаг 3: из 2 открываем 4, из 3 открываем 5',
+        desc: 'Вершина 4 (из 2) и вершина 5 (из 3) получают цвет 0 (dist = 2): parent(4) = 2, parent(5) = 3. Очередь Q = [4, 5].',
+        kind: '',
+        colors: {1:0, 2:1, 3:1, 4:0, 5:0}, dists: {1:0, 2:1, 3:1, 4:2, 5:2}, parent: {2:1, 3:1, 4:2, 5:3}, queue: [4,5], active: 3,
+        treeEdges: [[1,2],[1,3],[2,4],[3,5]], okEdges: [], conflictEdge: null, cycleEdges: [], lca: null
+      },
+      {
+        pill: 'Конфликт {4,5}!',
+        title: 'Шаг 4: КОНФЛИКТ на ребре {4, 5}!',
+        desc: 'Достаём из очереди u = 4 (цвет 0, d = 2). Смотрим соседа w = 5: он УЖЕ покрашен в тот же цвет c(5) = 0 (d = 2)! Одноцветное ребро {4, 5} доказывает недвудольность.',
+        kind: 'err',
+        colors: {1:0, 2:1, 3:1, 4:0, 5:0}, dists: {1:0, 2:1, 3:1, 4:2, 5:2}, parent: {2:1, 3:1, 4:2, 5:3}, queue: [5], active: 4,
+        treeEdges: [[1,2],[1,3],[2,4],[3,5]], okEdges: [], conflictEdge: [4,5], cycleEdges: [], lca: null
+      },
+      {
+        pill: 'Цикл C₅ выделен',
+        title: 'Итог: восстановлен простой нечётный цикл длины 5',
+        desc: 'Поднимаемся по дереву BFS от 4 (4 → 2 → 1) и от 5 (5 → 3 → 1) до наименьшего общего предка z = 1 (dist(z) = 0). Склейка 1–2–4–5–3–1 даёт простой цикл длины 2·(2 − 0) + 1 = 5. Граф НЕ двудолен!',
+        kind: 'err',
+        colors: {1:0, 2:1, 3:1, 4:0, 5:0}, dists: {1:0, 2:1, 3:1, 4:2, 5:2}, parent: {2:1, 3:1, 4:2, 5:3}, queue: [], active: null,
+        treeEdges: [], okEdges: [], conflictEdge: [4,5], cycleEdges: [[1,2],[2,4],[4,5],[5,3],[3,1]], lca: 1
+      }
+    ]
+  }
+};
+
+/* ================= TAB 2: HALL & MATCHING ================= */
+const HALL_DATA = {
+  kuhn: {
+    label: 'Условие Холла выполнено (алгоритм Куна)',
+    v1: ['a1','a2','a3','a4'],
+    v2: ['b1','b2','b3','b4'],
+    edges: [
+      ['a1','b1'], ['a1','b2'],
+      ['a2','b1'],
+      ['a3','b2'], ['a3','b3'],
+      ['a4','b3'], ['a4','b4']
+    ],
+    steps: [
+      {
+        pill: 'Старт',
+        title: 'Двудольный граф G = (V₁ ⊔ V₂, E) с |V₁| = |V₂| = 4',
+        desc: 'Все 16 подмножеств S ⊆ V₁ удовлетворяют условию Холла |N(S)| ≥ |S|. Запустим алгоритм Куна, последовательно покрывая вершины a₁, a₂, a₃, a₄ с помощью увеличивающих цепей.',
+        kind: '', matching: [], augPath: [], activeU: null, witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'a₁ → b₁',
+        title: 'Шаг 1: TryKuhn(a₁) — свободный сосед b₁',
+        desc: 'Просматриваем соседей a₁: вершина b₁ свободна! Добавляем ребро {a₁, b₁} в паросочетание M. Теперь |M| = 1.',
+        kind: '', matching: [['a1','b1']], augPath: [['a1','b1']], activeU: 'a1', witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'a₂: поиск цепи',
+        title: 'Шаг 2: TryKuhn(a₂) находит M-увеличивающую цепь длины 3!',
+        desc: 'Единственный сосед a₂ — вершина b₁, но b₁ занята вершиной a₁! Переходим по ребру паросочетания b₁ == a₁ и ищем свободного соседа для a₁: находим свободную b₂! Цепь a₂ — b₁ == a₁ — b₂ чередует рёбра вне M и из M.',
+        kind: 'warn', matching: [['a1','b1']], augPath: [['a2','b1'],['a1','b1'],['a1','b2']], activeU: 'a2', witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'Переключение M△P',
+        title: 'Шаг 3: переключаем рёбра вдоль цепи a₂ — b₁ == a₁ — b₂',
+        desc: 'Удаляем из M ребро {a₁, b₁} и добавляем {a₂, b₁}, {a₁, b₂}. Обе вершины a₁ и a₂ покрыты, мощность выросла: |M| = 2!',
+        kind: 'ok', matching: [['a2','b1'],['a1','b2']], augPath: [], activeU: 'a2', witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'a₃ → b₃',
+        title: 'Шаг 4: TryKuhn(a₃) — находим свободную b₃',
+        desc: 'Сосед b₂ занят вершиной a₁ (через a₁ → b₁ → a₂ тупик), поэтому проверяем следующего соседа b₃ — она свободна! Добавляем {a₃, b₃}. Теперь |M| = 3.',
+        kind: '', matching: [['a2','b1'],['a1','b2'],['a3','b3']], augPath: [['a3','b3']], activeU: 'a3', witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'a₄ → b₄',
+        title: 'Шаг 5: TryKuhn(a₄) — свободная b₄, паросочетание совершенно!',
+        desc: 'Сосед b₄ вершины a₄ свободен. Добавляем {a₄, b₄}. Все 4 вершины доли V₁ (и все 4 вершины V₂) покрыты: получено совершенное паросочетание |M| = 4!',
+        kind: 'ok', matching: [['a2','b1'],['a1','b2'],['a3','b3'],['a4','b4']], augPath: [['a4','b4']], activeU: 'a4', witnessS: [], witnessNS: []
+      }
+    ]
+  },
+  counter: {
+    label: 'Нарушение Холла (|S| = 3 > |N(S)| = 2)',
+    v1: ['a1','a2','a3','a4'],
+    v2: ['b1','b2','b3','b4'],
+    edges: [
+      ['a1','b1'], ['a1','b2'],
+      ['a2','b1'],
+      ['a3','b1'], ['a3','b2'],
+      ['a4','b3'], ['a4','b4']
+    ],
+    steps: [
+      {
+        pill: 'Старт',
+        title: 'Контрпример: у каждой вершины deg ≥ 1 и |N(V₁)| = 4, но…',
+        desc: 'Заменили ребро {a₃, b₃} на {a₃, b₁}. Обратите внимание на ловушку: изолированных вершин нет, и у всей доли V₁ ровно 4 соседа! Проверим, существует ли совершенное паросочетание.',
+        kind: '', matching: [], augPath: [], activeU: null, witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'a₁, a₂ покрыты',
+        title: 'Шаг 1: после a₁ и a₂ имеем M = {{a₂, b₁}, {a₁, b₂}}',
+        desc: 'Первые две вершины a₁ и a₂ успешно покрываются точно так же (через увеличивающую цепь a₂ — b₁ == a₁ — b₂). Текущий размер |M| = 2.',
+        kind: '', matching: [['a2','b1'],['a1','b2']], augPath: [], activeU: 'a2', witnessS: [], witnessNS: []
+      },
+      {
+        pill: 'TryKuhn(a₃) → тупик',
+        title: 'Шаг 2: TryKuhn(a₃) застревает!',
+        desc: 'Ищем увеличивающую цепь из a₃: сосед b₁ ведёт в a₂ (у a₂ больше нет соседей), сосед b₂ ведёт в a₁ (у a₁ сосед b₁ ведёт в уже посещённую a₂). Все посещённые вершины левой доли: used = {a₃, a₂, a₁}. Увеличивающей цепи НЕТ!',
+        kind: 'err', matching: [['a2','b1'],['a1','b2']], augPath: [['a3','b1'],['a2','b1'],['a3','b2'],['a1','b2']], activeU: 'a3', witnessS: ['a1','a2','a3'], witnessNS: ['b1','b2']
+      },
+      {
+        pill: 'Свидетель Холла S',
+        title: 'Шаг 3: извлекаем блокирующее подмножество S = {a₁, a₂, a₃}',
+        desc: 'Множество S = used = {a₁, a₂, a₃} имеет мощность |S| = 3, а ВСЕ соседи вершин из S лежат в N(S) = {b₁, b₂} мощности |N(S)| = 2 < 3! По принципу Дирихле и теореме Холла покрыть V₁ невозможно.',
+        kind: 'err', matching: [['a2','b1'],['a1','b2']], augPath: [], activeU: null, witnessS: ['a1','a2','a3'], witnessNS: ['b1','b2']
+      },
+      {
+        pill: 'Итог: ν(G) = 3',
+        title: 'Итог: дефект δ(G) = 3 − 2 = 1 ⇒ ν(G) = 4 − 1 = 3',
+        desc: 'Добавив ребро {a₄, b₃}, получаем наибольшее паросочетание мощности ν(G) = 3 (в точности |V₁| − max(|S| − |N(S)|) = 4 − 1 = 3). Попробуйте ниже интерактивно покликать вершины S ⊆ V₁!',
+        kind: 'warn', matching: [['a2','b1'],['a1','b2'],['a4','b3']], augPath: [], activeU: null, witnessS: ['a1','a2','a3'], witnessNS: ['b1','b2']
+      }
+    ]
+  }
+};
+
+function edgeKey(a, b) {
+  return String(a) < String(b) ? `${a}|${b}` : `${b}|${a}`;
+}
+function hasEdge(list, a, b) {
+  const k = edgeKey(a, b);
+  return list.some(([u, v]) => edgeKey(u, v) === k);
+}
+
+function currentKey() {
+  return `${STATE.tab}:${STATE.sub[STATE.tab]}`;
+}
+function currentSteps() {
+  return STATE.tab === 'bfs' ? BFS_GRAPHS[STATE.sub.bfs].steps : HALL_DATA[STATE.sub.hall].steps;
+}
+
+function renderSubtabs() {
+  const host = document.getElementById('subtabs');
+  host.innerHTML = '';
+  const items = STATE.tab === 'bfs'
+    ? [['bipartite', BFS_GRAPHS.bipartite.label], ['odd', BFS_GRAPHS.odd.label]]
+    : [['kuhn', HALL_DATA.kuhn.label], ['counter', HALL_DATA.counter.label]];
+  items.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.className = 'subtab' + (STATE.sub[STATE.tab] === id ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => { STATE.sub[STATE.tab] = id; render(); };
+    host.appendChild(b);
+  });
+}
+
+function renderBFSSvg(g, st) {
+  const byId = Object.fromEntries(g.nodes.map(n => [n.id, n]));
+  let svg = `<svg viewBox="0 0 580 310">`;
+
+  // Edges
+  g.edges.forEach(([u, v]) => {
+    const a = byId[u], b = byId[v];
+    let stroke = '#475569', sw = 2.6, dash = '';
+    if (st.conflictEdge && edgeKey(st.conflictEdge[0], st.conflictEdge[1]) === edgeKey(u, v)) {
+      stroke = '#fb7185'; sw = 5;
+    } else if (hasEdge(st.cycleEdges, u, v)) {
+      stroke = '#f43f5e'; sw = 4.6;
+    } else if (hasEdge(st.okEdges, u, v)) {
+      stroke = '#34d399'; sw = 3.4;
+    } else if (hasEdge(st.treeEdges, u, v)) {
+      stroke = '#38bdf8'; sw = 3.4;
+    }
+    svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="${sw}" ${dash} stroke-linecap="round"/>`;
+  });
+
+  // Nodes
+  g.nodes.forEach(n => {
+    const c = st.colors[n.id];
+    let fill = '#1e293b', stroke = '#64748b', text = '#e2e8f0';
+    if (c === 0) { fill = '#0369a1'; stroke = '#38bdf8'; text = '#f0f9ff'; }
+    if (c === 1) { fill = '#92400e'; stroke = '#fbbf24'; text = '#fffbeb'; }
+    if (st.lca === n.id) { stroke = '#fb7185'; }
+    const isAct = st.active === n.id;
+    if (isAct) {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="31" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3"/>`;
+    }
+    if (st.lca === n.id) {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="32" fill="none" stroke="#fb7185" stroke-width="2.5"/>`;
+    }
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="23" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="${text}" font-weight="700" font-size="16">${n.id}</text>`;
+    if (st.dists[n.id] !== undefined) {
+      const tag = st.lca === n.id ? `d=${st.dists[n.id]} (LCA z)` : `d=${st.dists[n.id]}, c=${c}`;
+      const dy = n.y < 140 ? -31 : 40;
+      svg += `<text x="${n.x}" y="${n.y + dy}" text-anchor="middle" fill="#cbd5e1" font-size="12" font-family="ui-monospace, monospace">${tag}</text>`;
+    }
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderBFSInfo(g, st) {
+  const qStr = st.queue.length ? st.queue.join(', ') : 'пуста';
+  let html = `<div style="margin-bottom:10px;"><strong>Очередь BFS <span class="mono">Q</span>:</strong> <span class="badge info">[${qStr}]</span></div>`;
+  html += `<table><thead><tr><th>Вершина</th><th>dist(1, v)</th><th>Цвет c(v)</th><th>parent</th></tr></thead><tbody>`;
+  g.nodes.forEach(n => {
+    const d = st.dists[n.id] !== undefined ? st.dists[n.id] : '∞';
+    const c = st.colors[n.id];
+    const cHtml = c === 0 ? '<span class="chip c0">0 (V₁)</span>'
+                : c === 1 ? '<span class="chip c1">1 (V₂)</span>'
+                : '<span style="color:var(--m)">—</span>';
+    const p = st.parent[n.id] !== undefined ? st.parent[n.id] : '—';
+    html += `<tr><td class="mono"><strong>${n.id}</strong></td><td class="mono">${d}</td><td>${cHtml}</td><td class="mono">${p}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  if (st.cycleEdges.length) {
+    html += `<div style="margin-top:12px;" class="explain err"><strong>Простой нечётный цикл:</strong> <span class="mono">1 — 2 — 4 — 5 — 3 — 1</span> (длина 5, нечётная).</div>`;
+  } else if (st.kind === 'ok') {
+    html += `<div style="margin-top:12px;" class="explain ok"><strong>Доли:</strong> <span class="mono">V₁ = {1, 3, 5}</span>, <span class="mono">V₂ = {2, 4, 6}</span>. Внутри долей рёбер нет!</div>`;
+  }
+  return html;
+}
+
+function renderHallSvg(d, st) {
+  const pos = {};
+  d.v1.forEach((id, i) => { pos[id] = { x: 145, y: 58 + i * 68 }; });
+  d.v2.forEach((id, i) => { pos[id] = { x: 435, y: 58 + i * 68 }; });
+
+  let svg = `<svg viewBox="0 0 580 320">`;
+  // Share column headers
+  svg += `<text x="145" y="22" text-anchor="middle" fill="#38bdf8" font-weight="700" font-size="14">Доля V₁</text>`;
+  svg += `<text x="435" y="22" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="14">Доля V₂</text>`;
+
+  // Highlight witness boxes if present
+  if (st.witnessS.length) {
+    const ys = st.witnessS.map(id => pos[id].y);
+    const minY = Math.min(...ys) - 30, maxY = Math.max(...ys) + 30;
+    svg += `<rect x="92" y="${minY}" width="106" height="${maxY - minY}" rx="12" fill="rgba(251,113,133,0.12)" stroke="#fb7185" stroke-width="2" stroke-dasharray="6 4"/>`;
+    svg += `<text x="64" y="${(minY + maxY)/2 + 4}" text-anchor="middle" fill="#fb7185" font-weight="700" font-size="13">S (|S|=${st.witnessS.length})</text>`;
+  }
+  if (st.witnessNS.length) {
+    const ys = st.witnessNS.map(id => pos[id].y);
+    const minY = Math.min(...ys) - 30, maxY = Math.max(...ys) + 30;
+    svg += `<rect x="382" y="${minY}" width="106" height="${maxY - minY}" rx="12" fill="rgba(251,191,36,0.12)" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 4"/>`;
+    svg += `<text x="534" y="${(minY + maxY)/2 + 4}" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="13">N(S) (${st.witnessNS.length})</text>`;
+  }
+
+  // Edges
+  d.edges.forEach(([u, v]) => {
+    const a = pos[u], b = pos[v];
+    const inM = hasEdge(st.matching, u, v);
+    const inAug = hasEdge(st.augPath, u, v);
+    let stroke = '#475569', sw = 2.2, dash = '';
+    if (inM && inAug) { stroke = '#fbbf24'; sw = 5; dash = 'stroke-dasharray="7 4"'; }
+    else if (inAug) { stroke = '#fb7185'; sw = 4.2; }
+    else if (inM) { stroke = '#34d399'; sw = 4.6; }
+    svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="${sw}" ${dash} stroke-linecap="round"/>`;
+  });
+
+  // Nodes V1 & V2
+  const matchedNodes = new Set(st.matching.flat());
+  [...d.v1, ...d.v2].forEach(id => {
+    const p = pos[id];
+    const isV1 = id.startsWith('a');
+    const isMatched = matchedNodes.has(id);
+    const inWitS = st.witnessS.includes(id);
+    const inWitNS = st.witnessNS.includes(id);
+    let fill = isV1 ? '#0c4a6e' : '#451a03';
+    let stroke = isMatched ? '#34d399' : (isV1 ? '#38bdf8' : '#fbbf24');
+    if (inWitS) { fill = '#4c0519'; stroke = '#fb7185'; }
+    if (inWitNS) { fill = '#78350f'; stroke = '#fbbf24'; }
+    if (st.activeU === id) {
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="29" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3"/>`;
+    }
+    svg += `<circle cx="${p.x}" cy="${p.y}" r="22" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    const lbl = id.replace('1','₁').replace('2','₂').replace('3','₃').replace('4','₄');
+    svg += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="15">${lbl}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function computeN(d, setS) {
+  const res = new Set();
+  d.edges.forEach(([u, v]) => { if (setS.has(u)) res.add(v); });
+  return [...res].sort();
+}
+
+function renderHallInfo(d, st) {
+  const mStr = st.matching.length
+    ? st.matching.map(([u, v]) => `{${u},${v}}`).join(', ')
+    : '∅';
+  let html = `<div style="margin-bottom:8px;"><strong>Паросочетание M (|M| = ${st.matching.length}):</strong><div class="mono" style="color:var(--g);margin-top:4px;">${mStr}</div></div>`;
+  if (st.witnessS.length) {
+    html += `<div class="explain err" style="margin:10px 0;"><strong>Нарушение условия Холла!</strong><br>
+      <span class="mono">S = {${st.witnessS.join(', ')}}</span> (|S| = ${st.witnessS.length})<br>
+      <span class="mono">N(S) = {${st.witnessNS.join(', ')}}</span> (|N(S)| = ${st.witnessNS.length})<br>
+      Так как <strong>${st.witnessNS.length} &lt; ${st.witnessS.length}</strong>, покрывающего V₁ паросочетания не существует!</div>`;
+  }
+
+  // Interactive Hall condition tester
+  const S = STATE.customS;
+  const NS = computeN(d, S);
+  const ok = NS.length >= S.size;
+  html += `<div class="hall-tester">
+    <div style="font-weight:700;font-size:0.9rem;margin-bottom:6px;">Интерактивная проверка условия Холла |N(S)| ≥ |S|</div>
+    <div class="hint" style="margin-bottom:6px;">Кликайте вершины доли V₁, чтобы собрать произвольное подмножество S:</div>
+    <div class="chip-row" id="sButtons">`;
+  d.v1.forEach(id => {
+    const active = S.has(id);
+    const lbl = id.replace('1','₁').replace('2','₂').replace('3','₃').replace('4','₄');
+    html += `<span class="chip btn ${active ? 'c0' : ''}" data-pick="${id}">${active ? '✓ ' : ''}${lbl}</span>`;
+  });
+  html += `</div>
+    <div style="margin-top:8px;font-size:0.86rem;">
+      <div><span class="mono">S = {${[...S].sort().join(', ')}}</span> → <strong>|S| = ${S.size}</strong></div>
+      <div><span class="mono">N(S) = {${NS.join(', ')}}</span> → <strong>|N(S)| = ${NS.length}</strong></div>
+      <div style="margin-top:6px;">
+        <span class="badge ${ok ? 'ok' : 'err'}">${ok ? `Условие выполнено: ${NS.length} ≥ ${S.size}` : `НАРУШЕНИЕ ХОЛЛА: ${NS.length} < ${S.size} (дефицит ${S.size - NS.length})`}</span>
+      </div>
+    </div>
+  </div>`;
+  return html;
+}
+
+function render() {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === STATE.tab));
+  renderSubtabs();
+
+  const key = currentKey();
+  const steps = currentSteps();
+  const idx = STATE.step[key];
+  const st = steps[idx];
+
+  document.getElementById('prog').textContent = `Шаг ${idx + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = idx === 0;
+  document.getElementById('btnPrev').disabled = idx === 0;
+  document.getElementById('btnNext').disabled = idx === steps.length - 1;
+  document.getElementById('btnLast').disabled = idx === steps.length - 1;
+
+  // Step bar
+  const bar = document.getElementById('stepBar');
+  bar.innerHTML = '';
+  steps.forEach((s, i) => {
+    const p = document.createElement('button');
+    p.className = 'pill' + (i === idx ? ' active' : (i < idx ? ' done' : ''));
+    p.textContent = `${i + 1}. ${s.pill}`;
+    p.onclick = () => { STATE.step[key] = i; render(); };
+    bar.appendChild(p);
+  });
+
+  // Explain
+  const ex = document.getElementById('explain');
+  ex.className = 'explain' + (st.kind ? ' ' + st.kind : '');
+  ex.innerHTML = `<h2>${st.title}</h2><div>${st.desc}</div>`;
+
+  if (STATE.tab === 'bfs') {
+    const g = BFS_GRAPHS[STATE.sub.bfs];
+    document.getElementById('svgTitle').innerHTML = `Граф и слои BFS <span class="badge info">${g.nodes.length} вершин, ${g.edges.length} рёбер</span>`;
+    document.getElementById('svgHost').innerHTML = renderBFSSvg(g, st);
+    document.getElementById('legend').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Цвет 0 (V₁)</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Цвет 1 (V₂)</span>
+      <span><i class="dot" style="background:#34d399"></i>Согласованное ребро</span>
+      <span><i class="dot" style="background:#fb7185"></i>Конфликт / нечётный цикл</span>`;
+    document.getElementById('infoTitle').innerHTML = `Таблица BFS <span class="badge ${st.kind || 'info'}">${st.pill}</span>`;
+    document.getElementById('infoHost').innerHTML = renderBFSInfo(g, st);
+  } else {
+    const d = HALL_DATA[STATE.sub.hall];
+    document.getElementById('svgTitle').innerHTML = `Двудольный граф и паросочетание <span class="badge info">|M| = ${st.matching.length}</span>`;
+    document.getElementById('svgHost').innerHTML = renderHallSvg(d, st);
+    document.getElementById('legend').innerHTML = `
+      <span><i class="dot" style="background:#34d399"></i>Ребро паросочетания M</span>
+      <span><i class="dot" style="background:#fb7185"></i>Ребро цепи из E \ M</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Ребро цепи из M (переключаемое)</span>`;
+    document.getElementById('infoTitle').innerHTML = `Паросочетание и условие Холла <span class="badge ${st.kind || 'info'}">${st.pill}</span>`;
+    document.getElementById('infoHost').innerHTML = renderHallInfo(d, st);
+    document.querySelectorAll('#sButtons [data-pick]').forEach(el => {
+      el.onclick = () => {
+        const id = el.dataset.pick;
+        if (STATE.customS.has(id)) STATE.customS.delete(id);
+        else STATE.customS.add(id);
+        render();
+      };
+    });
+  }
+}
+
+document.querySelectorAll('.tab').forEach(b => {
+  b.onclick = () => { STATE.tab = b.dataset.tab; render(); };
+});
+document.getElementById('btnFirst').onclick = () => { STATE.step[currentKey()] = 0; render(); };
+document.getElementById('btnPrev').onclick = () => { const k = currentKey(); if (STATE.step[k] > 0) STATE.step[k]--; render(); };
+document.getElementById('btnNext').onclick = () => { const k = currentKey(); if (STATE.step[k] < currentSteps().length - 1) STATE.step[k]++; render(); };
+document.getElementById('btnLast').onclick = () => { STATE.step[currentKey()] = currentSteps().length - 1; render(); };
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') document.getElementById('btnPrev').click();
+  if (e.key === 'ArrowRight') document.getElementById('btnNext').click();
+});
+
+render();
+</script>
+</body>
+</html>

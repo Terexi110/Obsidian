@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>18. Эйлеровы и гамильтоновы графы: алгоритм Хирхольцера и галерея 2×2</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181c26;
+    --panel2: #12151e;
+    --border: #2a3142;
+    --text: #e6ebf5;
+    --muted: #93a0b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #fb7185;
+    --purple: #a78bfa;
+    --orange: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 18px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.38rem; letter-spacing: -0.01em; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  button.btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); }
+  button.btn.active {
+    background: #103a56;
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  button.btn:disabled { opacity: 0.38; cursor: default; }
+  .prog {
+    margin-left: auto;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .pill.active {
+    background: #103a56;
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  .pill.done { border-color: #1c5c47; color: var(--green); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .step-box {
+    background: var(--panel2);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .step-title { font-weight: 700; font-size: 1rem; margin: 0 0 4px; color: #f8fafc; }
+  .step-desc { margin: 0; font-size: 0.9rem; color: #cbd5e1; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .pane {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .pane h3 {
+    margin: 0 0 10px;
+    font-size: 0.94rem;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  svg.graph {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .b-ok { background: #0f3a2f; color: var(--green); border: 1px solid #1c6b54; }
+  .b-err { background: #3b1925; color: var(--red); border: 1px solid #7a2943; }
+  .b-info { background: #103a56; color: var(--accent); border: 1px solid #1d5d86; }
+  .b-warn { background: #3b2d12; color: var(--yellow); border: 1px solid #78591c; }
+  .b-purp { background: #291c45; color: var(--purple); border: 1px solid #593b94; }
+  .formula-box {
+    background: #0d121c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    color: #dbeafe;
+  }
+  .stack-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    margin-top: 6px;
+  }
+  .s-chip {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: #182032;
+    color: #e2e8f0;
+  }
+  .s-chip.top { border-color: var(--yellow); background: #36280d; color: var(--yellow); }
+  .s-chip.out { border-color: #1c6b54; background: #0f362c; color: var(--green); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--muted);
+  }
+  table.tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    margin-top: 10px;
+  }
+  table.tbl th, table.tbl td {
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    text-align: center;
+  }
+  table.tbl th { background: #1a2130; color: var(--muted); }
+  .hl-row { background: #103a56; color: #e0f2fe; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>18. Эйлеровы и гамильтоновы графы: алгоритм Хирхольцера и галерея 2×2</h1>
+  <p class="sub">Интерактивный разбор к билету №18 (курс «Дискретная математика», 1-й семестр ВШПИ). Управление: кнопки или клавиши <span class="kbd">←</span> / <span class="kbd">→</span>.</p>
+
+  <div class="bar">
+    <button class="btn active" id="tab1Btn" onclick="switchTab(1)">Вкладка 1: Алгоритм Хирхольцера (7 вершин, 10 рёбер)</button>
+    <button class="btn" id="tab2Btn" onclick="switchTab(2)">Вкладка 2: Галерея 2×2, c(G\S) ≤ |S| и Кёнигсберг</button>
+    <span class="prog" id="progLabel">Шаг 1 / 7</span>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="firstBtn" onclick="goStep(0)">⏮ В начало</button>
+    <button class="btn" id="prevBtn" onclick="goStep(step - 1)">← Назад</button>
+    <button class="btn" id="nextBtn" onclick="goStep(step + 1)">Вперёд →</button>
+    <button class="btn" id="lastBtn" onclick="goStep(stepsCount() - 1)">В конец ⏭</button>
+  </div>
+
+  <div class="pills" id="pillsBar"></div>
+
+  <div class="card">
+    <div class="step-box">
+      <div class="step-title" id="stepTitle"></div>
+      <p class="step-desc" id="stepDesc"></p>
+    </div>
+
+    <div id="tab1View">
+      <div class="grid">
+        <div class="pane">
+          <h3>
+            <span>Эйлеров граф G (n = 7, m = 10, все степени чётны)</span>
+            <span class="badge b-info" id="hRemainBadge">Свободных рёбер: 10</span>
+          </h3>
+          <svg class="graph" id="svgHier" viewBox="0 0 460 305"></svg>
+          <div class="legend">
+            <span><i class="dot" style="background:#38bdf8"></i>Цикл C₁ (1–2–3–4–1)</span>
+            <span><i class="dot" style="background:#fbbf24"></i>Цикл C₂ (4–7–6–4)</span>
+            <span><i class="dot" style="background:#34d399"></i>Цикл C₃ (6–5–3–6)</span>
+            <span><i class="dot" style="background:#475569"></i>Неиспользованные рёбра</span>
+          </div>
+        </div>
+
+        <div class="pane">
+          <h3>
+            <span>Состояние стека и склейка циклов</span>
+            <span class="badge b-ok" id="hPhaseBadge">Инициализация</span>
+          </h3>
+          <div class="formula-box">
+            <b>Стек S</b> (вершина стека выделена жёлтым):
+            <div class="stack-row" id="stackChips"></div>
+          </div>
+          <div class="formula-box">
+            <b>Выходной массив circuit</b> (по мере выгрузки со стека):
+            <div class="stack-row" id="circuitChips"></div>
+          </div>
+          <div class="formula-box" id="spliceBox" style="border-left:3px solid #fbbf24;"></div>
+          <table class="tbl" id="hDegTable"></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab2View" style="display:none;">
+      <div class="grid">
+        <div class="pane">
+          <h3>
+            <span id="g2Title">Граф</span>
+            <span id="g2Badges"></span>
+          </h3>
+          <svg class="graph" id="svgGal" viewBox="0 0 460 300"></svg>
+          <div class="legend" id="g2Legend"></div>
+        </div>
+        <div class="pane">
+          <h3><span>Анализ: критерий Эйлера и условия гамильтоновости</span></h3>
+          <div class="formula-box" id="g2EulerBox"></div>
+          <div class="formula-box" id="g2HamBox"></div>
+          <table class="tbl" id="g2Matrix">
+            <tr><th></th><th>Гамильтонов (Г+)</th><th>НЕ гамильтонов (Г−)</th></tr>
+            <tr><th>Эйлеров (Э+)</th><td id="cellEG">K₅ (C₅)</td><td id="cellEnG">Бабочка</td></tr>
+            <tr><th>НЕ эйлеров (Э−)</th><td id="cellnEG">Тетраэдр K₄</td><td id="cellnEnG">K₂,₃*, Петерсен, Кёнигсберг</td></tr>
+          </table>
+          <div class="formula-box" style="font-size:0.78rem;color:#93a0b8;">
+            * Примечание: K₂,₃ не имеет эйлерова цикла (Э−), но имеет незамкнутый эйлеров путь (полуэйлеров: ровно 2 вершины нечётной степени!).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== TAB 1: HIERHOLZER (n=7, m=10, planar!) ======
+const H_NODES = [
+  { id: 1, x: 65,  y: 100 },
+  { id: 2, x: 180, y: 50  },
+  { id: 3, x: 235, y: 128 },
+  { id: 4, x: 150, y: 240 },
+  { id: 5, x: 385, y: 52  },
+  { id: 6, x: 365, y: 175 },
+  { id: 7, x: 315, y: 268 }
+];
+const H_EDGES = [
+  { u: 1, v: 2, grp: 1 },
+  { u: 2, v: 3, grp: 1 },
+  { u: 3, v: 4, grp: 1 },
+  { u: 4, v: 1, grp: 1 },
+  { u: 4, v: 7, grp: 2 },
+  { u: 7, v: 6, grp: 2 },
+  { u: 6, v: 4, grp: 2 },
+  { u: 6, v: 5, grp: 3 },
+  { u: 5, v: 3, grp: 3 },
+  { u: 3, v: 6, grp: 3 }
+];
+
+const H_STEPS = [
+  {
+    pill: '0. Проверка степеней',
+    phase: 'Критерий Эйлера ✓',
+    usedGroups: [],
+    branchNode: null,
+    activeArrows: [],
+    stack: [1],
+    circuit: [],
+    splice: 'Степени вершин: deg = (2, 2, 4, 4, 2, 4, 2) — все чётны, граф связен ⇒ эйлеров цикл существует! Стартуем из вершины 1.',
+    title: 'Шаг 0. Проверка критерия Эйлера и инициализация стека S = [1]',
+    desc: 'В графе 7 вершин и 10 рёбер; степени всех вершин чётны (2 или 4), граф связен. Кладём стартовую вершину 1 на стек S = [1].'
+  },
+  {
+    pill: '1. Цикл C₁ (1–2–3–4–1)',
+    phase: 'Построен цикл C₁',
+    usedGroups: [1],
+    branchNode: null,
+    activeArrows: [[1,2],[2,3],[3,4],[4,1]],
+    arrowCol: '#38bdf8',
+    stack: [1, 2, 3, 4, 1],
+    circuit: [],
+    splice: 'Цикл C₁ = 1 → 2 → 3 → 4 → 1 (использовано 4 ребра, осталось 6). В вершине 1 неиспользованных рёбер больше нет!',
+    title: 'Шаг 1. Первый жадный обход из 1 до возврата в 1: цикл C₁',
+    desc: 'Идём по неиспользованным рёбрам 1 → 2 → 3 → 4 → 1. Из-за чётности степеней путь не мог застрять нигде, кроме стартовой вершины 1 (Шаг А Теоремы 18.1).'
+  },
+  {
+    pill: '2. Ветвление в 4',
+    phase: 'Узел ветвления: 4',
+    usedGroups: [1],
+    branchNode: 4,
+    activeArrows: [],
+    stack: [1, 2, 3, 4],
+    circuit: [1],
+    splice: 'У вершины 1 свободных рёбер 0 ⇒ переносим 1 со стека в circuit = [1]. Новая вершина стека — 4: у неё 2 свободных ребра ({4,7}, {4,6})!',
+    title: 'Шаг 2. Выгружаем тупиковую вершину 1 → находим узел ветвления 4',
+    desc: 'По Шагу Б Теоремы 18.1 из связности на C₁ обязана найтись вершина с оставшимися рёбрами: вершина 4 имеет 2 неиспользованных ребра {4,7} и {4,6}.'
+  },
+  {
+    pill: '3. Цикл C₂ и вклейка C₁⊕C₂',
+    phase: 'Склейка C₁ ⊕ C₂ в 4',
+    usedGroups: [1, 2],
+    branchNode: 4,
+    activeArrows: [[4,7],[7,6],[6,4]],
+    arrowCol: '#fbbf24',
+    stack: [1, 2, 3, 4, 7, 6, 4],
+    circuit: [1],
+    splice: 'Построен C₂ = 4 → 7 → 6 → 4 (3 ребра). Вклейка в точке 4:<br><b>C₁ ⊕ C₂ = 1 → 2 → 3 → [4 → 7 → 6 → 4] → 1</b> (7 рёбер, осталось 3).',
+    title: 'Шаг 3. Из узла 4 строим цикл C₂ = (4–7–6–4) и вклеиваем его в C₁',
+    desc: 'Обходим свободные рёбра 4 → 7 → 6 → 4, возвращаясь в 4. Стек автоматически «вкладывает» цикл C₂ прямо на место вершины 4!'
+  },
+  {
+    pill: '4. Ветвление в 6',
+    phase: 'Узел ветвления: 6',
+    usedGroups: [1, 2],
+    branchNode: 6,
+    activeArrows: [],
+    stack: [1, 2, 3, 4, 7, 6],
+    circuit: [1, 4],
+    splice: 'У 4 свободных рёбер больше нет (0) ⇒ выгружаем 4 в circuit = [1, 4]. Новая вершина стека — 6: у неё 2 свободных ребра ({6,5}, {6,3})!',
+    title: 'Шаг 4. Выгружаем 4 → находим второй узел ветвления 6',
+    desc: 'Вершина 4 исчерпала все 4 своих ребра и уходит в circuit. Следующей на вершине стека оказывается вершина 6 с оставшимися рёбрами треугольника {6,5,3}.'
+  },
+  {
+    pill: '5. Цикл C₃ и вклейка C₃',
+    phase: 'Склейка в 6 (0 ост.)',
+    usedGroups: [1, 2, 3],
+    branchNode: 6,
+    activeArrows: [[6,5],[5,3],[3,6]],
+    arrowCol: '#34d399',
+    stack: [1, 2, 3, 4, 7, 6, 5, 3, 6],
+    circuit: [1, 4],
+    splice: 'Построен C₃ = 6 → 5 → 3 → 6 (последние 3 ребра!). Вклейка в точке 6:<br><b>1 → 2 → 3 → 4 → 7 → [6 → 5 → 3 → 6] → 4 → 1</b> (все 10 рёбер!).',
+    title: 'Шаг 5. Из узла 6 обходим последний цикл C₃ = (6–5–3–6)',
+    desc: 'Все 10 рёбер графа использованы! Оставшихся свободных рёбер 0.'
+  },
+  {
+    pill: '6. Выгрузка → Эйлеров цикл!',
+    phase: 'Готово: 10/10 рёбер ✓',
+    usedGroups: [1, 2, 3],
+    branchNode: null,
+    activeArrows: [[1,2],[2,3],[3,4],[4,7],[7,6],[6,5],[5,3],[3,6],[6,4],[4,1]],
+    arrowCol: '#34d399',
+    stack: [],
+    circuit: [1, 4, 6, 3, 5, 6, 7, 4, 3, 2, 1],
+    splice: 'После разворота circuit получен полный эйлеров цикл длины 10:<br><b>1 → 2 → 3 → 4 → 7 → 6 → 5 → 3 → 6 → 4 → 1</b> ✓',
+    title: 'Шаг 6. Выгрузка стека и разворот circuit → полный эйлеров цикл!',
+    desc: 'Так как свободных рёбер больше нет, весь стек поочерёдно переносится в circuit за O(1) на вершину. Итоговое время алгоритма Хирхольцера — O(|V| + |E|).'
+  }
+];
+
+// ====== TAB 2: GALLERY 2x2 + KONIGSBERG ======
+const GAL_STEPS = [
+  {
+    pill: '1. K₅ (Э+ Г+)',
+    id: 'k5',
+    cell: 'cellEG',
+    title: '1. Полный граф K₅ — Эйлеров (Э+) и Гамильтонов (Г+)',
+    desc: 'В K₅ (n = 5, m = 10) каждая вершина имеет чётную степень 4 ⇒ есть эйлеров цикл. Внешний 5-цикл (1–2–3–4–5–1) — гамильтонов цикл (также выполняется теорема Дирака: deg = 4 ≥ 5/2).',
+    gTitle: 'Полный граф K₅ (n = 5, m = 10)',
+    badges: [['Э+ (цикл)', 'b-ok'], ['Г+ (цикл)', 'b-ok']],
+    euler: '<b>Эйлеровость:</b> связен, все степени равны 4 (чётны) ⇒ <b>Э+</b>. Пример эйлерова цикла: 1–2–3–4–5–1–3–5–2–4–1.',
+    ham: '<b>Гамильтоновость:</b> выполнен критерий Дирака (4 ≥ 2.5) ⇒ <b>Г+</b>. Пример гамильтонова цикла (подсвечен зелёным): 1–2–3–4–5–1.'
+  },
+  {
+    pill: '2. Бабочка (Э+ Г−)',
+    id: 'butterfly',
+    cell: 'cellEnG',
+    title: '2. «Бабочка» — Эйлеров (Э+), но НЕ гамильтонов (Г−)',
+    desc: 'Пример со слайда 23 «Графы 3.pdf»: два треугольника с общей вершиной 3. Степени (2, 2, 4, 2, 2) все чётны ⇒ эйлеров цикл 1–2–3–4–5–3–1 существует! Но вершина 3 — точка сочленения: при S = {3} граф G\\S распадается на 2 компоненты > |S| = 1.',
+    gTitle: 'Граф «Бабочка» (n = 5, m = 6)',
+    badges: [['Э+ (цикл)', 'b-ok'], ['Г− (c(G\\S)=2>1)', 'b-err']],
+    euler: '<b>Эйлеровость:</b> связен, степени (2, 2, 4, 2, 2) все чётны ⇒ <b>Э+</b>. Цикл: 1–2–3–4–5–3–1 (вершина 3 проходится дважды!).',
+    ham: '<b>Негамильтоновость (Теорема 18.3):</b> выбираем S = {3} (|S| = 1, красная). В G\\S две компоненты {1,2} и {4,5}: <b>c(G\\S) = 2 > 1 = |S| ⇒ Г−!</b>'
+  },
+  {
+    pill: '3. Тетраэдр K₄ (Э− Г+)',
+    id: 'k4',
+    cell: 'cellnEG',
+    title: '3. Тетраэдр K₄ — НЕ эйлеров (Э−), но Гамильтонов (Г+)',
+    desc: 'В K₄ (n = 4, m = 6) все 4 вершины имеют нечётную степень 3 ⇒ нет ни эйлерова цикла, ни даже эйлерова пути! Зато внешний цикл 1–2–3–4–1 — гамильтонов (и выполняется теорема Дирака: 3 ≥ 4/2).',
+    gTitle: 'Полный граф K₄ (n = 4, m = 6)',
+    badges: [['Э− (4 нечётных)', 'b-err'], ['Г+ (цикл)', 'b-ok']],
+    euler: '<b>Эйлеровость:</b> все 4 вершины имеют нечётную степень 3 ⇒ <b>Э−</b> (нет ни эйлерова цикла, ни эйлерова пути!).',
+    ham: '<b>Гамильтоновость:</b> по Дираку deg = 3 ≥ 2 ⇒ <b>Г+</b>. Цикл (зелёный): 1–2–3–4–1 (диагонали {1,3} и {2,4} не используются).'
+  },
+  {
+    pill: '4. K₂,₃ (Э−*, Г−)',
+    id: 'k23',
+    cell: 'cellnEnG',
+    title: '4. Полный двудольный K₂,₃ — НЕ эйлеров (но полуэйлеров!) и НЕ гамильтонов',
+    desc: 'Доли V₁ = {1, 2} (степени 3, 3) и V₂ = {3, 4, 5} (степени 2, 2, 2). Две нечётные вершины ⇒ эйлерова цикла нет (но есть эйлеров путь 1 ↝ 2!). Удаление S = V₁ = {1, 2} оставляет 3 изолированные вершины: c(K₂,₃\\V₁) = 3 > 2!',
+    gTitle: 'Граф K₂,₃ (n = 5, m = 6)',
+    badges: [['Э− (путь есть!)', 'b-warn'], ['Г− (c=3>2)', 'b-err']],
+    euler: '<b>Эйлеровость:</b> ровно 2 вершины (1 и 2) нечётной степени 3 ⇒ эйлерова цикла нет (<b>Э−</b>), но есть незамкнутый эйлеров путь: 1–3–2–4–1–5–2!',
+    ham: '<b>Негамильтоновость (Теорема 18.3):</b> при S = V₁ = {1, 2} (|S| = 2, красные) остаётся 3 изолированные вершины {3}, {4}, {5}: <b>c(G\\S) = 3 > 2 = |S| ⇒ Г−!</b>'
+  },
+  {
+    pill: '5. Граф Петерсена (Э− Г−)',
+    id: 'petersen',
+    cell: 'cellnEnG',
+    title: '5. Граф Петерсена — НЕ эйлеров (10 нечётных) и знаменитый НЕ гамильтонов (Г−)',
+    desc: '10 вершин, 15 рёбер, 3-регулярный (все 10 степеней нечётны ⇒ нет ни эйлерова цикла, ни пути). При этом условие c(G\\S) ≤ |S| ВЫПОЛНЕНО для всех S, но граф Петерсена НЕ гамильтонов — главный контрпример к достаточности Теоремы 18.3!',
+    gTitle: 'Граф Петерсена (n = 10, m = 15, 3-регулярный)',
+    badges: [['Э− (10 нечётных)', 'b-err'], ['Г− (обхват 5)', 'b-err']],
+    euler: '<b>Эйлеровость:</b> все 10 вершин имеют нечётную степень 3 ⇒ <b>Э−</b> (нет ни эйлерова цикла, ни эйлерова пути).',
+    ham: '<b>Негамильтоновость:</b> хотя граф 3-связен и удовлетворяет c(G\\S) ≤ |S|, его обхват g = 5: любой 10-цикл с 5 хордами вынуждает появление цикла длины ≤ 4 (или K₃,₃-конфликт) ⇒ <b>Г−</b> (но гамильтонов путь есть!).'
+  },
+  {
+    pill: '6. Кёнигсберг (1736)',
+    id: 'konigsberg',
+    cell: 'cellnEnG',
+    title: '6. Семь Кёнигсбергских мостов (Л. Эйлер, 1736): рождение теории графов',
+    desc: 'Мультиграф на 4 вершинах (берега A, D и острова B, C) с 7 мостами (две пары кратных рёбер к центральному острову B и три одиночных к C). Все 4 вершины имеют нечётные степени (3, 5, 3, 3) ⇒ обойти все 7 мостов ровно по разу невозможно!',
+    gTitle: 'Мультиграф Кёнигсберга (n = 4, m = 7)',
+    badges: [['Э− (4 нечётных)', 'b-err'], ['Мультиграф', 'b-purp']],
+    euler: '<b>Критерий Эйлера:</b> deg(A)=3, deg(B)=5, deg(C)=3, deg(D)=3 — <b>4 нечётные вершины</b> ⇒ нет ни эйлерова цикла, ни эйлерова пути! (Чтобы появился путь, нужно добавить хотя бы 1 мост; для цикла — 2 моста.)',
+    ham: '<b>Замечание:</b> критерий Эйлера работает дословно и для мультиграфов! (Гамильтонов цикл в мультиграфе Кёнигсберга, кстати, есть: A–B–D–C–A.)'
+  }
+];
+
+let activeTab = 1;
+let step = 0;
+
+function curList() { return activeTab === 1 ? H_STEPS : GAL_STEPS; }
+function stepsCount() { return curList().length; }
+
+function switchTab(t) {
+  activeTab = t;
+  step = 0;
+  document.getElementById('tab1Btn').classList.toggle('active', t === 1);
+  document.getElementById('tab2Btn').classList.toggle('active', t === 2);
+  document.getElementById('tab1View').style.display = t === 1 ? '' : 'none';
+  document.getElementById('tab2View').style.display = t === 2 ? '' : 'none';
+  render();
+}
+
+function goStep(s) {
+  step = Math.max(0, Math.min(stepsCount() - 1, s));
+  render();
+}
+
+function render() {
+  const list = curList();
+  const st = list[step];
+
+  document.getElementById('progLabel').textContent = `Шаг ${step + 1} / ${list.length}`;
+  document.getElementById('firstBtn').disabled = step === 0;
+  document.getElementById('prevBtn').disabled = step === 0;
+  document.getElementById('nextBtn').disabled = step === list.length - 1;
+  document.getElementById('lastBtn').disabled = step === list.length - 1;
+
+  document.getElementById('stepTitle').textContent = st.title;
+  document.getElementById('stepDesc').textContent = st.desc;
+
+  const pills = document.getElementById('pillsBar');
+  pills.innerHTML = '';
+  list.forEach((it, idx) => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (idx === step ? ' active' : idx < step ? ' done' : '');
+    b.textContent = it.pill;
+    b.onclick = () => goStep(idx);
+    pills.appendChild(b);
+  });
+
+  if (activeTab === 1) renderTab1(st);
+  else renderTab2(st);
+}
+
+function renderTab1(st) {
+  const usedGrp = new Set(st.usedGroups);
+  const remEdges = H_EDGES.filter(e => !usedGrp.has(e.grp));
+
+  document.getElementById('hRemainBadge').textContent = `Свободных рёбер: ${remEdges.length} / 10`;
+  document.getElementById('hRemainBadge').className = remEdges.length === 0 ? 'badge b-ok' : 'badge b-info';
+  document.getElementById('hPhaseBadge').textContent = st.phase;
+  document.getElementById('spliceBox').innerHTML = st.splice;
+
+  // Stack chips
+  const sc = document.getElementById('stackChips');
+  if (st.stack.length === 0) {
+    sc.innerHTML = '<span style="color:#93a0b8;font-size:0.82rem;">пуст []</span>';
+  } else {
+    sc.innerHTML = st.stack.map((v, idx) =>
+      `<span class="s-chip ${idx === st.stack.length - 1 ? 'top' : ''}">${v}</span>`
+    ).join('<span style="color:#64748b">→</span>');
+  }
+
+  // Circuit chips
+  const cc = document.getElementById('circuitChips');
+  if (st.circuit.length === 0) {
+    cc.innerHTML = '<span style="color:#93a0b8;font-size:0.82rem;">пока пуст []</span>';
+  } else {
+    cc.innerHTML = st.circuit.map(v => `<span class="s-chip out">${v}</span>`).join('<span style="color:#64748b">,</span>');
+  }
+
+  // Remaining degrees table
+  const totDeg = {}, remDeg = {};
+  H_NODES.forEach(n => { totDeg[n.id] = 0; remDeg[n.id] = 0; });
+  H_EDGES.forEach(e => {
+    totDeg[e.u]++; totDeg[e.v]++;
+    if (!usedGrp.has(e.grp)) { remDeg[e.u]++; remDeg[e.v]++; }
+  });
+  let tbl = '<tr><th>Вершина</th>' + H_NODES.map(n => `<th>${n.id}</th>`).join('') + '</tr>';
+  tbl += '<tr><th>deg(v) в G</th>' + H_NODES.map(n => `<td>${totDeg[n.id]}</td>`).join('') + '</tr>';
+  tbl += '<tr><th>Свобод. deg</th>' + H_NODES.map(n => {
+    const d = remDeg[n.id];
+    const hl = n.id === st.branchNode ? ' style="background:#36280d;color:#fbbf24;font-weight:700;"' : '';
+    return `<td${hl}>${d}</td>`;
+  }).join('') + '</tr>';
+  document.getElementById('hDegTable').innerHTML = tbl;
+
+  // Draw SVG
+  const svg = document.getElementById('svgHier');
+  const pos = {};
+  H_NODES.forEach(n => { pos[n.id] = n; });
+  const grpCol = { 1: '#38bdf8', 2: '#fbbf24', 3: '#34d399' };
+
+  let html = `
+    <defs>
+      <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+      </marker>
+      <marker id="arrY" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+      </marker>
+      <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+      </marker>
+    </defs>
+  `;
+
+  for (const e of H_EDGES) {
+    const used = usedGrp.has(e.grp);
+    const stroke = used ? grpCol[e.grp] : '#475569';
+    const sw = used ? 3.5 : 2.1;
+    const dash = used ? '' : 'stroke-dasharray="5,4"';
+    html += `<line x1="${pos[e.u].x}" y1="${pos[e.u].y}" x2="${pos[e.v].x}" y2="${pos[e.v].y}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+  }
+
+  // Active directional step badges
+  const markId = st.arrowCol === '#fbbf24' ? 'url(#arrY)' : (st.arrowCol === '#34d399' ? 'url(#arrG)' : 'url(#arrB)');
+  st.activeArrows.forEach(([u, v], idx) => {
+    const a = pos[u], b = pos[v];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const sx = a.x + ux * 21, sy = a.y + uy * 21;
+    const ex = b.x - ux * 23, ey = b.y - uy * 23;
+    const col = st.arrowCol || '#38bdf8';
+    html += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="2" marker-end="${markId}"/>`;
+    const mx = (sx + ex) / 2 - uy * 12;
+    const my = (sy + ey) / 2 + ux * 12;
+    html += `<circle cx="${mx}" cy="${my}" r="8.5" fill="#0f1117" stroke="${col}" stroke-width="1.2"/>`;
+    html += `<text x="${mx}" y="${my + 3.5}" text-anchor="middle" fill="${col}" font-size="9.5" font-weight="700">${idx + 1}</text>`;
+  });
+
+  // Nodes
+  const stackTop = st.stack.length ? st.stack[st.stack.length - 1] : null;
+  for (const n of H_NODES) {
+    const isBr = n.id === st.branchNode;
+    const isTop = n.id === stackTop;
+    const fill = isBr ? '#36280d' : (isTop ? '#103a56' : '#141a26');
+    const stroke = isBr ? '#fbbf24' : (isTop ? '#38bdf8' : (remDeg[n.id] === 0 ? '#34d399' : '#64748b'));
+    html += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${(isBr || isTop) ? 3.2 : 2.2}"/>`;
+    html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${n.id}</text>`;
+    const dy = n.y < 100 ? -24 : 30;
+    html += `<text x="${n.x}" y="${n.y + dy}" text-anchor="middle" fill="${remDeg[n.id] > 0 ? '#fbbf24' : '#34d399'}" font-size="10.5" font-weight="700">ост:${remDeg[n.id]}</text>`;
+  }
+  svg.innerHTML = html;
+}
+
+// ====== TAB 2: GALLERY DRAWING ======
+function renderTab2(st) {
+  document.getElementById('g2Title').textContent = st.gTitle;
+  document.getElementById('g2Badges').innerHTML = st.badges.map(([txt, cls]) =>
+    `<span class="badge ${cls}" style="margin-left:4px;">${txt}</span>`
+  ).join('');
+  document.getElementById('g2EulerBox').innerHTML = st.euler;
+  document.getElementById('g2HamBox').innerHTML = st.ham;
+
+  ['cellEG', 'cellEnG', 'cellnEG', 'cellnEnG'].forEach(cid => {
+    document.getElementById(cid).className = cid === st.cell ? 'hl-row' : '';
+  });
+
+  const svg = document.getElementById('svgGal');
+  let html = '';
+  let leg = '';
+
+  if (st.id === 'k5') {
+    const pts = [];
+    for (let i = 0; i < 5; i++) {
+      const ang = -Math.PI / 2 + (2 * Math.PI * i) / 5;
+      pts.push({ id: i + 1, x: 230 + 108 * Math.cos(ang), y: 155 + 108 * Math.sin(ang) });
+    }
+    // Star diagonals (non-cycle edges)
+    for (let i = 0; i < 5; i++) {
+      const a = pts[i], b = pts[(i + 2) % 5];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,4"/>`;
+    }
+    // Outer Hamiltonian cycle
+    for (let i = 0; i < 5; i++) {
+      const a = pts[i], b = pts[(i + 1) % 5];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#34d399" stroke-width="3.6"/>`;
+    }
+    pts.forEach(p => {
+      html += `<circle cx="${p.x}" cy="${p.y}" r="17" fill="#0f382d" stroke="#34d399" stroke-width="2.5"/>`;
+      html += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${p.id}</text>`;
+      html += `<text x="${p.x}" y="${p.y + 30}" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">d=4</text>`;
+    });
+    leg = '<span><i class="dot" style="background:#34d399"></i>Гамильтонов цикл (1–2–3–4–5–1)</span><span><i class="dot" style="background:#38bdf8"></i>Остальные рёбра (вместе — эйлеров цикл)</span>';
+  } else if (st.id === 'butterfly') {
+    const P = [
+      { id: 1, x: 85,  y: 75  },
+      { id: 2, x: 85,  y: 225 },
+      { id: 3, x: 230, y: 150 },
+      { id: 4, x: 375, y: 75  },
+      { id: 5, x: 375, y: 225 }
+    ];
+    html += `
+      <rect x="46" y="40" width="78" height="220" rx="14" fill="rgba(56,189,248,0.08)" stroke="#1d5d86" stroke-dasharray="6,4"/>
+      <text x="85" y="29" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700">Комп. 1</text>
+      <rect x="336" y="40" width="78" height="220" rx="14" fill="rgba(167,139,250,0.08)" stroke="#5b3b8c" stroke-dasharray="6,4"/>
+      <text x="375" y="29" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700">Комп. 2</text>
+    `;
+    const edges = [[0,1,'#38bdf8',3],[3,4,'#a78bfa',3],[0,2,'#fb7185',2],[1,2,'#fb7185',2],[2,3,'#fb7185',2],[2,4,'#fb7185',2]];
+    edges.forEach(([i,j,col,w]) => {
+      const dash = col === '#fb7185' ? 'stroke-dasharray="5,4"' : '';
+      html += `<line x1="${P[i].x}" y1="${P[i].y}" x2="${P[j].x}" y2="${P[j].y}" stroke="${col}" stroke-width="${w}" ${dash}/>`;
+    });
+    const degs = [2, 2, 4, 2, 2];
+    P.forEach((p, idx) => {
+      const isCut = p.id === 3;
+      const fill = isCut ? '#3b1925' : (idx < 2 ? '#0e293d' : '#241a3d');
+      const stroke = isCut ? '#fb7185' : (idx < 2 ? '#38bdf8' : '#a78bfa');
+      html += `<circle cx="${p.x}" cy="${p.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${isCut ? 3.2 : 2.4}"/>`;
+      html += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${p.id}</text>`;
+      html += `<text x="${p.x}" y="${p.y + 32}" text-anchor="middle" fill="${isCut ? '#fb7185' : '#34d399'}" font-size="11" font-weight="700">${isCut ? 'S={3} (d=4)' : 'd=' + degs[idx]}</text>`;
+    });
+    leg = '<span><i class="dot" style="background:#fb7185"></i>Удаляем S = {3} (|S|=1)</span><span><i class="dot" style="background:#38bdf8"></i>Компонента 1</span><span><i class="dot" style="background:#a78bfa"></i>Компонента 2 (c = 2 > 1 ⇒ Г−)</span>';
+  } else if (st.id === 'k4') {
+    const P = [
+      { id: 1, x: 130, y: 70  },
+      { id: 2, x: 330, y: 70  },
+      { id: 3, x: 330, y: 230 },
+      { id: 4, x: 130, y: 230 }
+    ];
+    html += `<line x1="${P[0].x}" y1="${P[0].y}" x2="${P[2].x}" y2="${P[2].y}" stroke="#64748b" stroke-width="2" stroke-dasharray="5,4"/>`;
+    html += `<line x1="${P[1].x}" y1="${P[1].y}" x2="${P[3].x}" y2="${P[3].y}" stroke="#64748b" stroke-width="2" stroke-dasharray="5,4"/>`;
+    for (let i = 0; i < 4; i++) {
+      const a = P[i], b = P[(i + 1) % 4];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#34d399" stroke-width="3.6"/>`;
+    }
+    P.forEach(p => {
+      html += `<circle cx="${p.x}" cy="${p.y}" r="18" fill="#3b1925" stroke="#fb7185" stroke-width="2.6"/>`;
+      html += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${p.id}</text>`;
+      html += `<text x="${p.x}" y="${p.y < 150 ? p.y - 25 : p.y + 32}" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">d=3 (неч.)</text>`;
+    });
+    leg = '<span><i class="dot" style="background:#34d399"></i>Гамильтонов цикл (1–2–3–4–1)</span><span><i class="dot" style="background:#fb7185"></i>4 вершины нечётной степени 3 (Э−)</span>';
+  } else if (st.id === 'k23') {
+    const V1 = [{ id: 1, x: 155, y: 70 }, { id: 2, x: 305, y: 70 }];
+    const V2 = [{ id: 3, x: 100, y: 225 }, { id: 4, x: 230, y: 225 }, { id: 5, x: 360, y: 225 }];
+    for (const u of V1) {
+      for (const v of V2) {
+        html += `<line x1="${u.x}" y1="${u.y}" x2="${v.x}" y2="${v.y}" stroke="#fb7185" stroke-width="2" stroke-dasharray="5,4"/>`;
+      }
+    }
+    V1.forEach(u => {
+      html += `<circle cx="${u.x}" cy="${u.y}" r="18" fill="#3b1925" stroke="#fb7185" stroke-width="3"/>`;
+      html += `<text x="${u.x}" y="${u.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${u.id}</text>`;
+      html += `<text x="${u.x}" y="${u.y - 24}" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">S (d=3 неч.)</text>`;
+    });
+    V2.forEach((v, idx) => {
+      html += `<rect x="${v.x - 30}" y="${v.y - 28}" width="60" height="70" rx="10" fill="rgba(56,189,248,0.08)" stroke="#1d5d86" stroke-dasharray="5,3"/>`;
+      html += `<circle cx="${v.x}" cy="${v.y}" r="18" fill="#0e293d" stroke="#38bdf8" stroke-width="2.5"/>`;
+      html += `<text x="${v.x}" y="${v.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${v.id}</text>`;
+      html += `<text x="${v.x}" y="${v.y + 33}" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700">Комп. ${idx + 1}</text>`;
+    });
+    leg = '<span><i class="dot" style="background:#fb7185"></i>Удаляем S = V₁ (|S|=2, нечётные d=3)</span><span><i class="dot" style="background:#38bdf8"></i>Остаётся 3 компоненты (c=3 > 2 ⇒ Г−)</span>';
+  } else if (st.id === 'petersen') {
+    const outP = [], inP = [];
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / 5;
+      outP.push({ id: i + 1, x: 230 + 115 * Math.cos(a), y: 155 + 115 * Math.sin(a) });
+      inP.push({ id: i + 6, x: 230 + 55 * Math.cos(a), y: 155 + 55 * Math.sin(a) });
+    }
+    // Outer 5-cycle
+    for (let i = 0; i < 5; i++) {
+      const a = outP[i], b = outP[(i + 1) % 5];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#64748b" stroke-width="2.4"/>`;
+    }
+    // Spokes
+    for (let i = 0; i < 5; i++) {
+      html += `<line x1="${outP[i].x}" y1="${outP[i].y}" x2="${inP[i].x}" y2="${inP[i].y}" stroke="#a78bfa" stroke-width="2.2"/>`;
+    }
+    // Inner pentagram
+    for (let i = 0; i < 5; i++) {
+      const a = inP[i], b = inP[(i + 2) % 5];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#38bdf8" stroke-width="2.2"/>`;
+    }
+    [...outP, ...inP].forEach(p => {
+      html += `<circle cx="${p.x}" cy="${p.y}" r="14" fill="#3b1925" stroke="#fb7185" stroke-width="2.2"/>`;
+      html += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="700">${p.id}</text>`;
+    });
+    leg = '<span><i class="dot" style="background:#fb7185"></i>Все 10 вершин степени 3 (Э−)</span><span><i class="dot" style="background:#38bdf8"></i>Обхват g = 5, 3-связен, но НЕ гамильтонов (Г−)</span>';
+  } else if (st.id === 'konigsberg') {
+    const K = {
+      A: { x: 230, y: 48,  lbl: 'A (сев. берег, d=3)' },
+      B: { x: 135, y: 150, lbl: 'B (остров, d=5)' },
+      C: { x: 345, y: 150, lbl: 'C (вост. о-в, d=3)' },
+      D: { x: 230, y: 252, lbl: 'D (юж. берег, d=3)' }
+    };
+    // Double bridges A-B
+    html += `<path d="M 230 48 Q 145 65 135 150" fill="none" stroke="#fbbf24" stroke-width="2.8"/>`;
+    html += `<path d="M 230 48 Q 210 125 135 150" fill="none" stroke="#fbbf24" stroke-width="2.8"/>`;
+    // Double bridges D-B
+    html += `<path d="M 230 252 Q 145 235 135 150" fill="none" stroke="#fbbf24" stroke-width="2.8"/>`;
+    html += `<path d="M 230 252 Q 210 175 135 150" fill="none" stroke="#fbbf24" stroke-width="2.8"/>`;
+    // Single bridges to C
+    html += `<line x1="230" y1="48" x2="345" y2="150" stroke="#38bdf8" stroke-width="2.8"/>`;
+    html += `<line x1="135" y1="150" x2="345" y2="150" stroke="#38bdf8" stroke-width="2.8"/>`;
+    html += `<line x1="230" y1="252" x2="345" y2="150" stroke="#38bdf8" stroke-width="2.8"/>`;
+
+    Object.entries(K).forEach(([id, p]) => {
+      html += `<circle cx="${p.x}" cy="${p.y}" r="19" fill="#3b1925" stroke="#fb7185" stroke-width="3"/>`;
+      html += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${id}</text>`;
+    });
+    html += `<text x="230" y="21" text-anchor="middle" fill="#fb7185" font-size="11.5" font-weight="700">${K.A.lbl}</text>`;
+    html += `<text x="72" y="154" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">B (d=5)</text>`;
+    html += `<text x="405" y="154" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700">C (d=3)</text>`;
+    html += `<text x="230" y="286" text-anchor="middle" fill="#fb7185" font-size="11.5" font-weight="700">${K.D.lbl}</text>`;
+    leg = '<span><i class="dot" style="background:#fbbf24"></i>Кратные мосты к острову B (4 моста)</span><span><i class="dot" style="background:#38bdf8"></i>Одиночные мосты к острову C (3 моста)</span><span><i class="dot" style="background:#fb7185"></i>Все 4 вершины нечётны!</span>';
+  }
+
+  svg.innerHTML = html;
+  document.getElementById('g2Legend').innerHTML = leg;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') goStep(step - 1);
+  if (e.key === 'ArrowRight') goStep(step + 1);
+});
+
+render();
+</script>
+</body>
+</html>

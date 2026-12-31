@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10. Квадратичные вычеты, символ Лежандра и закон взаимности</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .step-bar, .sub-ctrl {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .chip-btn {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .chip-btn { padding: 5px 11px; font-size: 0.84rem; }
+  .tab:hover, button.c:hover:not(:disabled), .chip-btn:hover { border-color: var(--a); }
+  .tab.on, .chip-btn.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .math-box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 10px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.94rem;
+    overflow-x: auto;
+  }
+  .eq-big { font-size: 1.08rem; font-weight: 700; color: #f8fafc; margin: 5px 0; }
+  .hl-a { color: var(--a); font-weight: 700; }
+  .hl-g { color: var(--g); font-weight: 700; }
+  .hl-y { color: var(--y); font-weight: 700; }
+  .hl-r { color: var(--r); font-weight: 700; }
+  .hl-p { color: var(--p); font-weight: 700; }
+  .exp {
+    background: var(--panel2);
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.92rem;
+  }
+  .exp.ok { border-left-color: var(--g); }
+  .tbl-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 0.84rem;
+    font-family: ui-monospace, monospace;
+  }
+  th, td { border: 1px solid var(--b); padding: 6px 6px; text-align: center; }
+  th { background: #0b1220; color: #cbd5e1; font-family: system-ui, sans-serif; }
+  th.row-h { text-align: left; padding-left: 10px; white-space: nowrap; min-width: 155px; }
+  td.qr { background: rgba(52, 211, 153, 0.16); color: #d1fae5; font-weight: 700; }
+  td.qnr { background: rgba(251, 113, 133, 0.14); color: #ffe4e6; font-weight: 700; }
+  td.clickable { cursor: pointer; }
+  td.sel-col, th.sel-col { outline: 2px solid var(--y); background: rgba(251, 191, 36, 0.2) !important; }
+  .split-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .chip {
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+    border: 1px solid var(--b);
+    background: var(--panel2);
+  }
+  .chip.qr { border-color: var(--g); background: rgba(52, 211, 153, 0.14); color: #d1fae5; }
+  .chip.qnr { border-color: var(--r); background: rgba(251, 113, 133, 0.14); color: #ffe4e6; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .k { font-size: 0.76rem; color: var(--m); margin-bottom: 3px; }
+  .v { font-weight: 700; font-family: ui-monospace, monospace; font-size: 0.95rem; }
+  .chain { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .chain-step {
+    background: #131e33;
+    border: 1px solid #26354d;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.94rem;
+  }
+  .chain-step.cur { border-color: var(--a); background: rgba(56, 189, 248, 0.12); }
+  .chain-step.win { border-color: var(--g); background: rgba(52, 211, 153, 0.14); }
+  .svg-wrap {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+    overflow-x: auto;
+  }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>10. Квадратичные вычеты, символ Лежандра и закон взаимности</h1>
+  <p class="sub">Офлайн-визуализация к билету №10. Листай шаги кнопками или клавишами <strong>← / →</strong>.</p>
+
+  <div class="tabs">
+    <button class="tab on" id="tab0" onclick="switchTab(0)">1. Таблица квадратов x² mod p и критерий Эйлера (p ∈ {7, 11, 13, 17})</button>
+    <button class="tab" id="tab1" onclick="switchTab(1)">2. Лемма Гаусса, решётка Эйзенштейна и (37 / 101) за 3 шага</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="b0" onclick="go(0)">⏮</button>
+    <button class="c" id="bp" onclick="go(curStep() - 1)">← Назад</button>
+    <button class="c" id="bn" onclick="go(curStep() + 1)">Вперёд →</button>
+    <button class="c" id="bl" onclick="go(maxStep())">⏭</button>
+    <span class="prog" id="pr"></span>
+  </div>
+
+  <div class="card" id="main"></div>
+</div>
+
+<script>
+const PRIMES = [7, 11, 13, 17];
+const PAIR_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#2dd4bf', '#f97316', '#818cf8'];
+
+let tab = 0;
+let step0 = 0;
+let step1 = 0;
+let curP = 11;
+let selA = 3;
+let gaussP = 11;
+
+const PILLS0 = [
+  '1. Симметрия x² ≡ (p−x)²',
+  '2. КВ и КНВ (по (p−1)/2)',
+  '3. Символ Лежандра',
+  '4. Критерий Эйлера',
+  '5. Законы для −1 и 2'
+];
+
+const PILLS1 = [
+  '1. Закон для (−1/p)',
+  '2. Лемма Гаусса и (2/p)',
+  '3. Решётка Эйзенштейна (7,11)',
+  '4. (37/101) — Шаг 1',
+  '5. (37/101) — Шаг 2',
+  '6. (37/101) — Шаг 3 + проверка'
+];
+
+function modPow(base, exp, mod) {
+  let res = 1;
+  base = ((base % mod) + mod) % mod;
+  while (exp > 0) {
+    if (exp & 1) res = (res * base) % mod;
+    base = (base * base) % mod;
+    exp >>= 1;
+  }
+  return res;
+}
+
+function getPrimeData(p) {
+  const half = (p - 1) / 2;
+  const sqMap = {}; // a -> [x1, x2]
+  const squares = [];
+  for (let x = 1; x < p; x++) {
+    const s = (x * x) % p;
+    squares.push(s);
+    if (!sqMap[s]) sqMap[s] = [];
+    sqMap[s].push(x);
+  }
+  const qrs = [], qnrs = [];
+  for (let a = 1; a < p; a++) {
+    if (sqMap[a]) qrs.push(a);
+    else qnrs.push(a);
+  }
+  return { p, half, squares, sqMap, qrs, qnrs };
+}
+
+function curStep() { return tab === 0 ? step0 : step1; }
+function maxStep() { return tab === 0 ? PILLS0.length - 1 : PILLS1.length - 1; }
+
+function go(s) {
+  const c = Math.max(0, Math.min(maxStep(), s));
+  if (tab === 0) step0 = c;
+  else step1 = c;
+  render();
+}
+
+function switchTab(t) { tab = t; render(); }
+
+function setPrime(p) {
+  curP = p;
+  if (selA >= p) selA = 2;
+  render();
+}
+
+function pickA(a) {
+  selA = a;
+  render();
+}
+
+function setGaussP(p) {
+  gaussP = p;
+  render();
+}
+
+function renderTab0() {
+  const pills = PILLS0.map((lbl, i) => {
+    const cls = i === step0 ? 'active' : (i < step0 ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  const pSel = `<div class="sub-ctrl">
+    <span style="color:var(--m);font-size:0.86rem">Модуль p:</span>
+    ${PRIMES.map(p => `<button class="chip-btn ${curP === p ? 'on' : ''}" onclick="setPrime(${p})">p = ${p}</button>`).join('')}
+    <span style="color:var(--m);font-size:0.82rem;margin-left:auto">Кликни по любому столбцу a в таблице для подробного разбора</span>
+  </div>`;
+
+  const d = getPrimeData(curP);
+  const p = d.p, half = d.half;
+
+  // Build table rows
+  let headCols = '';
+  let sqRow = '';
+  let clsRow = '';
+  let legRow = '';
+  let eulerRow = '';
+
+  for (let a = 1; a < p; a++) {
+    const isSel = a === selA;
+    const isQR = Boolean(d.sqMap[a]);
+    const pairIdx = Math.min(a, p - a) - 1;
+    const pCol = PAIR_COLORS[pairIdx % PAIR_COLORS.length];
+    const sq = (a * a) % p;
+    const ep = modPow(a, half, p);
+    const epStr = ep === 1 ? '1' : `${ep}≡−1`;
+
+    headCols += `<th class="clickable ${isSel ? 'sel-col' : ''}" onclick="pickA(${a})">${a}</th>`;
+    sqRow += `<td class="clickable ${isSel ? 'sel-col' : ''}" onclick="pickA(${a})" style="${step0 === 0 ? `color:${pCol};font-weight:700;background:rgba(15,23,42,0.5)` : ''}">${sq}</td>`;
+    clsRow += `<td class="clickable ${isQR ? 'qr' : 'qnr'} ${isSel ? 'sel-col' : ''}" onclick="pickA(${a})">${isQR ? 'КВ' : 'КНВ'}</td>`;
+    legRow += `<td class="clickable ${isQR ? 'qr' : 'qnr'} ${isSel ? 'sel-col' : ''}" onclick="pickA(${a})">${isQR ? '+1' : '−1'}</td>`;
+    eulerRow += `<td class="clickable ${ep === 1 ? 'qr' : 'qnr'} ${isSel ? 'sel-col' : ''}" onclick="pickA(${a})">${epStr}</td>`;
+  }
+
+  const tableHtml = `<div class="tbl-wrap"><table>
+    <thead><tr><th class="row-h">a ∈ ℤ<sub>${p}</sub>*</th>${headCols}</tr></thead>
+    <tbody>
+      <tr><th class="row-h">a² mod ${p}</th>${sqRow}</tr>
+      ${step0 >= 1 ? `<tr><th class="row-h">Тип (КВ / КНВ)</th>${clsRow}</tr>` : ''}
+      ${step0 >= 2 ? `<tr><th class="row-h">Символ (a / ${p})</th>${legRow}</tr>` : ''}
+      ${step0 >= 3 ? `<tr><th class="row-h">a<sup>${half}</sup> mod ${p} (Эйлер)</th>${eulerRow}</tr>` : ''}
+    </tbody>
+  </table></div>`;
+
+  const selQR = Boolean(d.sqMap[selA]);
+  const selRoots = d.sqMap[selA] ? `x ≡ ${d.sqMap[selA].join(', ')} (т. е. ±${d.sqMap[selA][0]})` : 'решений нет';
+  const selEuler = modPow(selA, half, p);
+  const infoGrid = `<div class="grid">
+    <div class="box"><div class="k">Выбранный элемент a = ${selA} (mod ${p})</div><div class="v ${selQR ? 'hl-g' : 'hl-r'}">${selQR ? 'КВ (+1)' : 'КНВ (−1)'}</div></div>
+    <div class="box"><div class="k">Симметрия квадрата</div><div class="v">${selA}² ≡ (${p}−${selA})² = ${p - selA}² ≡ ${(selA*selA)%p} (mod ${p})</div></div>
+    <div class="box"><div class="k">Корни x² ≡ ${selA} (mod ${p})</div><div class="v">${selRoots}</div></div>
+    <div class="box"><div class="k">Критерий Эйлера: ${selA}<sup>${half}</sup> mod ${p}</div><div class="v ${selEuler === 1 ? 'hl-g' : 'hl-r'}">${selEuler} ${selEuler === 1 ? '≡ +1 ✓' : '≡ −1 ✓'}</div></div>
+  </div>`;
+
+  let box = '', exp = '', extra = '';
+  if (step0 === 0) {
+    box = `<div class="math-box">
+      <div class="eq-big">Симметрия квадратов: &nbsp; x² ≡ (p − x)² (mod ${p}) &nbsp;для всех x ∈ {1, …, ${half}}</div>
+      <div>Отображение x ↦ x² mod ${p} склеивает элементы ровно по парам {x, ${p} − x} (окрашены одним цветом!).</div>
+      <div>Поскольку ${p} &gt; 2 нечётно, x ≠ ${p} − x ⇒ каждый квадрат встречается <strong>ровно 2 раза</strong>.</div>
+    </div>`;
+    exp = `<div class="exp"><strong>Шаг 1 (Доказательство подсчёта):</strong> Посмотри на строку a² mod ${p}: левая и правая половины — точные зеркальные копии! Например, 1² ≡ ${p - 1}² ≡ 1, 2² ≡ ${p - 2}² ≡ 4 (mod ${p}).</div>`;
+  } else if (step0 === 1) {
+    box = `<div class="math-box">
+      <div class="eq-big">Разбиение ℤ<sub>${p}</sub>* (всего ${p - 1} элементов) строго пополам:</div>
+      <div>• <span class="hl-g">КВ (${half} шт.):</span> {${d.qrs.join(', ')}}</div>
+      <div>• <span class="hl-r">КНВ (${half} шт.):</span> {${d.qnrs.join(', ')}}</div>
+    </div>`;
+    exp = `<div class="exp ok"><strong>Шаг 2:</strong> Из ${p - 1} ненулевых вычетов ровно (p−1)/2 = <strong>${half}</strong> являются квадратами (КВ), а остальные <strong>${half}</strong> — квадратичными невычетами (КНВ).</div>`;
+  } else if (step0 === 2) {
+    const q1 = d.qnrs[0], q2 = d.qnrs[1];
+    const prod = (q1 * q2) % p;
+    box = `<div class="math-box">
+      <div class="eq-big">Символ Лежандра (a / ${p}) ∈ {+1, −1} &nbsp;и&nbsp; мультипликативность (ab / p) = (a / p)(b / p)</div>
+      <div>Сумма по периоду: ∑<sub>a=1..${p-1}</sub> (a / ${p}) = ${half}·(+1) + ${half}·(−1) = <span class="hl-a">0</span></div>
+      <div>Проверка <strong>КНВ × КНВ = КВ</strong>: ${q1} (КНВ) × ${q2} (КНВ) = ${q1*q2} ≡ <span class="hl-g">${prod}</span> — это КВ (корни ±${d.sqMap[prod][0]}) ✓</div>
+    </div>`;
+    exp = `<div class="exp"><strong>Шаг 3:</strong> Произведение двух невычетов всегда даёт вычет: (−1)·(−1) = +1. Множество КВ образует подгруппу индекса 2 в ℤ<sub>${p}</sub>*.</div>`;
+  } else if (step0 === 3) {
+    box = `<div class="math-box">
+      <div class="eq-big">Критерий Эйлера: &nbsp; <span class="hl-g">(a / ${p}) ≡ a<sup>(${p}−1)/2</sup> = a<sup>${half}</sup> (mod ${p})</span></div>
+      <div>Сравни строки «Символ (a / ${p})» и «a<sup>${half}</sup> mod ${p}» в таблице ниже: <span class="hl-g">100% совпадение во всех ${p - 1} столбцах!</span></div>
+      <div>Причина: многочлен t<sup>${half}</sup> − 1 над полем ℤ<sub>${p}</sub> имеет ≤ ${half} корней, и все ${half} КВ уже являются его корнями ⇒ все КНВ обязаны давать −1 ≡ ${p - 1} (mod ${p}).</div>
+    </div>`;
+    exp = `<div class="exp ok"><strong>Шаг 4 (Мощь критерия Эйлера):</strong> Чтобы проверить, является ли число квадратом по модулю p, не нужно перебирать корни — достаточно возвести a в степень (p−1)/2 по модулю p!</div>`;
+  } else {
+    const m1Leg = p % 4 === 1 ? 1 : -1;
+    const t2Leg = (p % 8 === 1 || p % 8 === 7) ? 1 : -1;
+    const m1Roots = d.sqMap[p - 1] ? `±${d.sqMap[p - 1][0]} (т. к. ${d.sqMap[p - 1][0]}² = ${d.sqMap[p - 1][0]**2} ≡ −1)` : 'нет корней';
+    const t2Roots = d.sqMap[2] ? `±${d.sqMap[2][0]} (т. к. ${d.sqMap[2][0]}² = ${d.sqMap[2][0]**2} ≡ 2)` : 'нет корней';
+    box = `<div class="math-box">
+      <div class="eq-big">Проверка двух дополнительных законов для p = ${p}:</div>
+      <div>• p = ${p} ≡ <span class="hl-a">${p % 4}</span> (mod 4) ⇒ (−1 / ${p}) = (−1)<sup>${half}</sup> = <span class="${m1Leg === 1 ? 'hl-g' : 'hl-r'}">${m1Leg === 1 ? '+1 (КВ)' : '−1 (КНВ)'}</span> &nbsp;|&nbsp; ${m1Roots}</div>
+      <div>• p = ${p} ≡ <span class="hl-a">${p % 8}</span> (mod 8) ⇒ (2 / ${p}) = (−1)<sup>${(p*p - 1)/8}</sup> = <span class="${t2Leg === 1 ? 'hl-g' : 'hl-r'}">${t2Leg === 1 ? '+1 (КВ)' : '−1 (КНВ)'}</span> &nbsp;|&nbsp; ${t2Roots}</div>
+    </div>`;
+    exp = `<div class="exp ok"><strong>Шаг 5:</strong> Попробуй переключить модуль p сверху (7, 11, 13, 17): при p = 13 (≡ 1 mod 4, ≡ 5 mod 8) имеем (−1/13)=+1, (2/13)=−1; при p = 17 (≡ 1 mod 8) оба числа −1 и 2 — КВ!</div>`;
+  }
+
+  return `<div class="step-bar">${pills}</div>${pSel}${box}${tableHtml}${extra}${infoGrid}${exp}`;
+}
+
+function renderEisensteinSvg() {
+  // Rectangle 1 <= x <= 3, 1 <= y <= 5 for p = 7, q = 11
+  const W = 440, H = 290;
+  const ox = 55, oy = 250, sx = 95, sy = 40;
+  const xEnd = ox + 3.5 * sx, yEnd = oy - 5.5 * sy;
+
+  let grid = '';
+  for (let x = 1; x <= 3; x++) {
+    const px = ox + x * sx;
+    grid += `<line x1="${px}" y1="${oy}" x2="${px}" y2="${oy - 5.3 * sy}" stroke="#1e293b" stroke-dasharray="4 4"/>`;
+    grid += `<text x="${px}" y="${oy + 20}" fill="#94a3b8" font-size="12" font-family="ui-monospace,monospace" text-anchor="middle">x=${x}</text>`;
+  }
+  for (let y = 1; y <= 5; y++) {
+    const py = oy - y * sy;
+    grid += `<line x1="${ox}" y1="${py}" x2="${ox + 3.4 * sx}" y2="${py}" stroke="#1e293b" stroke-dasharray="4 4"/>`;
+    grid += `<text x="${ox - 12}" y="${py + 4}" fill="#94a3b8" font-size="12" font-family="ui-monospace,monospace" text-anchor="end">y=${y}</text>`;
+  }
+
+  // Diagonal 11x = 7y => y = (11/7) x; at x=3.5, y=5.5
+  const diag = `<line x1="${ox}" y1="${oy}" x2="${xEnd}" y2="${yEnd}" stroke="#fbbf24" stroke-width="2.5"/>
+    <text x="${xEnd - 6}" y="${yEnd - 6}" fill="#fbbf24" font-size="12" font-weight="700" font-family="ui-monospace,monospace" text-anchor="end">11x = 7y</text>`;
+
+  let pts = '';
+  for (let x = 1; x <= 3; x++) {
+    for (let y = 1; y <= 5; y++) {
+      const below = 7 * y < 11 * x;
+      const px = ox + x * sx, py = oy - y * sy;
+      const col = below ? '#38bdf8' : '#a78bfa';
+      pts += `<circle cx="${px}" cy="${py}" r="8" fill="${col}" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="${px + 13}" y="${py + 4}" fill="${col}" font-size="11" font-family="ui-monospace,monospace">(${x},${y})</text>`;
+    }
+  }
+
+  return `<div class="svg-wrap">
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:500px;display:block;margin:0 auto">
+      <rect x="${ox}" y="${yEnd}" width="${3.5 * sx}" height="${5.5 * sy}" fill="rgba(15,23,42,0.5)" stroke="#334155" stroke-width="1.5"/>
+      ${grid}
+      <line x1="${ox}" y1="${oy}" x2="${xEnd + 10}" y2="${oy}" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="${ox}" y1="${oy}" x2="${ox}" y2="${yEnd - 10}" stroke="#64748b" stroke-width="1.5"/>
+      ${diag}
+      ${pts}
+      <text x="${xEnd}" y="${oy + 20}" fill="#fbbf24" font-size="11" text-anchor="middle">p/2 = 3.5</text>
+      <text x="${ox - 10}" y="${yEnd + 4}" fill="#fbbf24" font-size="11" text-anchor="end">q/2=5.5</text>
+    </svg>
+  </div>`;
+}
+
+function renderTab1() {
+  const pills = PILLS1.map((lbl, i) => {
+    const cls = i === step1 ? 'active' : (i < step1 ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  let body = '';
+  if (step1 === 0) {
+    const sampleP = [3, 5, 7, 11, 13, 17, 19, 23];
+    const rows = sampleP.map(p => {
+      const m = (p - 1) / 2;
+      const isQR = p % 4 === 1;
+      const d = getPrimeData(p);
+      const rTxt = isQR ? `±${d.sqMap[p - 1][0]} (${d.sqMap[p - 1][0]}² ≡ −1)` : 'нет';
+      return `<tr>
+        <td><strong>${p}</strong></td>
+        <td>${p % 4}</td>
+        <td>${m} (${m % 2 === 0 ? 'чёт' : 'нечёт'})</td>
+        <td class="${isQR ? 'qr' : 'qnr'}">${isQR ? '+1 (КВ)' : '−1 (КНВ)'}</td>
+        <td>${rTxt}</td>
+      </tr>`;
+    }).join('');
+    body = `
+      <div class="math-box">
+        <div class="eq-big">Первый дополнительный закон: &nbsp; <span class="hl-g">(−1 / p) = (−1)<sup>(p−1)/2</sup></span></div>
+        <div>−1 является квадратичным вычетом mod p &nbsp;⇔&nbsp; <span class="hl-a">p ≡ 1 (mod 4)</span>. Вытекает мгновенно из критерия Эйлера при a = −1!</div>
+      </div>
+      <table>
+        <thead><tr><th>p</th><th>p mod 4</th><th>(p−1)/2</th><th>(−1 / p)</th><th>Корни x² ≡ −1 (mod p)</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="exp"><strong>Шаг 1:</strong> Простое правило для знака минус: если p = 4k + 1, то −1 — квадрат (например, 2² ≡ −1 mod 5, 5² ≡ −1 mod 13, 4² ≡ −1 mod 17); если p = 4k + 3, то −1 никогда не бывает квадратом.</div>`;
+  } else if (step1 === 1) {
+    const p = gaussP;
+    const m = (p - 1) / 2;
+    const mults = [];
+    let mu = 0;
+    for (let j = 1; j <= m; j++) {
+      const r = (2 * j) % p;
+      const big = r > p / 2;
+      if (big) mu++;
+      mults.push({ j, r, big, signed: big ? r - p : r });
+    }
+    const leg2 = mu % 2 === 0 ? 1 : -1;
+    const fExp = (p * p - 1) / 8;
+    const pSel = `<div class="sub-ctrl">
+      <span style="color:var(--m);font-size:0.86rem">Проверь лемму Гаусса для a = 2 на модуле:</span>
+      ${PRIMES.map(pr => `<button class="chip-btn ${gaussP === pr ? 'on' : ''}" onclick="setGaussP(${pr})">p = ${pr} (≡ ${pr % 8} mod 8)</button>`).join('')}
+    </div>`;
+    const chips = mults.map(o => `<div class="chip ${o.big ? 'qnr' : 'qr'}">
+      <div>2·${o.j} = <strong>${o.r}</strong></div>
+      <div style="font-size:0.74rem">${o.big ? `> ${p/2} → ${o.signed} (μ+1)` : `< ${p/2} → +${o.signed}`}</div>
+    </div>`).join('');
+    body = `${pSel}
+      <div class="math-box">
+        <div class="eq-big">Лемма Гаусса для a = 2, p = ${p} (m = ${m}, порог p/2 = ${p / 2}):</div>
+        <div>Число элементов среди {2, 4, …, ${p - 1}}, превосходящих p/2: &nbsp; <span class="hl-r">μ = ${mu}</span> &nbsp;(формула: ${m} − ⌊${p}/4⌋ = ${m} − ${Math.floor(p/4)} = ${mu})</div>
+        <div><span class="${leg2 === 1 ? 'hl-g' : 'hl-r'}">(2 / ${p}) = (−1)<sup>μ</sup> = (−1)<sup>${mu}</sup> = ${leg2 === 1 ? '+1' : '−1'}</span> &nbsp;|&nbsp;
+             Второй доп. закон: (−1)<sup>(${p}²−1)/8</sup> = (−1)<sup>${fExp}</sup> = <span class="${leg2 === 1 ? 'hl-g' : 'hl-r'}">${leg2 === 1 ? '+1' : '−1'}</span> ✓</div>
+      </div>
+      <div class="split-chips">${chips}</div>
+      <div class="exp ok"><strong>Второй дополнительный закон:</strong> (2 / p) = +1 ⇔ p ≡ ±1 (mod 8) (для p = 7, 17 имеем μ = 2, 4 — чётно → КВ; для p = 11, 13 имеем μ = 3, 3 — нечётно → КНВ!).</div>`;
+  } else if (step1 === 2) {
+    body = `
+      <div class="math-box">
+        <div class="eq-big">Квадратичный закон взаимности (решётка Эйзенштейна для p = 7, q = 11):</div>
+        <div>Всего целых точек в (0, 7/2) × (0, 11/2): &nbsp; <span class="hl-y">((7−1)/2) · ((11−1)/2) = 3 · 5 = 15</span></div>
+        <div>• <span class="hl-a">Ниже диагонали 11x = 7y:</span> S(11, 7) = ⌊11/7⌋ + ⌊22/7⌋ + ⌊33/7⌋ = 1 + 3 + 4 = <span class="hl-a">8</span> ⇒ (11/7) = (−1)⁸ = <span class="hl-g">+1</span></div>
+        <div>• <span class="hl-p">Выше диагонали 11x = 7y:</span> S(7, 11) = 0 + 1 + 1 + 2 + 3 = <span class="hl-p">7</span> ⇒ (7/11) = (−1)⁷ = <span class="hl-r">−1</span></div>
+        <div class="eq-big">Итог: &nbsp; (11 / 7) · (7 / 11) = (−1)<sup>8 + 7</sup> = (−1)<sup>15</sup> = <span class="hl-r">−1</span> &nbsp; (т. к. 7 ≡ 11 ≡ 3 mod 4 ✓)</div>
+      </div>
+      ${renderEisensteinSvg()}
+      <div class="exp"><strong>Геометрическое доказательство Эйзенштейна:</strong> на диагонали qx = py нет целых точек (иначе p | x при x &lt; p/2), поэтому сумма точек ниже и выше диагонали в точности равна ((p−1)/2)·((q−1)/2)!</div>`;
+  } else {
+    const steps37 = [
+      {
+        idx: 3,
+        title: 'Шаг 1 (Закон взаимности + редукция по модулю 37):',
+        eq: '(37 / 101) = +(101 / 37) = (101 mod 37 / 37) = (27 / 37)',
+        note: 'Оба числа 37 и 101 простые; 37 = 4·9 + 1 ≡ 1 (mod 4) и 101 = 4·25 + 1 ≡ 1 (mod 4) ⇒ показатель ((37−1)/2)·((101−1)/2) = 18·50 = 900 чётен, знак «+»! Остаток: 101 − 2·37 = 27.'
+      },
+      {
+        idx: 4,
+        title: 'Шаг 2 (Факторизация числителя + отбрасывание квадрата):',
+        eq: '(27 / 37) = (3² · 3 / 37) = (3² / 37) · (3 / 37) = (+1) · (3 / 37) = (3 / 37)',
+        note: 'По мультипликативности любой ненулевой квадрат 3² даёт (3² / 37) = +1 и мгновенно сокращается.'
+      },
+      {
+        idx: 5,
+        title: 'Шаг 3 (Закон взаимности + финальная редукция + проверка):',
+        eq: '(3 / 37) = +(37 / 3) = (37 mod 3 / 3) = (1 / 3) = +1  ⇒  37 — КВ по модулю 101!',
+        note: 'Хотя 3 ≡ 3 (mod 4), но 37 ≡ 1 (mod 4) ⇒ показатель 1·18 = 18 чётен, знак снова «+»! Делим 37 = 12·3 + 1 ⇒ (1 / 3) = +1. Прямая проверка: 21² = 441 = 4·101 + 37 ≡ 37 (mod 101) ✓!'
+      }
+    ];
+    const shown = steps37.filter(s => s.idx <= step1);
+    const curObj = steps37[step1 - 3];
+    body = `
+      <div class="math-box">
+        <div class="eq-big">Вычисление <span class="hl-y">(37 / 101)</span> за 3 шага с помощью квадратичного закона взаимности</div>
+        <div>Вместо перебора 50 квадратов или возведения 37⁵⁰ mod 101 — сворачиваем символ за 3 арифметических действия!</div>
+      </div>
+      <div class="chain">
+        ${shown.map(s => `<div class="chain-step ${s.idx === step1 ? (step1 === 5 ? 'win' : 'cur') : ''}">
+          <div style="color:var(--m);font-size:0.82rem;margin-bottom:3px">${s.title}</div>
+          <div class="${s.idx === 5 ? 'hl-g' : 'hl-a'}" style="font-size:1.02rem">${s.eq}</div>
+        </div>`).join('')}
+      </div>
+      ${step1 === 5 ? `<div class="grid">
+        <div class="box"><div class="k">Ответ</div><div class="v hl-g">(37 / 101) = +1 (КВ)</div></div>
+        <div class="box"><div class="k">Корни x² ≡ 37 (mod 101)</div><div class="v hl-y">x ≡ ±21 (т. е. 21 и 80)</div></div>
+        <div class="box"><div class="k">Прямая проверка</div><div class="v">21² = 441 = 4·101 + 37 ✓</div></div>
+        <div class="box"><div class="k">Число шагов</div><div class="v hl-a">3 шага (вместо 50)</div></div>
+      </div>` : ''}
+      <div class="exp ${step1 === 5 ? 'ok' : ''}"><strong>Пояснение:</strong> ${curObj.note}</div>`;
+  }
+
+  return `<div class="step-bar">${pills}</div>${body}`;
+}
+
+function render() {
+  document.getElementById('tab0').className = 'tab' + (tab === 0 ? ' on' : '');
+  document.getElementById('tab1').className = 'tab' + (tab === 1 ? ' on' : '');
+  const s = curStep(), mx = maxStep();
+  document.getElementById('b0').disabled = s === 0;
+  document.getElementById('bp').disabled = s === 0;
+  document.getElementById('bn').disabled = s === mx;
+  document.getElementById('bl').disabled = s === mx;
+  document.getElementById('pr').textContent = `Шаг ${s + 1} / ${mx + 1}`;
+  document.getElementById('main').innerHTML = tab === 0 ? renderTab0() : renderTab1();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+  if (e.key === 'ArrowRight') go(curStep() + 1);
+  if (e.key === 'ArrowLeft') go(curStep() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

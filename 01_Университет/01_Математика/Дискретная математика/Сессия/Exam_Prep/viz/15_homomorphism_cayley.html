@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>15. Теорема о гомоморфизме и теорема Кэли</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .subtabs {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .subtab {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .subtab { padding: 5px 12px; font-size: 0.84rem; background: var(--panel2); }
+  .tab:hover, button.c:hover:not(:disabled), .subtab:hover { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  .subtab.on { background: #065f46; border-color: var(--g); color: #ecfdf5; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 0.98rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 0.76rem;
+    font-family: ui-monospace, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid var(--b);
+    color: var(--m);
+  }
+  .badge.ok { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .badge.info { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .badge.warn { background: #451a03; border-color: var(--y); color: #fef3c7; }
+  .explain {
+    background: #131c31;
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 14px;
+    font-size: 0.94rem;
+  }
+  .explain.ok { border-left-color: var(--g); }
+  .explain h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .mono { font-family: ui-monospace, monospace; }
+  .el {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    margin: 2px;
+  }
+  .c0 { background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #a7f3d0; }
+  .c1 { background: rgba(56, 189, 248, 0.16); border-color: #38bdf8; color: #bae6fd; }
+  .c2 { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fde68a; }
+  .c3 { background: rgba(167, 139, 250, 0.16); border-color: #a78bfa; color: #ddd6fe; }
+  .c-neutral { background: #1e293b; border-color: #475569; color: #cbd5e1; }
+  .el.hl { box-shadow: 0 0 0 2px #fff; }
+  .layer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border: 1px solid var(--b);
+    background: #131c31;
+    flex-wrap: wrap;
+  }
+  .arrow-txt { color: var(--m); font-family: ui-monospace, monospace; font-weight: 700; }
+  table.cayley {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, monospace;
+    font-size: 0.86rem;
+  }
+  table.cayley th, table.cayley td {
+    border: 1px solid #26354d;
+    padding: 7px 6px;
+    text-align: center;
+  }
+  table.cayley th { background: #131e33; color: var(--m); }
+  table.cayley tr.row-hl td, table.cayley tr.row-hl th { background: rgba(56, 189, 248, 0.18); color: #fff; font-weight: 700; }
+  table.cayley tr.row-hl2 td, table.cayley tr.row-hl2 th { background: rgba(52, 211, 153, 0.18); color: #fff; font-weight: 700; }
+  table.cayley tr.row-hl3 td, table.cayley tr.row-hl3 th { background: rgba(251, 191, 36, 0.18); color: #fff; font-weight: 700; }
+  .formula-box {
+    font-family: ui-monospace, monospace;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    font-size: 0.89rem;
+  }
+  .formula-box.ok { border-color: var(--g); }
+  .formula-box.info { border-color: var(--a); }
+  .sandbox {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 12px;
+    background: #131c31;
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    margin-top: 10px;
+  }
+  select {
+    background: var(--panel2);
+    color: var(--t);
+    border: 1px solid var(--b);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.88rem;
+  }
+  .svg-wrap { display: flex; justify-content: center; align-items: center; overflow-x: auto; }
+  .hint { color: var(--m); font-size: 0.82rem; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Билет 15. Теорема о гомоморфизме и теорема Кэли</h1>
+  <p class="sub">Интерактивный разбор коммутативной диаграммы <span class="mono">G / ker φ ≅ Im φ</span> и вложения групп в <span class="mono">S₄</span>. Управление: кнопки или клавиши <b>← / →</b>.</p>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-tab="0">1. Теорема о гомоморфизме (G / ker φ ≅ Im φ)</button>
+    <button class="tab" data-tab="1">2. Теорема Кэли (V₄ и ℤ₄ ↪ S₄)</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="btnFirst">⏮ В начало</button>
+    <button class="c" id="btnPrev">← Назад</button>
+    <button class="c" id="btnNext">Вперёд →</button>
+    <button class="c" id="btnLast">В конец ⏭</button>
+    <span class="prog" id="prog">Шаг 1 / 6</span>
+  </div>
+
+  <div class="card">
+    <div class="subtabs" id="subtabs"></div>
+    <div class="step-bar" id="stepBar"></div>
+    <div id="stage"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // === Tab 0 data: Homomorphism theorem examples ===
+  const S3_PERM = {
+    'e': [1,2,3], '(123)': [2,3,1], '(132)': [3,1,2],
+    '(12)': [2,1,3], '(13)': [3,2,1], '(23)': [1,3,2]
+  };
+  function s3Mul(a, b) {
+    const f = S3_PERM[a], g = S3_PERM[b];
+    const r = [f[g[0]-1], f[g[1]-1], f[g[2]-1]];
+    return Object.keys(S3_PERM).find(k => S3_PERM[k][0]===r[0] && S3_PERM[k][1]===r[1] && S3_PERM[k][2]===r[2]);
+  }
+
+  const HOM_EX = [
+    {
+      name: 'sgn : S₃ → {+1, -1}',
+      Gname: 'S₃',
+      Kname: 'A₃ = ker(sgn)',
+      Qname: 'S₃ / A₃',
+      ImName: '{+1, -1}',
+      phiFormula: 'sgn(π) = (-1)^inv(π)',
+      opG: '∘',
+      opIm: '·',
+      elements: ['e', '(123)', '(132)', '(12)', '(13)', '(23)'],
+      layers: [
+        { coset: 'A₃',     img: '+1', cls: 'c0', els: ['e', '(123)', '(132)'] },
+        { coset: '(12)A₃', img: '-1', cls: 'c1', els: ['(12)', '(13)', '(23)'] }
+      ],
+      mulG: (a, b) => s3Mul(a, b),
+      mulIm: (u, v) => (u === v ? '+1' : '-1')
+    },
+    {
+      name: 'φ : ℤ₁₂ → ℤ₄ (x ↦ x mod 4)',
+      Gname: 'ℤ₁₂',
+      Kname: '4ℤ₁₂ = ker(φ)',
+      Qname: 'ℤ₁₂ / 4ℤ₁₂',
+      ImName: 'ℤ₄ = {0,1,2,3}',
+      phiFormula: 'φ(x) = x mod 4',
+      opG: '+',
+      opIm: '+',
+      elements: ['0','1','2','3','4','5','6','7','8','9','10','11'],
+      layers: [
+        { coset: '0 + 4ℤ₁₂', img: '0', cls: 'c0', els: ['0', '4', '8'] },
+        { coset: '1 + 4ℤ₁₂', img: '1', cls: 'c1', els: ['1', '5', '9'] },
+        { coset: '2 + 4ℤ₁₂', img: '2', cls: 'c2', els: ['2', '6', '10'] },
+        { coset: '3 + 4ℤ₁₂', img: '3', cls: 'c3', els: ['3', '7', '11'] }
+      ],
+      mulG: (a, b) => String((Number(a) + Number(b)) % 12),
+      mulIm: (u, v) => String((Number(u) + Number(v)) % 4)
+    }
+  ];
+
+  // === Tab 1 data: Cayley theorem examples ===
+  const CAY_EX = [
+    {
+      name: 'V₄ = {e, a, b, c} (Клейн)',
+      op: '·',
+      els: ['e', 'a', 'b', 'c'],
+      // indices 0..3 -> 1..4
+      mulIdx: [
+        [0, 1, 2, 3],
+        [1, 0, 3, 2],
+        [2, 3, 0, 1],
+        [3, 2, 1, 0]
+      ],
+      cycles: ['e', '(12)(34)', '(13)(24)', '(14)(23)'],
+      orders: [1, 2, 2, 2],
+      defaultA: 1, defaultB: 2
+    },
+    {
+      name: 'ℤ₄ = {0, 1, 2, 3} (циклическая)',
+      op: '+',
+      els: ['0', '1', '2', '3'],
+      mulIdx: [
+        [0, 1, 2, 3],
+        [1, 2, 3, 0],
+        [2, 3, 0, 1],
+        [3, 0, 1, 2]
+      ],
+      cycles: ['e', '(1234)', '(13)(24)', '(1432)'],
+      orders: [1, 4, 2, 4],
+      defaultA: 1, defaultB: 2
+    }
+  ];
+
+  const state = {
+    tab: 0,
+    step: 0,
+    homIdx: 0,
+    cayIdx: 0,
+    homG1: '(13)',
+    homG2: '(23)',
+    cayA: 1,
+    cayB: 2
+  };
+
+  function layerOf(ex, el) {
+    return ex.layers.findIndex(L => L.els.includes(el));
+  }
+
+  function renderCommDiagramSVG(ex, hlArrows, traceInfo) {
+    // hlArrows: Set of 'phi', 'pi', 'phibar'
+    const cPhi = hlArrows.has('phi') ? '#38bdf8' : '#475569';
+    const cPi = hlArrows.has('pi') ? '#34d399' : '#475569';
+    const cBar = hlArrows.has('phibar') ? '#fbbf24' : '#475569';
+    const wPhi = hlArrows.has('phi') ? 3.5 : 2;
+    const wPi = hlArrows.has('pi') ? 3.5 : 2;
+    const wBar = hlArrows.has('phibar') ? 3.5 : 2;
+    const tG = traceInfo ? traceInfo.g : '';
+    const tQ = traceInfo ? traceInfo.coset : '';
+    const tY = traceInfo ? traceInfo.img : '';
+
+    return `<svg width="460" height="235" viewBox="0 0 460 235" aria-label="Коммутативная диаграмма">
+      <defs>
+        <marker id="arPhi" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="${cPhi}" />
+        </marker>
+        <marker id="arPi" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="${cPi}" />
+        </marker>
+        <marker id="arBar" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="${cBar}" />
+        </marker>
+      </defs>
+
+      <!-- Node G -->
+      <rect x="20" y="20" width="145" height="62" rx="10" fill="#0b1220" stroke="${hlArrows.has('phi')||hlArrows.has('pi') ? '#38bdf8' : '#334155'}" stroke-width="2" />
+      <text x="92" y="45" text-anchor="middle" fill="#e2e8f0" font-size="14" font-weight="700" font-family="ui-monospace, monospace">${ex.Gname}</text>
+      <text x="92" y="66" text-anchor="middle" fill="#94a3b8" font-size="11">${tG ? 'g = ' + tG : 'исходная группа'}</text>
+
+      <!-- Node Im -->
+      <rect x="295" y="20" width="145" height="62" rx="10" fill="#0b1220" stroke="${hlArrows.has('phi')||hlArrows.has('phibar') ? '#fbbf24' : '#334155'}" stroke-width="2" />
+      <text x="367" y="45" text-anchor="middle" fill="#e2e8f0" font-size="14" font-weight="700" font-family="ui-monospace, monospace">Im φ = ${ex.ImName}</text>
+      <text x="367" y="66" text-anchor="middle" fill="#fbbf24" font-size="11">${tY ? 'φ(g) = ' + tY : 'образ (≤ G\')'}</text>
+
+      <!-- Node G/ker -->
+      <rect x="20" y="155" width="145" height="64" rx="10" fill="#0b1220" stroke="${hlArrows.has('pi')||hlArrows.has('phibar') ? '#34d399' : '#334155'}" stroke-width="2" />
+      <text x="92" y="180" text-anchor="middle" fill="#a7f3d0" font-size="14" font-weight="700" font-family="ui-monospace, monospace">${ex.Qname}</text>
+      <text x="92" y="202" text-anchor="middle" fill="#94a3b8" font-size="11">${tQ ? 'π(g) = ' + tQ : 'факторгруппа'}</text>
+
+      <!-- Arrow phi: G -> Im -->
+      <line x1="168" y1="51" x2="290" y2="51" stroke="${cPhi}" stroke-width="${wPhi}" marker-end="url(#arPhi)" />
+      <text x="230" y="40" text-anchor="middle" fill="${cPhi}" font-size="13" font-weight="700" font-family="ui-monospace, monospace">φ</text>
+
+      <!-- Arrow pi: G -> G/ker -->
+      <line x1="92" y1="85" x2="92" y2="150" stroke="${cPi}" stroke-width="${wPi}" marker-end="url(#arPi)" />
+      <text x="108" y="122" fill="${cPi}" font-size="13" font-weight="700" font-family="ui-monospace, monospace">π (склейка)</text>
+
+      <!-- Arrow phibar: G/ker -> Im -->
+      <line x1="168" y1="184" x2="352" y2="86" stroke="${cBar}" stroke-width="${wBar}" marker-end="url(#arBar)" />
+      <text x="282" y="154" fill="${cBar}" font-size="13" font-weight="700" font-family="ui-monospace, monospace">φ̄ (≅ биекция)</text>
+    </svg>`;
+  }
+
+  function renderPermSVG(ex, permArr, title, accent) {
+    const ys = [36, 80, 124, 168];
+    const colors = ['#34d399', '#38bdf8', '#fbbf24', '#a78bfa'];
+    let lines = '';
+    for (let i = 0; i < 4; i++) {
+      const to = permArr[i];
+      lines += `<path d="M 78 ${ys[i]} C 145 ${ys[i]}, 165 ${ys[to]}, 232 ${ys[to]}" fill="none" stroke="${colors[i]}" stroke-width="2.6" />`;
+      lines += `<circle cx="232" cy="${ys[to]}" r="4" fill="${colors[i]}" />`;
+    }
+    let nodes = '';
+    for (let i = 0; i < 4; i++) {
+      nodes += `
+        <rect x="16" y="${ys[i]-14}" width="60" height="28" rx="6" fill="#131c31" stroke="${colors[i]}" stroke-width="1.6" />
+        <text x="46" y="${ys[i]+5}" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="12" font-weight="700">${i+1}:${ex.els[i]}</text>
+        <rect x="234" y="${ys[i]-14}" width="60" height="28" rx="6" fill="#131c31" stroke="#475569" stroke-width="1.6" />
+        <text x="264" y="${ys[i]+5}" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="12" font-weight="700">${i+1}:${ex.els[i]}</text>
+      `;
+    }
+    return `<svg width="310" height="202" viewBox="0 0 310 202" aria-label="${title}">
+      <text x="155" y="14" text-anchor="middle" fill="${accent || '#38bdf8'}" font-size="12" font-weight="700" font-family="ui-monospace, monospace">${title}</text>
+      ${lines}
+      ${nodes}
+    </svg>`;
+  }
+
+  function renderCompSVG(ex, idxA, idxB) {
+    // Composition L_a o L_b: first apply L_b (col0 -> col1), then apply L_a (col1 -> col2)
+    const ys = [40, 84, 128, 172];
+    const colors = ['#34d399', '#38bdf8', '#fbbf24', '#a78bfa'];
+    const pB = ex.mulIdx[idxB];
+    const pA = ex.mulIdx[idxA];
+    const idxAB = ex.mulIdx[idxA][idxB];
+
+    let paths = '';
+    for (let i = 0; i < 4; i++) {
+      const mid = pB[i];
+      const fin = pA[mid];
+      paths += `<path d="M 74 ${ys[i]} C 125 ${ys[i]}, 135 ${ys[mid]}, 186 ${ys[mid]}" fill="none" stroke="${colors[i]}" stroke-width="2.4" stroke-opacity="0.9" />`;
+      paths += `<path d="M 248 ${ys[mid]} C 299 ${ys[mid]}, 309 ${ys[fin]}, 360 ${ys[fin]}" fill="none" stroke="${colors[i]}" stroke-width="2.4" stroke-opacity="0.9" />`;
+      paths += `<circle cx="360" cy="${ys[fin]}" r="4" fill="${colors[i]}" />`;
+    }
+    let cols = '';
+    const xs = [14, 188, 362];
+    for (let c = 0; c < 3; c++) {
+      for (let i = 0; i < 4; i++) {
+        cols += `
+          <rect x="${xs[c]}" y="${ys[i]-14}" width="58" height="28" rx="6" fill="#131c31" stroke="${c===0 ? colors[i] : '#475569'}" stroke-width="1.6" />
+          <text x="${xs[c]+29}" y="${ys[i]+5}" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="12" font-weight="700">${i+1}:${ex.els[i]}</text>
+        `;
+      }
+    }
+    return `<svg width="436" height="206" viewBox="0 0 436 206" aria-label="Композиция L_a o L_b">
+      <text x="130" y="16" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700" font-family="ui-monospace, monospace">1) L_${ex.els[idxB]} = ${ex.cycles[idxB]}</text>
+      <text x="304" y="16" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700" font-family="ui-monospace, monospace">2) L_${ex.els[idxA]} = ${ex.cycles[idxA]}</text>
+      ${paths}
+      ${cols}
+      <text x="218" y="199" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700" font-family="ui-monospace, monospace">Итог: L_${ex.els[idxA]} ∘ L_${ex.els[idxB]} = L_${ex.els[idxAB]} = ${ex.cycles[idxAB]}</text>
+    </svg>`;
+  }
+
+  function renderCayleyTable(ex, hlRows) {
+    // hlRows: Map rowIdx -> css class
+    let h = `<table class="cayley"><thead><tr><th>${ex.op}</th>`;
+    ex.els.forEach((el, j) => { h += `<th>${j+1}:${el}</th>`; });
+    h += `<th>L_g ∈ S₄</th></tr></thead><tbody>`;
+    ex.els.forEach((rEl, i) => {
+      const cls = hlRows.get(i) || '';
+      h += `<tr class="${cls}"><th>${i+1}:${rEl}</th>`;
+      ex.mulIdx[i].forEach(val => { h += `<td>${val+1}:${ex.els[val]}</td>`; });
+      h += `<td class="mono">${ex.cycles[i]}</td></tr>`;
+    });
+    h += '</tbody></table>';
+    return h;
+  }
+
+  // === Tab 0 Steps ===
+  const TAB0_STEPS = [
+    {
+      pill: '1. Гомоморфизм φ',
+      render: () => {
+        const ex = HOM_EX[state.homIdx];
+        return `
+          <div class="explain">
+            <h2>Шаг 1. Исходный гомоморфизм ${ex.name}</h2>
+            Рассмотрим отображение <span class="mono">${ex.phiFormula}</span> из группы <b>${ex.Gname}</b> в группу <b>${ex.ImName}</b>.
+            Оно сохраняет операцию: <span class="mono">φ(a ${ex.opG} b) = φ(a) ${ex.opIm} φ(b)</span>.
+            Обратите внимание: отображение <b>не инъективно</b> — несколько разных элементов ${ex.Gname} склеиваются в один и тот же образ!
+          </div>
+          <div class="grid2">
+            <div class="box svg-wrap">${renderCommDiagramSVG(ex, new Set(['phi']), null)}</div>
+            <div class="box">
+              <h3>Значения φ на элементах ${ex.Gname} <span class="badge info">|${ex.Gname}| = ${ex.elements.length}</span></h3>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                ${ex.elements.map(e => {
+                  const L = ex.layers[layerOf(ex, e)];
+                  return `<span class="el c-neutral">${e} → ${L.img}</span>`;
+                }).join('')}
+              </div>
+              <p class="hint">Размер области отправления ${ex.elements.length}, а размер образа |Im φ| = ${ex.layers.length}.</p>
+            </div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '2. Ядро ker φ ◁ G',
+      render: () => {
+        const ex = HOM_EX[state.homIdx];
+        const K = ex.layers[0];
+        return `
+          <div class="explain ok">
+            <h2>Шаг 2. Выделяем ядро ker φ = { g ∈ ${ex.Gname} | φ(g) = ${K.img} }</h2>
+            Все элементы, переходящие в нейтральный элемент <span class="mono">e' = ${K.img}</span>, образуют <b>ядро</b> <span class="mono">${ex.Kname}</span>.
+            По Теореме 5.2 ядро <b>всегда является нормальной подгруппой</b>: <span class="mono">ker φ ◁ ${ex.Gname}</span>!
+          </div>
+          <div class="grid2">
+            <div class="box svg-wrap">${renderCommDiagramSVG(ex, new Set(['phi']), null)}</div>
+            <div class="box">
+              <h3>Ядро ker φ <span class="badge ok">|ker φ| = ${K.els.length}</span></h3>
+              <div class="layer-row">
+                <b style="color:var(--g)">ker φ:</b>
+                ${K.els.map(e => `<span class="el c0">${e}</span>`).join('')}
+                <span class="arrow-txt">↦</span>
+                <span class="el c0 hl">${K.img} (e')</span>
+              </div>
+              <div class="layer-row">
+                <b style="color:var(--m)">Вне ker φ:</b>
+                ${ex.elements.filter(e => !K.els.includes(e)).map(e => `<span class="el c-neutral">${e}</span>`).join('')}
+              </div>
+              <div class="formula-box ok">|${ex.Gname}| / |ker φ| = ${ex.elements.length} / ${K.els.length} = ${ex.layers.length} = |Im φ|</div>
+            </div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '3. Слои = смежные классы',
+      render: () => {
+        const ex = HOM_EX[state.homIdx];
+        return `
+          <div class="explain">
+            <h2>Шаг 3. Прообразы φ⁻¹(y) — это в точности смежные классы по ker φ!</h2>
+            Поскольку <span class="mono">φ(g₁) = φ(g₂) ⇔ g₁⁻¹g₂ ∈ ker φ ⇔ g₁(ker φ) = g₂(ker φ)</span>,
+            каждый цветной «слой» (прообраз одного значения из Im φ) совпадает с ровно одним <b>смежным классом</b> по <span class="mono">ker φ</span>!
+            Все слои имеют одинаковый размер <span class="mono">|ker φ| = ${ex.layers[0].els.length}</span>.
+          </div>
+          <div class="box">
+            <h3>Разбиение ${ex.Gname} на слои-смежные классы <span class="badge info">${ex.layers.length} класса по ${ex.layers[0].els.length} эл.</span></h3>
+            ${ex.layers.map(L => `
+              <div class="layer-row">
+                <span class="el ${L.cls}">${L.coset}</span>
+                <span class="arrow-txt">= {</span>
+                ${L.els.map(e => `<span class="el ${L.cls}">${e}</span>`).join('')}
+                <span class="arrow-txt">} ──φ──→</span>
+                <span class="el ${L.cls} hl">${L.img}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '4. Склейка π: G → G/ker φ',
+      render: () => {
+        const ex = HOM_EX[state.homIdx];
+        return `
+          <div class="explain ok">
+            <h2>Шаг 4. Каноническая проекция π склеивает каждый слой в одну точку</h2>
+            Так как <span class="mono">ker φ ◁ ${ex.Gname}</span>, корректна факторгруппа <b>${ex.Qname}</b>.
+            Каноническая проекция <span class="mono">π(g) = g(ker φ)</span> «схлопывает» все ${ex.layers[0].els.length} элементов каждого слоя в <b>единственный элемент</b> факторгруппы.
+          </div>
+          <div class="grid2">
+            <div class="box svg-wrap">${renderCommDiagramSVG(ex, new Set(['pi']), null)}</div>
+            <div class="box">
+              <h3>Действие проекции π : ${ex.Gname} → ${ex.Qname} <span class="badge ok">сюръекция</span></h3>
+              ${ex.layers.map(L => `
+                <div class="layer-row">
+                  ${L.els.map(e => `<span class="el ${L.cls}">${e}</span>`).join('')}
+                  <span class="arrow-txt">──π──→</span>
+                  <span class="el ${L.cls} hl">${L.coset}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '5. Изоморфизм φ̄: G/ker ≅ Im',
+      render: () => {
+        const ex = HOM_EX[state.homIdx];
+        return `
+          <div class="explain ok">
+            <h2>Шаг 5. Канонический изоморфизм φ̄(g·ker φ) = φ(g)</h2>
+            На склеенных классах отображение <span class="mono">φ̄ : ${ex.Qname} → ${ex.ImName}</span> уже <b>биективно</b>
+            и <b>сохраняет операцию</b>: <span class="mono">φ̄((g₁K)(g₂K)) = φ(g₁g₂) = φ(g₁)φ(g₂) = φ̄(g₁K)φ̄(g₂K)</span>!
+            Диаграмма коммутативна: <span class="mono">φ = φ̄ ∘ π</span>.
+          </div>
+          <div class="grid2">
+            <div class="box svg-wrap">${renderCommDiagramSVG(ex, new Set(['phi', 'pi', 'phibar']), null)}</div>
+            <div class="box">
+              <h3>Биекция φ̄ : ${ex.Qname} ≅ ${ex.ImName} <span class="badge ok">изоморфизм</span></h3>
+              ${ex.layers.map(L => `
+                <div class="layer-row">
+                  <span class="el ${L.cls}">${L.coset}</span>
+                  <span class="arrow-txt">←── φ̄ (1-к-1) ──→</span>
+                  <span class="el ${L.cls} hl">${L.img}</span>
+                </div>
+              `).join('')}
+              <div class="formula-box ok">${ex.Qname} ≅ ${ex.ImName} &nbsp;(порядок ${ex.layers.length})</div>
+            </div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '6. Проверка коммутативности',
+      render: () => {
+        const ex = HOM_EX[state.homIdx];
+        if (!ex.elements.includes(state.homG1)) state.homG1 = ex.elements[ex.elements.length - 2];
+        if (!ex.elements.includes(state.homG2)) state.homG2 = ex.elements[ex.elements.length - 1];
+        const g1 = state.homG1, g2 = state.homG2;
+        const prod = ex.mulG(g1, g2);
+        const L1 = ex.layers[layerOf(ex, g1)];
+        const L2 = ex.layers[layerOf(ex, g2)];
+        const LP = ex.layers[layerOf(ex, prod)];
+        const opts = ex.elements.map(e => `<option value="${e}">${e}</option>`).join('');
+        return `
+          <div class="explain ok">
+            <h2>Шаг 6. Интерактивная трассировка φ(g) = φ̄(π(g)) и гомоморфности φ̄</h2>
+            Выбери два элемента <span class="mono">g₁, g₂ ∈ ${ex.Gname}</span> — посмотри, как оба пути на диаграмме приводят в одну и ту же точку,
+            а умножение их смежных классов точно соответствует умножению образов!
+          </div>
+          <div class="sandbox">
+            g₁ = <select id="selHom1">${opts}</select>
+            ${ex.opG} g₂ = <select id="selHom2">${opts}</select>
+            <span>=</span>
+            <span class="el ${LP.cls} hl">${prod}</span>
+          </div>
+          <div class="grid2" style="margin-top:12px;">
+            <div class="box svg-wrap">${renderCommDiagramSVG(ex, new Set(['phi', 'pi', 'phibar']), { g: prod, coset: LP.coset, img: LP.img })}</div>
+            <div class="box">
+              <h3>Два маршрута для g = ${prod}</h3>
+              <div class="formula-box info">Прямо (φ): ${prod} ──φ──→ <b>${LP.img}</b></div>
+              <div class="formula-box ok">В обход (φ̄ ∘ π): ${prod} ──π──→ (${LP.coset}) ──φ̄──→ <b>${LP.img}</b></div>
+              <h3>Проверка гомоморфности φ̄</h3>
+              <div class="formula-box ok">
+                φ̄((${L1.coset}) ${ex.opG} (${L2.coset})) = φ̄(${LP.coset}) = <b>${LP.img}</b><br>
+                φ̄(${L1.coset}) ${ex.opIm} φ̄(${L2.coset}) = (${L1.img}) ${ex.opIm} (${L2.img}) = <b>${ex.mulIm(L1.img, L2.img)}</b>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+  ];
+
+  // === Tab 1 Steps (Cayley) ===
+  const TAB1_STEPS = [
+    {
+      pill: '1. Таблица Кэли G',
+      render: () => {
+        const ex = CAY_EX[state.cayIdx];
+        return `
+          <div class="explain">
+            <h2>Шаг 1. Нумеруем элементы группы ${ex.name} числами 1, 2, 3, 4</h2>
+            В каждой строке таблицы Кэли конечной группы все элементы <b>попарно различны</b> (свойство латинского квадрата).
+            Значит, умножение слева на любой фиксированный элемент <span class="mono">g</span> задаёт <b>биекцию</b> <span class="mono">L_g : G → G</span>,
+            то есть перестановку из <b>S₄</b>!
+          </div>
+          <div class="box">
+            <h3>Таблица Кэли ${ex.name} <span class="badge info">|G| = 4 → S₄</span></h3>
+            ${renderCayleyTable(ex, new Map())}
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '2. Строка 1 → L_e',
+      render: () => {
+        const ex = CAY_EX[state.cayIdx];
+        return `
+          <div class="explain ok">
+            <h2>Шаг 2. Первая строка: нейтральный элемент ${ex.els[0]} → тождественная перестановка e</h2>
+            Умножение слева на нейтральный элемент оставляет все 4 элемента на месте:
+            <span class="mono">L_${ex.els[0]}(x) = ${ex.els[0]} ${ex.op} x = x</span>. В S₄ это единичная перестановка <b>e</b>.
+          </div>
+          <div class="grid2">
+            <div class="box">${renderCayleyTable(ex, new Map([[0, 'row-hl2']]))}</div>
+            <div class="box svg-wrap">${renderPermSVG(ex, ex.mulIdx[0], `L_${ex.els[0]} = ${ex.cycles[0]}`, '#34d399')}</div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '3. Строка 2 → L_g',
+      render: () => {
+        const ex = CAY_EX[state.cayIdx];
+        const row = ex.mulIdx[1];
+        const twoLine = `1→${row[0]+1}, 2→${row[1]+1}, 3→${row[2]+1}, 4→${row[3]+1}`;
+        return `
+          <div class="explain">
+            <h2>Шаг 3. Вторая строка: элемент ${ex.els[1]} → перестановка L_${ex.els[1]} = ${ex.cycles[1]}</h2>
+            Читаем вторую строку таблицы Кэли: <span class="mono">${twoLine}</span>.
+            В цикловой записи это <span class="mono"><b>${ex.cycles[1]}</b> ∈ S₄</span> (порядок ${ex.orders[1]} — совпадает с порядком ${ex.els[1]} в группе!).
+          </div>
+          <div class="grid2">
+            <div class="box">${renderCayleyTable(ex, new Map([[1, 'row-hl']]))}</div>
+            <div class="box svg-wrap">${renderPermSVG(ex, row, `L_${ex.els[1]} = ${ex.cycles[1]}`, '#38bdf8')}</div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '4. Все 4 перестановки',
+      render: () => {
+        const ex = CAY_EX[state.cayIdx];
+        return `
+          <div class="explain ok">
+            <h2>Шаг 4. Все 4 строки → инъективное вложение Φ : G ↪ S₄</h2>
+            Почему отображение <span class="mono">g ↦ L_g</span> <b>инъективно</b>? Посмотрите на <b>первый столбец</b>:
+            <span class="mono">L_g(${ex.els[0]}) = g ${ex.op} ${ex.els[0]} = g</span>!
+            Разные элементы g отправляют единицу в разные места, значит <span class="mono">L_g ≠ L_h</span> при <span class="mono">g ≠ h</span> (т. е. <span class="mono">ker Φ = {${ex.els[0]}}</span>).
+          </div>
+          <div class="grid2">
+            ${[0, 1, 2, 3].map(i => `
+              <div class="box">
+                <h3>${i+1}: ${ex.els[i]} ↦ L_${ex.els[i]} = ${ex.cycles[i]} <span class="badge info">ord = ${ex.orders[i]}</span></h3>
+                <div class="svg-wrap">${renderPermSVG(ex, ex.mulIdx[i], `L_${ex.els[i]} : (${ex.mulIdx[i].map(v=>v+1).join(' ')})`, '#a78bfa')}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '5. Проверка L_a ∘ L_b = L_{ab}',
+      render: () => {
+        const ex = CAY_EX[state.cayIdx];
+        const ia = ex.defaultA, ib = ex.defaultB;
+        const iab = ex.mulIdx[ia][ib];
+        const a = ex.els[ia], b = ex.els[ib], ab = ex.els[iab];
+        return `
+          <div class="explain ok">
+            <h2>Шаг 5. Проверка гомоморфизма L_${a} ∘ L_${b} = L_{${a}${ex.op}${b}} = L_${ab}</h2>
+            Композиция перестановок выполняется <b>справа налево</b>: сначала действует <span class="mono">L_${b}</span>, затем <span class="mono">L_${a}</span>.
+            В силу ассоциативности <span class="mono">L_${a}(L_${b}(x)) = ${a} ${ex.op} (${b} ${ex.op} x) = (${a} ${ex.op} ${b}) ${ex.op} x = L_${ab}(x)</span>!
+          </div>
+          <div class="grid2">
+            <div class="box svg-wrap">${renderCompSVG(ex, ia, ib)}</div>
+            <div class="box">
+              <h3>Поэлементная трассировка <span class="badge ok">совпадает!</span></h3>
+              ${[0,1,2,3].map(i => {
+                const m = ex.mulIdx[ib][i];
+                const f = ex.mulIdx[ia][m];
+                const d = ex.mulIdx[iab][i];
+                return `<div class="formula-box ok">${i+1} ──L_${b}──→ ${m+1} ──L_${a}──→ <b>${f+1}</b> &nbsp; (а L_${ab}(${i+1}) = <b>${d+1}</b>)</div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+    },
+    {
+      pill: '6. Конструктор L_x ∘ L_y',
+      render: () => {
+        const ex = CAY_EX[state.cayIdx];
+        const ia = state.cayA, ib = state.cayB;
+        const iab = ex.mulIdx[ia][ib];
+        const opts = ex.els.map((el, idx) => `<option value="${idx}">${el} (L_${el} = ${ex.cycles[idx]})</option>`).join('');
+        const hl = new Map();
+        hl.set(ia, 'row-hl');
+        hl.set(ib, 'row-hl2');
+        hl.set(iab, 'row-hl3');
+        return `
+          <div class="explain ok">
+            <h2>Шаг 6. Проверь закон гомоморфизма для любой пары (x, y) ∈ G × G</h2>
+            Переключай группы <b>V₄</b> и <b>ℤ₄</b> сверху: обе вкладываются в S₄, но их образы <b>не изоморфны</b>
+            (в V₄ все неединичные перестановки — двойные транспозиции порядка 2; в ℤ₄ есть 4-циклы (1234) и (1432) порядка 4!).
+          </div>
+          <div class="sandbox">
+            x = <select id="selCayA">${opts}</select>
+            ${ex.op} y = <select id="selCayB">${opts}</select>
+            <span class="mono">⟹ x ${ex.op} y = <b>${ex.els[iab]}</b>, &nbsp; L_x ∘ L_y = <b>${ex.cycles[iab]}</b> = L_${ex.els[iab]}</span>
+          </div>
+          <div class="grid2" style="margin-top:12px;">
+            <div class="box svg-wrap">${renderCompSVG(ex, ia, ib)}</div>
+            <div class="box">
+              <h3>Подсвеченные строки таблицы Кэли</h3>
+              ${renderCayleyTable(ex, hl)}
+            </div>
+          </div>
+        `;
+      }
+    }
+  ];
+
+  function currentSteps() {
+    return state.tab === 0 ? TAB0_STEPS : TAB1_STEPS;
+  }
+
+  function renderSubtabs() {
+    const box = document.getElementById('subtabs');
+    if (state.tab === 0) {
+      box.innerHTML = `<span class="hint" style="margin:0 4px 0 0;">Пример:</span>` +
+        HOM_EX.map((ex, i) => `<button class="subtab ${i === state.homIdx ? 'on' : ''}" data-sub="${i}">${ex.name}</button>`).join('');
+      box.querySelectorAll('.subtab').forEach(b => {
+        b.addEventListener('click', () => { state.homIdx = Number(b.dataset.sub); render(); });
+      });
+    } else {
+      box.innerHTML = `<span class="hint" style="margin:0 4px 0 0;">Группа:</span>` +
+        CAY_EX.map((ex, i) => `<button class="subtab ${i === state.cayIdx ? 'on' : ''}" data-sub="${i}">${ex.name}</button>`).join('');
+      box.querySelectorAll('.subtab').forEach(b => {
+        b.addEventListener('click', () => { state.cayIdx = Number(b.dataset.sub); render(); });
+      });
+    }
+  }
+
+  function render() {
+    const steps = currentSteps();
+    if (state.step >= steps.length) state.step = steps.length - 1;
+    if (state.step < 0) state.step = 0;
+
+    document.querySelectorAll('.tab').forEach((btn, idx) => {
+      btn.classList.toggle('on', idx === state.tab);
+    });
+
+    document.getElementById('prog').textContent = `Шаг ${state.step + 1} / ${steps.length}`;
+    document.getElementById('btnFirst').disabled = state.step === 0;
+    document.getElementById('btnPrev').disabled = state.step === 0;
+    document.getElementById('btnNext').disabled = state.step === steps.length - 1;
+    document.getElementById('btnLast').disabled = state.step === steps.length - 1;
+
+    renderSubtabs();
+
+    const bar = document.getElementById('stepBar');
+    bar.innerHTML = steps.map((s, i) => {
+      const cls = i === state.step ? 'active' : (i < state.step ? 'done' : '');
+      return `<button class="pill ${cls}" data-step="${i}">${s.pill}</button>`;
+    }).join('');
+    bar.querySelectorAll('.pill').forEach(p => {
+      p.addEventListener('click', () => { state.step = Number(p.dataset.step); render(); });
+    });
+
+    document.getElementById('stage').innerHTML = steps[state.step].render();
+    bindSandboxes();
+  }
+
+  function bindSandboxes() {
+    const bind = (id, key, isNum) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = String(state[key]);
+      el.addEventListener('change', () => {
+        state[key] = isNum ? Number(el.value) : el.value;
+        render();
+      });
+    };
+    bind('selHom1', 'homG1', false);
+    bind('selHom2', 'homG2', false);
+    bind('selCayA', 'cayA', true);
+    bind('selCayB', 'cayB', true);
+  }
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = Number(btn.dataset.tab);
+      state.step = 0;
+      render();
+    });
+  });
+
+  document.getElementById('btnFirst').addEventListener('click', () => { state.step = 0; render(); });
+  document.getElementById('btnPrev').addEventListener('click', () => { state.step--; render(); });
+  document.getElementById('btnNext').addEventListener('click', () => { state.step++; render(); });
+  document.getElementById('btnLast').addEventListener('click', () => {
+    state.step = currentSteps().length - 1;
+    render();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT')) return;
+    if (e.key === 'ArrowRight') { state.step++; render(); }
+    else if (e.key === 'ArrowLeft') { state.step--; render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

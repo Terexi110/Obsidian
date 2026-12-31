@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>08. Расширенный алгоритм Евклида и теорема Эйлера</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .step-bar, .sub-ctrl {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .chip-btn {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .chip-btn { padding: 5px 11px; font-size: 0.84rem; }
+  .tab:hover, button.c:hover:not(:disabled), .chip-btn:hover { border-color: var(--a); }
+  .tab.on, .chip-btn.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  .chip-btn.warn.on { background: #9f1239; border-color: var(--r); color: #fff; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .pill.ascent.active { background: #4c1d95; border-color: var(--p); color: #ede9fe; }
+  .math-box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 10px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.94rem;
+    overflow-x: auto;
+  }
+  .eq-big { font-size: 1.1rem; font-weight: 700; color: #f8fafc; margin: 5px 0; }
+  .hl-a { color: var(--a); font-weight: 700; }
+  .hl-g { color: var(--g); font-weight: 700; }
+  .hl-y { color: var(--y); font-weight: 700; }
+  .hl-r { color: var(--r); font-weight: 700; }
+  .hl-p { color: var(--p); font-weight: 700; }
+  .exp {
+    background: var(--panel2);
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.92rem;
+  }
+  .exp.warn { border-left-color: var(--r); }
+  .exp.ok { border-left-color: var(--g); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 0.85rem;
+    font-family: ui-monospace, monospace;
+  }
+  th, td { border: 1px solid var(--b); padding: 6px 8px; text-align: center; }
+  th { background: #0b1220; color: #cbd5e1; font-family: system-ui, sans-serif; }
+  tr.cur { background: rgba(56, 189, 248, 0.18); }
+  tr.win { background: rgba(52, 211, 153, 0.16); }
+  tr.dim { opacity: 0.35; }
+  .ladder { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  .rung {
+    background: #131e33;
+    border: 1px solid #26354d;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.9rem;
+  }
+  .rung.cur { border-color: var(--p); background: rgba(167, 139, 250, 0.14); }
+  .rung.final { border-color: var(--g); background: rgba(52, 211, 153, 0.14); }
+  .z12-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(46px, 1fr));
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .zcell {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 7px 4px;
+    text-align: center;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+  }
+  .zcell.coprime { border-color: var(--g); background: rgba(52, 211, 153, 0.14); color: #d1fae5; }
+  .zcell.noncop { opacity: 0.42; color: var(--m); }
+  .zcell .gcd { font-size: 0.7rem; color: var(--m); margin-top: 2px; }
+  .zcell.coprime .gcd { color: var(--g); }
+  .svg-wrap {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+    overflow-x: auto;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .k { font-size: 0.76rem; color: var(--m); margin-bottom: 3px; }
+  .v { font-weight: 700; font-family: ui-monospace, monospace; font-size: 0.96rem; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>08. Расширенный алгоритм Евклида и теорема Эйлера</h1>
+  <p class="sub">Офлайн-визуализация к билету №8 (Элементарная теория чисел). Управляй шагами кнопками или клавишами <strong>← / →</strong>.</p>
+
+  <div class="tabs">
+    <button class="tab on" id="tab0" onclick="switchTab(0)">1. Расширенный алгоритм Евклида (a = 37, m = 100)</button>
+    <button class="tab" id="tab1" onclick="switchTab(1)">2. Теорема Эйлера на ПриСВ ℤ₁₂* = {1, 5, 7, 11}</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="b0" onclick="go(0)">⏮</button>
+    <button class="c" id="bp" onclick="go(curStep() - 1)">← Назад</button>
+    <button class="c" id="bn" onclick="go(curStep() + 1)">Вперёд →</button>
+    <button class="c" id="bl" onclick="go(maxStep())">⏭</button>
+    <span class="prog" id="pr"></span>
+  </div>
+
+  <div class="card" id="main"></div>
+</div>
+
+<script>
+let tab = 0;
+let step0 = 0;
+let step1 = 0;
+let multA = 5;
+
+const EUCLID_ROWS = [
+  { i: -1, eq: 'Инициализация (m)', q: '—', r: 100, u: 1, v: 0 },
+  { i: 0,  eq: 'Инициализация (a)', q: '—', r: 37,  u: 0, v: 1 },
+  { i: 1,  eq: '100 = 2·37 + 26',   q: 2,   r: 26,  u: 1, v: -2 },
+  { i: 2,  eq: '37 = 1·26 + 11',    q: 1,   r: 11,  u: -1, v: 3 },
+  { i: 3,  eq: '26 = 2·11 + 4',     q: 2,   r: 4,   u: 3, v: -8 },
+  { i: 4,  eq: '11 = 2·4 + 3',      q: 2,   r: 3,   u: -7, v: 19 },
+  { i: 5,  eq: '4 = 1·3 + 1',       q: 1,   r: 1,   u: 10, v: -27 },
+  { i: 6,  eq: '3 = 3·1 + 0 (СТОП)', q: 3,  r: 0,   u: -37, v: 100 }
+];
+
+const EUCLID_PILLS = [
+  'Старт',
+  'Спуск 1: r=26',
+  'Спуск 2: r=11',
+  'Спуск 3: r=4',
+  'Спуск 4: r=3',
+  'Спуск 5: r=1',
+  'Стоп: НОД=1',
+  'Подъём 1–2',
+  'Подъём 3–4',
+  'Подъём 5: Безу',
+  '37⁻¹ mod 100 = 73'
+];
+
+const EULER_PILLS = [
+  '1. Отбор ℤ₁₂*',
+  '2. ×a к r₁=1',
+  '3. ×a к r₂=5',
+  '4. ×a к r₃=7',
+  '5. ×a к r₄=11',
+  '6. Произведение',
+  '7. Сокращение → 1'
+];
+
+const Z12_STAR = [1, 5, 7, 11];
+
+function gcd(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b) { const t = a % b; a = b; b = t; }
+  return a;
+}
+
+function curStep() { return tab === 0 ? step0 : step1; }
+function maxStep() { return tab === 0 ? EUCLID_PILLS.length - 1 : EULER_PILLS.length - 1; }
+
+function go(s) {
+  const c = Math.max(0, Math.min(maxStep(), s));
+  if (tab === 0) step0 = c;
+  else step1 = c;
+  render();
+}
+
+function switchTab(t) {
+  tab = t;
+  render();
+}
+
+function setMultA(val) {
+  multA = val;
+  render();
+}
+
+function renderEuclidTable(visibleRowIdx, highlightRowIdx) {
+  let rows = '';
+  for (let idx = 0; idx < EUCLID_ROWS.length; idx++) {
+    const row = EUCLID_ROWS[idx];
+    const hidden = idx > visibleRowIdx;
+    const isCur = idx === highlightRowIdx;
+    const isWin = visibleRowIdx >= 6 && idx === 6;
+    const cls = hidden ? 'dim' : (isWin && highlightRowIdx >= 6 ? 'win' : (isCur ? 'cur' : ''));
+    const checkVal = 100 * row.u + 37 * row.v;
+    const uStr = row.u < 0 ? `(${row.u})` : `${row.u}`;
+    const vStr = row.v < 0 ? `(${row.v})` : `${row.v}`;
+    rows += `<tr class="${cls}">
+      <td>${row.i}</td>
+      <td style="text-align:left">${hidden ? '…' : row.eq}</td>
+      <td>${hidden ? '—' : row.q}</td>
+      <td class="${!hidden && row.r === 1 ? 'hl-g' : (!hidden && isCur ? 'hl-a' : '')}">${hidden ? '—' : row.r}</td>
+      <td>${hidden ? '—' : row.u}</td>
+      <td class="${!hidden && row.r === 1 ? 'hl-y' : ''}">${hidden ? '—' : row.v}</td>
+      <td style="text-align:left">${hidden ? '—' : `100·${uStr} + 37·${vStr} = <strong>${checkVal}</strong>`}</td>
+    </tr>`;
+  }
+  return `<table>
+    <thead>
+      <tr>
+        <th>i</th>
+        <th>Шаг деления с остатком</th>
+        <th>qᵢ</th>
+        <th>rᵢ</th>
+        <th>uᵢ (при 100)</th>
+        <th>vᵢ (при 37)</th>
+        <th>Инвариант 100·uᵢ + 37·vᵢ = rᵢ</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function renderTab0() {
+  const pills = EUCLID_PILLS.map((lbl, i) => {
+    const isAsc = i >= 7;
+    const cls = (isAsc ? 'ascent ' : '') + (i === step0 ? 'active' : (i < step0 ? 'done' : ''));
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  const visibleRow = Math.min(7, step0 + 1);
+  const hlRow = step0 <= 6 ? step0 + 1 : 6;
+
+  let topBox = '';
+  let extraHtml = '';
+  let expHtml = '';
+
+  if (step0 === 0) {
+    topBox = `
+      <div class="math-box">
+        <div class="eq-big">Задача: найти gcd(37, 100), коэффициенты Безу <span class="hl-y">37x + 100y = 1</span> и обратный <span class="hl-g">37⁻¹ mod 100</span></div>
+        <div>Стартовый инвариант: r₋₁ = 100 = 100·1 + 37·0, &nbsp; r₀ = 37 = 100·0 + 37·1.</div>
+        <div>На каждом шаге: rᵢ₊₁ = rᵢ₋₁ − qᵢ₊₁·rᵢ, &nbsp; uᵢ₊₁ = uᵢ₋₁ − qᵢ₊₁·uᵢ, &nbsp; vᵢ₊₁ = vᵢ₋₁ − qᵢ₊₁·vᵢ.</div>
+      </div>`;
+    expHtml = `<div class="exp"><strong>Старт:</strong> Инициализируем две базовые строки. Пока остаток rᵢ &gt; 0, выполняем деление с остатком и параллельно обновляем коэффициенты (uᵢ, vᵢ) так, чтобы на каждом шаге сохранялось точное равенство 100·uᵢ + 37·vᵢ = rᵢ.</div>`;
+  } else if (step0 >= 1 && step0 <= 5) {
+    const row = EUCLID_ROWS[step0 + 1];
+    const prev2 = EUCLID_ROWS[step0 - 1];
+    const prev1 = EUCLID_ROWS[step0];
+    topBox = `
+      <div class="math-box">
+        <div class="eq-big">Спуск, шаг ${step0}: &nbsp; <span class="hl-a">${row.eq}</span></div>
+        <div>Обновление коэффициентов (q = <span class="hl-y">${row.q}</span>):</div>
+        <div>u<sub>${row.i}</sub> = ${prev2.u} − ${row.q}·(${prev1.u}) = <span class="hl-a">${row.u}</span>, &nbsp;&nbsp;
+             v<sub>${row.i}</sub> = ${prev2.v} − ${row.q}·(${prev1.v}) = <span class="hl-y">${row.v}</span></div>
+        <div>Проверка инварианта: 100·(${row.u}) + 37·(${row.v}) = <span class="hl-g">${row.r}</span> ✓</div>
+      </div>`;
+    expHtml = `<div class="exp"><strong>Спуск (${step0}/5):</strong> Остаток строго уменьшился (${prev1.r} → ${row.r}), при этом gcd(${prev2.r}, ${prev1.r}) = gcd(${prev1.r}, ${row.r}). Новое линейное представление r<sub>${row.i}</sub> = ${row.r} через 100 и 37 получено автоматически.</div>`;
+  } else if (step0 === 6) {
+    topBox = `
+      <div class="math-box">
+        <div class="eq-big">Финал спуска: &nbsp; 3 = 3·1 + <span class="hl-r">0</span> &nbsp;⇒&nbsp; <span class="hl-g">gcd(100, 37) = r₅ = 1</span></div>
+        <div>Последний ненулевой остаток равен 1 ⇒ числа 37 и 100 <strong>взаимно просты</strong>, значит обратный 37⁻¹ mod 100 существует и единственен!</div>
+      </div>`;
+    expHtml = `<div class="exp ok"><strong>Критерий обратимости:</strong> Поскольку gcd(37, 100) = 1, строка i = 5 уже содержит решение тождества Безу: 100·10 + 37·(−27) = 1. На следующих шагах проделаем классический <strong>подъём</strong> (обратную подстановку снизу вверх), чтобы увидеть то же тождество вручную.</div>`;
+  } else {
+    const rungs = [
+      { idx: 7, txt: 'Исходное равенство из шага 5:   1 = 4 − 1·3' },
+      { idx: 7, txt: 'Подставляем 3 = 11 − 2·4:       1 = 4 − (11 − 2·4) = 3·4 − 1·11' },
+      { idx: 8, txt: 'Подставляем 4 = 26 − 2·11:      1 = 3·(26 − 2·11) − 11 = 3·26 − 7·11' },
+      { idx: 8, txt: 'Подставляем 11 = 37 − 1·26:     1 = 3·26 − 7·(37 − 26) = 10·26 − 7·37' },
+      { idx: 9, txt: 'Подставляем 26 = 100 − 2·37:    1 = 10·(100 − 2·37) − 7·37 = 10·100 − 27·37' }
+    ];
+    const shown = rungs.filter(r => r.idx <= step0);
+    extraHtml = `<div class="ladder">
+      ${shown.map((r, k) => `<div class="rung ${r.idx === step0 ? 'cur' : ''} ${step0 >= 9 && k === shown.length - 1 ? 'final' : ''}">${r.txt}</div>`).join('')}
+    </div>`;
+
+    if (step0 === 7) {
+      topBox = `<div class="math-box"><div class="eq-big">Подъём (шаги 1–2): выражаем 1 через остатки 4 и 11</div><div>1 = 4 − 3 = <span class="hl-p">3·4 − 1·11</span> &nbsp;(проверка: 12 − 11 = 1 ✓)</div></div>`;
+      expHtml = `<div class="exp"><strong>Обратная подстановка:</strong> Выражаем остаток 3 из уравнения 11 = 2·4 + 3 и приводим подобные при 4 и 11. Коэффициенты (3, −1) совпадают по величине с прямой таблицей.</div>`;
+    } else if (step0 === 8) {
+      topBox = `<div class="math-box"><div class="eq-big">Подъём (шаги 3–4): выражаем 1 через остатки 26 и 37</div><div>1 = 3·26 − 7·11 = <span class="hl-p">10·26 − 7·37</span> &nbsp;(проверка: 260 − 259 = 1 ✓)</div></div>`;
+      expHtml = `<div class="exp"><strong>Обратная подстановка:</strong> Последовательно исключаем 4 (через 26 и 11) и 11 (через 37 и 26). Остался последний шаг — заменить 26 на 100 − 2·37.</div>`;
+    } else if (step0 === 9) {
+      topBox = `<div class="math-box">
+        <div class="eq-big">Тождество Безу: &nbsp; <span class="hl-y">37·(−27)</span> + <span class="hl-a">100·10</span> = <span class="hl-g">1</span></div>
+        <div>Арифметическая проверка: −999 + 1000 = <span class="hl-g">1</span> ✓ &nbsp;(x = −27, &nbsp; y = 10)</div>
+      </div>`;
+      expHtml = `<div class="exp ok"><strong>Подъём завершён!</strong> Результат обратной подстановки (u = 10, v = −27) в точности совпал со строкой i = 5 прямой таблицы.</div>`;
+    } else {
+      topBox = `<div class="math-box">
+        <div class="eq-big">Переход в ℤ₁₀₀: &nbsp; 37·(−27) ≡ 1 (mod 100) &nbsp;⇒&nbsp; <span class="hl-g">37⁻¹ ≡ −27 + 100 = 73 (mod 100)</span></div>
+        <div>Альтернативная запись Безу: 37·<span class="hl-g">73</span> + 100·(−27) = 2701 − 2700 = <span class="hl-g">1</span> ✓</div>
+        <div>Прямая проверка: <span class="hl-y">37 × 73 = 2701 = 27·100 + 1 ≡ 1 (mod 100)</span> ✓</div>
+      </div>`;
+      expHtml = `<div class="exp ok"><strong>Финальный ответ:</strong> 37⁻¹ mod 100 = <strong>73</strong>. Обрати внимание, что отрицательный коэффициент Безу x = −27 мы перевели в стандартный класс {0, …, 99} прибавлением модуля m = 100.</div>`;
+    }
+  }
+
+  return `
+    <div class="step-bar">${pills}</div>
+    ${topBox}
+    ${extraHtml}
+    ${renderEuclidTable(visibleRow, hlRow)}
+    ${expHtml}
+  `;
+}
+
+function renderEulerSvg(a, revealedCount) {
+  const isCop = gcd(a, 12) === 1;
+  const targets = isCop ? Z12_STAR : [2, 10, 6, 0];
+  const leftY = [34, 84, 134, 184];
+  const rightY = [34, 84, 134, 184];
+
+  let arrows = '';
+  for (let i = 0; i < revealedCount; i++) {
+    const r = Z12_STAR[i];
+    const img = (a * r) % 12;
+    const tIdx = targets.indexOf(img);
+    const y1 = leftY[i];
+    const y2 = rightY[tIdx >= 0 ? tIdx : 0];
+    const isLatest = i === revealedCount - 1;
+    const col = !isCop ? '#fb7185' : (isLatest ? '#fbbf24' : '#38bdf8');
+    const sw = isLatest ? 3 : 2;
+    arrows += `<line x1="150" y1="${y1}" x2="386" y2="${y2}" stroke="${col}" stroke-width="${sw}" marker-end="url(#arr${!isCop ? 'R' : (isLatest ? 'Y' : 'A')})" />`;
+    const mx = 268;
+    const my = (y1 + y2) / 2 - 7;
+    arrows += `<text x="${mx}" y="${my}" fill="${col}" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">${a}·${r}=${a * r}≡${img}</text>`;
+  }
+
+  let leftNodes = Z12_STAR.map((r, i) => {
+    const active = i === revealedCount - 1;
+    return `<g>
+      <rect x="64" y="${leftY[i] - 18}" width="84" height="36" rx="8" fill="${active ? '#0c4a6e' : '#131e33'}" stroke="${active ? '#38bdf8' : '#34d399'}" stroke-width="${active ? 2.5 : 1.5}"/>
+      <text x="106" y="${leftY[i] + 5}" fill="#f8fafc" font-weight="700" font-size="15" font-family="ui-monospace, monospace" text-anchor="middle">r${i + 1} = ${r}</text>
+    </g>`;
+  }).join('');
+
+  const hitCounts = {};
+  for (let i = 0; i < revealedCount; i++) {
+    const img = (a * Z12_STAR[i]) % 12;
+    hitCounts[img] = (hitCounts[img] || 0) + 1;
+  }
+
+  let rightNodes = targets.map((val, i) => {
+    const cnt = hitCounts[val] || 0;
+    const fill = cnt === 0 ? '#131e33' : (cnt === 1 && isCop ? '#064e3b' : '#4c0519');
+    const stroke = cnt === 0 ? '#334155' : (cnt === 1 && isCop ? '#34d399' : '#fb7185');
+    return `<g>
+      <rect x="392" y="${rightY[i] - 18}" width="110" height="36" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${cnt > 0 ? 2 : 1.2}"/>
+      <text x="447" y="${rightY[i] + 5}" fill="#f8fafc" font-weight="700" font-size="15" font-family="ui-monospace, monospace" text-anchor="middle">${val}${cnt > 1 ? ` (×${cnt}!)` : ''}</text>
+    </g>`;
+  }).join('');
+
+  return `<div class="svg-wrap">
+    <svg viewBox="0 0 560 220" width="100%" style="max-width:620px;display:block;margin:0 auto">
+      <defs>
+        <marker id="arrA" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8"/></marker>
+        <marker id="arrY" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#fbbf24"/></marker>
+        <marker id="arrR" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#fb7185"/></marker>
+      </defs>
+      <text x="106" y="13" fill="#94a3b8" font-size="12" text-anchor="middle">Исходная ℤ₁₂*</text>
+      <text x="268" y="13" fill="${isCop ? '#38bdf8' : '#fb7185'}" font-size="12" font-weight="700" text-anchor="middle">f(r) = (${a}·r) mod 12</text>
+      <text x="447" y="13" fill="#94a3b8" font-size="12" text-anchor="middle">${isCop ? 'Образ в ℤ₁₂* (биекция)' : 'Образ в ℤ₁₂ (НЕ биекция!)'}</text>
+      ${arrows}
+      ${leftNodes}
+      ${rightNodes}
+    </svg>
+  </div>`;
+}
+
+function renderTab1() {
+  const pills = EULER_PILLS.map((lbl, i) => {
+    const cls = i === step1 ? 'active' : (i < step1 ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  const isCop = gcd(multA, 12) === 1;
+  const aSelector = `
+    <div class="sub-ctrl">
+      <span style="color:var(--m);font-size:0.86rem">Множитель a:</span>
+      ${[5, 7, 11, 1].map(v => `<button class="chip-btn ${multA === v ? 'on' : ''}" onclick="setMultA(${v})">a = ${v} (НОД=1)</button>`).join('')}
+      <button class="chip-btn warn ${multA === 2 ? 'on' : ''}" onclick="setMultA(2)">Контрпример a = 2 (НОД=2)</button>
+    </div>`;
+
+  let body = '';
+  if (step1 === 0) {
+    let cells = '';
+    for (let x = 0; x < 12; x++) {
+      const g = gcd(x, 12);
+      const cop = g === 1;
+      cells += `<div class="zcell ${cop ? 'coprime' : 'noncop'}">
+        <div><strong>${x}</strong></div>
+        <div class="gcd">gcd=${g}</div>
+      </div>`;
+    }
+    body = `
+      <div class="math-box">
+        <div class="eq-big">Отбор приведённой системы вычетов ℤ₁₂* (числа r ∈ {0, …, 11} с gcd(r, 12) = 1)</div>
+        <div>ℤ₁₂* = <span class="hl-g">{1, 5, 7, 11}</span> &nbsp;⇒&nbsp; <span class="hl-a">φ(12) = 4</span></div>
+      </div>
+      <div class="z12-grid">${cells}</div>
+      <div class="exp"><strong>Шаг 1:</strong> Из 12 вычетов ровно 4 взаимно просты с 12: это 1, 5, 7 и 11. Именно на этом множестве ℤ₁₂* умножение на любое a с gcd(a, 12) = 1 задаёт перестановку (биекцию).</div>`;
+  } else if (step1 >= 1 && step1 <= 4) {
+    const idx = step1 - 1;
+    const r = Z12_STAR[idx];
+    const prod = multA * r;
+    const rem = prod % 12;
+    const imgs = Z12_STAR.slice(0, step1).map(x => (multA * x) % 12);
+    body = `
+      <div class="math-box">
+        <div class="eq-big">Умножаем элемент r<sub>${step1}</sub> = ${r} на a = ${multA}: &nbsp;
+          <span class="hl-y">${multA} · ${r} = ${prod} ≡ ${rem} (mod 12)</span></div>
+        <div>Уже полученные образы: <span class="${isCop ? 'hl-g' : 'hl-r'}">{${imgs.join(', ')}}</span></div>
+      </div>
+      ${renderEulerSvg(multA, step1)}
+      <div class="exp ${isCop ? '' : 'warn'}">
+        ${isCop
+          ? `<strong>Шаг ${step1 + 1}:</strong> Так как gcd(${multA}, 12) = 1 и gcd(${r}, 12) = 1, образ ${rem} снова лежит в ℤ₁₂* и не совпадает с предыдущими образами (по закону сокращения).`
+          : `<strong>Контрпример (a = 2):</strong> gcd(2, 12) = 2 ≠ 1! Образ ${rem} вообще не лежит в ℤ₁₂*, а при r₃ = 7 и r₄ = 11 возникают коллизии (2·7 ≡ 2·1 и 2·11 ≡ 2·5 mod 12). Инъективность сломана!`}
+      </div>`;
+  } else if (step1 === 5) {
+    const imgs = Z12_STAR.map(x => (multA * x) % 12);
+    const P = 1 * 5 * 7 * 11;
+    body = `
+      <div class="math-box">
+        <div class="eq-big">Перемножаем все 4 образа по модулю 12:</div>
+        ${isCop
+          ? `<div>({${Z12_STAR.join(', ')}}) &nbsp;──×${multA}──▶&nbsp; <span class="hl-g">{${imgs.join(', ')}}</span> — ровно то же множество в другом порядке!</div>
+             <div style="margin-top:6px">(${multA}·1)·(${multA}·5)·(${multA}·7)·(${multA}·11) ≡ ${imgs.join('·')} (mod 12)</div>
+             <div class="eq-big"><span class="hl-a">${multA}⁴</span> · (1·5·7·11) ≡ 1·5·7·11 (mod 12) &nbsp;⇔&nbsp; <span class="hl-a">${multA}⁴</span> · <span class="hl-y">${P}</span> ≡ <span class="hl-y">${P}</span> (mod 12)</div>`
+          : `<div class="hl-r">Для a = 2 множество образов {2, 10, 2, 10} ≠ {1, 5, 7, 11}!</div>
+             <div>Произведение образов 2·10·2·10 = 400 ≡ 4 ≠ 1 ≡ 385 (mod 12) — шаг доказательства теоремы Эйлера НЕ применим!</div>`}
+      </div>
+      ${renderEulerSvg(multA, 4)}
+      <div class="exp ${isCop ? '' : 'warn'}">
+        ${isCop
+          ? `<strong>Шаг 6 (Перестановка → равенство произведений):</strong> Поскольку отображение r ↦ (${multA}·r) mod 12 — биекция конечного множества ℤ₁₂* на себя, произведение всех образов равно произведению всех исходных элементов P = 1·5·7·11 = 385.`
+          : `<strong>Почему условие gcd(a, m) = 1 незаменимо:</strong> без него умножение не является биекцией на ℤ₁₂*, и мы не можем приравнять произведение образов к P.`}
+      </div>`;
+  } else {
+    const powVal = Math.pow(multA, 4);
+    const rem = powVal % 12;
+    const q = Math.floor(powVal / 12);
+    body = `
+      <div class="math-box">
+        ${isCop
+          ? `<div class="eq-big">Сокращаем <span class="hl-a">${multA}⁴</span> · 385 ≡ 1 · 385 (mod 12) на P = 385:</div>
+             <div>Так как gcd(1, 12) = gcd(5, 12) = gcd(7, 12) = gcd(11, 12) = 1, имеем <span class="hl-g">gcd(385, 12) = 1</span>.</div>
+             <div class="eq-big" style="margin-top:8px"><span class="hl-g">${multA}<sup>φ(12)</sup> = ${multA}⁴ ≡ 1 (mod 12)</span></div>
+             <div>Прямая проверка: ${multA}⁴ = ${powVal} = ${q}·12 + <span class="hl-g">${rem}</span> ≡ 1 (mod 12) ✓</div>`
+          : `<div class="eq-big hl-r">Для a = 2 теорема Эйлера НЕ верна:</div>
+             <div>2<sup>φ(12)</sup> = 2⁴ = 16 = 1·12 + <span class="hl-r">4</span> ≢ 1 (mod 12) ✗</div>`}
+      </div>
+      <div class="grid">
+        <div class="box"><div class="k">Модуль и функция Эйлера</div><div class="v">m = 12, φ(12) = 4</div></div>
+        <div class="box"><div class="k">Произведение ПриСВ</div><div class="v">P = 1·5·7·11 = 385 (≡ 1 mod 12)</div></div>
+        <div class="box"><div class="k">Степень a⁴</div><div class="v ${isCop ? 'hl-g' : 'hl-r'}">${multA}⁴ = ${powVal} ≡ ${rem} (mod 12)</div></div>
+        <div class="box"><div class="k">Статус условия gcd(a, 12)=1</div><div class="v ${isCop ? 'hl-g' : 'hl-r'}">${isCop ? 'Выполнено ✓' : 'Нарушено (gcd = 2) ✗'}</div></div>
+      </div>
+      <div class="exp ${isCop ? 'ok' : 'warn'}">
+        ${isCop
+          ? `<strong>Доказано!</strong> Именно два свойства — <em>биекция на ℤ<sub>m</sub>*</em> и <em>взаимная простота произведения P с модулем m</em> — дают теорему Эйлера a<sup>φ(m)</sup> ≡ 1 (mod m) для любого m ∈ ℕ.`
+          : `<strong>Урок на экзамен:</strong> никогда не применяй a<sup>φ(m)</sup> ≡ 1 (mod m), не проверив предварительно gcd(a, m) = 1!`}
+      </div>`;
+  }
+
+  return `<div class="step-bar">${pills}</div>${aSelector}${body}`;
+}
+
+function render() {
+  document.getElementById('tab0').className = 'tab' + (tab === 0 ? ' on' : '');
+  document.getElementById('tab1').className = 'tab' + (tab === 1 ? ' on' : '');
+  const s = curStep(), mx = maxStep();
+  document.getElementById('b0').disabled = s === 0;
+  document.getElementById('bp').disabled = s === 0;
+  document.getElementById('bn').disabled = s === mx;
+  document.getElementById('bl').disabled = s === mx;
+  document.getElementById('pr').textContent = `Шаг ${s + 1} / ${mx + 1}`;
+  document.getElementById('main').innerHTML = tab === 0 ? renderTab0() : renderTab1();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+  if (e.key === 'ArrowRight') go(curStep() + 1);
+  if (e.key === 'ArrowLeft') go(curStep() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

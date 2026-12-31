@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>20. Ориентированные графы, КСС, конденсат и топологическая сортировка</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .subtabs {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .subtab {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .subtab { padding: 5px 12px; font-size: 0.84rem; background: var(--panel2); }
+  .tab:hover, button.c:hover:not(:disabled), .subtab:hover { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  .subtab.on { background: #065f46; border-color: var(--g); color: #ecfdf5; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .explain {
+    background: #131c31;
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 14px;
+    font-size: 0.94rem;
+  }
+  .explain.ok { border-left-color: var(--g); }
+  .explain.err { border-left-color: var(--r); }
+  .explain.warn { border-left-color: var(--y); }
+  .explain h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .grid { display: grid; grid-template-columns: 1.38fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 0.96rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 0.76rem;
+    font-family: ui-monospace, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid var(--b);
+    color: var(--m);
+  }
+  .badge.ok { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .badge.info { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .badge.warn { background: #451a03; border-color: var(--y); color: #fef3c7; }
+  .badge.err { background: #4c0519; border-color: var(--r); color: #ffe4e6; }
+  .mono { font-family: ui-monospace, monospace; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.82rem; color: var(--m); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 6px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid #1e293b; text-align: center; }
+  th { color: var(--m); font-weight: 600; }
+  .mat td, .mat th { border: 1px solid #1e293b; padding: 4px 6px; font-family: ui-monospace, monospace; }
+  .mat .one { background: #064e3b; color: #6ee7b7; font-weight: 700; }
+  .mat .diag { background: #1e293b; color: #64748b; }
+  .mat .low { color: #475569; }
+  .mat .bad { background: #4c0519; color: #fda4af; font-weight: 700; }
+  .order-strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .ord-chip {
+    padding: 4px 10px; border-radius: 6px; font-family: ui-monospace, monospace; font-weight: 700;
+    background: #064e3b; border: 1px solid var(--g); color: #d1fae5; font-size: 0.86rem;
+  }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Билет 20 · Ориентированные графы, КСС, конденсат и топологическая сортировка</h1>
+  <p class="sub">Интерактивный разбор: разложение 8-вершинного орграфа на 4 КСС и сжатие в DAG + топосорт Кана со строго верхнетреугольной матрицей смежности. Управление: кнопки или <span class="mono">← / →</span>.</p>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="scc">1. КСС и конденсат орграфа</button>
+    <button class="tab" data-tab="topo">2. Топологическая сортировка DAG и цикл</button>
+  </div>
+
+  <div class="subtabs" id="subtabs"></div>
+
+  <div class="ctrl">
+    <button class="c" id="btnFirst">⏮ В начало</button>
+    <button class="c" id="btnPrev">← Назад</button>
+    <button class="c" id="btnNext">Вперёд →</button>
+    <button class="c" id="btnLast">В конец ⏭</button>
+    <span class="prog" id="prog"></span>
+  </div>
+
+  <div class="card">
+    <div class="step-bar" id="stepBar"></div>
+    <div class="explain" id="explain"></div>
+    <div class="grid">
+      <div class="box">
+        <h3 id="svgTitle">Граф <span class="badge" id="svgBadge"></span></h3>
+        <div id="svgHost"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="box">
+        <h3 id="infoTitle">Анализ <span class="badge" id="infoBadge"></span></h3>
+        <div id="infoHost"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATE = {
+  tab: 'scc',
+  sub: { scc: 'main', topo: 'dag' },
+  step: { 'scc:main': 0, 'topo:dag': 0, 'topo:cycle': 0 }
+};
+
+/* ================= TAB 1: SCC & CONDENSATE ================= */
+const SCC_NODES = [
+  { id: 1, x: 75,  y: 165, scc: 'C1' },
+  { id: 2, x: 205, y: 72,  scc: 'C2' },
+  { id: 3, x: 300, y: 120, scc: 'C2' },
+  { id: 4, x: 215, y: 185, scc: 'C2' },
+  { id: 5, x: 265, y: 270, scc: 'C3' },
+  { id: 6, x: 390, y: 270, scc: 'C3' },
+  { id: 7, x: 475, y: 135, scc: 'C4' },
+  { id: 8, x: 545, y: 225, scc: 'C4' }
+];
+const SCC_EDGES = [
+  [1,2],[1,5],
+  [2,3],[3,4],[4,2],
+  [3,5],[4,7],
+  [5,6],[6,5],
+  [6,7],[6,8],
+  [7,8],[8,7]
+];
+const SCC_COLORS = {
+  C1: { fill: '#0c4a6e', stroke: '#38bdf8', bg: 'rgba(56,189,248,0.12)', label: 'C₁ = {1}' },
+  C2: { fill: '#064e3b', stroke: '#34d399', bg: 'rgba(52,211,153,0.12)', label: 'C₂ = {2,3,4}' },
+  C3: { fill: '#451a03', stroke: '#fbbf24', bg: 'rgba(251,191,36,0.12)', label: 'C₃ = {5,6}' },
+  C4: { fill: '#3b0764', stroke: '#a78bfa', bg: 'rgba(167,139,250,0.14)', label: 'C₄ = {7,8}' }
+};
+const SCC_STEPS = [
+  {
+    pill: 'Исходный орграф',
+    title: 'Орграф G на 8 вершинах и 13 дугах + баланс степеней',
+    desc: 'Проверьте справа аналог леммы о рукопожатиях: сумма входящих степеней равна сумме исходящих степеней и равна |E| = 13. Вершина 1 — источник (indeg = 0). Разложим G на компоненты сильной связности (КСС).',
+    kind: '', revealed: [], condensed: false
+  },
+  {
+    pill: 'C₁ = {1}',
+    title: 'Шаг 1: КСС C₁ = {1} (размер 1)',
+    desc: 'У вершины 1 входящая степень indeg(1) = 0: вернуться в 1 из другой вершины невозможно. Поэтому класс взаимной достижимости вершины 1 состоит из неё самой: C₁ = {1}.',
+    kind: '', revealed: ['C1'], condensed: false
+  },
+  {
+    pill: 'C₂ = {2,3,4}',
+    title: 'Шаг 2: КСС C₂ = {2, 3, 4} (размер 3)',
+    desc: 'Ориентированный цикл 2 → 3 → 4 → 2 связывает вершины 2, 3 и 4 взаимной достижимостью! Наружу ведут дуги 3 → 5 и 4 → 7, но вернуться из {5,6,7,8} обратно в {2,3,4} нельзя.',
+    kind: '', revealed: ['C1','C2'], condensed: false
+  },
+  {
+    pill: 'C₃ = {5,6}',
+    title: 'Шаг 3: КСС C₃ = {5, 6} (размер 2)',
+    desc: 'Пара встречных дуг 5 → 6 и 6 → 5 образует ориентированный цикл длины 2, поэтому 5 ↔ 6. Выйти из C₃ можно в вершины 7 и 8, но обратных путей нет.',
+    kind: '', revealed: ['C1','C2','C3'], condensed: false
+  },
+  {
+    pill: 'C₄ = {7,8}',
+    title: 'Шаг 4: КСС C₄ = {7, 8} (размер 2) — полное разбиение V',
+    desc: 'Пара встречных дуг 7 ↔ 8 образует четвёртую КСС — «ловушку» без исходящих дуг наружу (сток конденсата). Все 8 вершин разбиты на 4 непересекающиеся КСС размеров 1, 3, 2, 2.',
+    kind: 'ok', revealed: ['C1','C2','C3','C4'], condensed: false
+  },
+  {
+    pill: 'Конденсат Gˢᶜᶜ',
+    title: 'Шаг 5: сжатие в ациклический конденсат Gˢᶜᶜ (DAG!)',
+    desc: 'Каждая КСС сжимается в одну супервершину. Внутренние циклы исчезают, а две дуги (6,7) и (6,8) склеиваются в ОДНУ дугу C₃ → C₄ (конденсат — простой орграф без петель и кратных дуг!). Конденсат ацикличен: топопорядок (C₁, C₂, C₃, C₄).',
+    kind: 'ok', revealed: ['C1','C2','C3','C4'], condensed: true
+  }
+];
+
+/* ================= TAB 2: TOPOSORT DAG & CYCLE ================= */
+const TOPO_NODES = [
+  { id: 'A', x: 95,  y: 95  },
+  { id: 'B', x: 95,  y: 225 },
+  { id: 'C', x: 275, y: 75  },
+  { id: 'D', x: 275, y: 165 },
+  { id: 'E', x: 275, y: 255 },
+  { id: 'F', x: 465, y: 165 }
+];
+const DAG_EDGES = [['A','C'],['A','D'],['B','D'],['B','E'],['C','F'],['D','F'],['E','F']];
+const CYC_EDGES = [['A','C'],['A','D'],['B','D'],['B','E'],['C','F'],['F','D'],['D','C'],['E','F']];
+
+const TOPO_DATA = {
+  dag: {
+    label: 'Ациклический орграф (DAG, 6 вершин)',
+    edges: DAG_EDGES,
+    steps: [
+      { pill: 'Старт', title: 'Исходный DAG: вычисляем входящие степени indeg', desc: 'Источники (indeg = 0): вершины A и B. В конечном непустом DAG всегда есть источник (и сток). Помещаем A и B в очередь Q = [A, B].', kind: '', removed: [], active: null, linear: false, cycleNodes: [] },
+      { pill: 'Удаляем A (#1)', title: 'Шаг 1: извлекаем источник A → номер 1', desc: 'Присваиваем f(A) = 1, удаляем дуги (A, C) и (A, D). Степень indeg(C) падает с 1 до 0 (C становится новым источником!), indeg(D) падает с 2 до 1.', kind: '', removed: ['A'], active: 'A', linear: false, cycleNodes: [] },
+      { pill: 'Удаляем B (#2)', title: 'Шаг 2: извлекаем источник B → номер 2', desc: 'Присваиваем f(B) = 2, удаляем дуги (B, D) и (B, E). Теперь indeg(D) = 0 и indeg(E) = 0 — обе вершины попадают в очередь источников Q = [C, D, E].', kind: '', removed: ['A','B'], active: 'B', linear: false, cycleNodes: [] },
+      { pill: 'Удаляем C (#3)', title: 'Шаг 3: извлекаем источник C → номер 3', desc: 'Присваиваем f(C) = 3, удаляем (C, F). Степень indeg(F) падает с 3 до 2.', kind: '', removed: ['A','B','C'], active: 'C', linear: false, cycleNodes: [] },
+      { pill: 'Удаляем D (#4)', title: 'Шаг 4: извлекаем источник D → номер 4', desc: 'Присваиваем f(D) = 4, удаляем (D, F). Степень indeg(F) падает с 2 до 1.', kind: '', removed: ['A','B','C','D'], active: 'D', linear: false, cycleNodes: [] },
+      { pill: 'Удаляем E (#5)', title: 'Шаг 5: извлекаем источник E → номер 5', desc: 'Присваиваем f(E) = 5, удаляем (E, F). Степень indeg(F) становится 0 — F попадает в очередь!', kind: '', removed: ['A','B','C','D','E'], active: 'E', linear: false, cycleNodes: [] },
+      { pill: 'Удаляем F (#6)', title: 'Шаг 6: извлекаем сток F → номер 6', desc: 'Все 6 вершин пронумерованы: (A, B, C, D, E, F). Алгоритм Кана подтвердил: граф ацикличен!', kind: 'ok', removed: ['A','B','C','D','E','F'], active: 'F', linear: false, cycleNodes: [] },
+      { pill: 'Линейная укладка + A', title: 'Итог: все дуги слева направо, матрица A строго верхнетреугольна!', desc: 'Выстроим вершины в порядке (A, B, C, D, E, F): каждая из 7 дуг идёт строго вправо (f(u) < f(v)), а справа в матрице смежности все единицы лежат строго выше главной диагонали (и A⁶ = 0)!', kind: 'ok', removed: ['A','B','C','D','E','F'], active: null, linear: true, cycleNodes: [] }
+    ]
+  },
+  cycle: {
+    label: 'Орграф с циклом C → F → D → C (тупик)',
+    edges: CYC_EDGES,
+    steps: [
+      { pill: 'Старт (с циклом)', title: 'Заменили (D, F) на дуги (F, D) и (D, C)', desc: 'Образовался ориентированный цикл C → F → D → C. При этом в графе ВСЁ ЕЩЁ есть источники A и B (indeg = 0)! Посмотрим, как алгоритм Кана поймает цикл.', kind: 'warn', removed: [], active: null, linear: false, cycleNodes: [] },
+      { pill: 'Удаляем A, B', title: 'Шаг 1: удаляем источники A (#1) и B (#2)', desc: 'После удаления A и B: indeg(C) падает 2→1 (остаётся от D), indeg(D) падает 3→1 (остаётся от F), а indeg(E) падает 1→0 (E становится источником!).', kind: '', removed: ['A','B'], active: 'B', linear: false, cycleNodes: [] },
+      { pill: 'Удаляем E', title: 'Шаг 2: удаляем источник E (#3)', desc: 'Удаляем дугу (E, F): степень indeg(F) падает 2→1 (остаётся входящая дуга от C). Новых вершин с indeg = 0 НЕ появилось!', kind: 'warn', removed: ['A','B','E'], active: 'E', linear: false, cycleNodes: [] },
+      { pill: 'ТУПИК: цикл!', title: 'Итог: очередь пуста, но остались 3 вершины {C, D, F}!', desc: 'В оставшемся индуцированном подграфе G[{C, D, F}] у КАЖДОЙ вершины indeg = 1 ≥ 1 и outdeg = 1 ≥ 1 — нет ни источника, ни стока! По критерию ацикличности граф содержит цикл (C → F → D → C) и топосорта не существует.', kind: 'err', removed: ['A','B','E'], active: null, linear: false, cycleNodes: ['C','D','F'] }
+    ]
+  }
+};
+
+function currentKey() { return `${STATE.tab}:${STATE.sub[STATE.tab]}`; }
+function currentSteps() { return STATE.tab === 'scc' ? SCC_STEPS : TOPO_DATA[STATE.sub.topo].steps; }
+
+function arrowDefs() {
+  const cols = [
+    ['arr-gray', '#64748b'],
+    ['arr-blue', '#38bdf8'],
+    ['arr-green', '#34d399'],
+    ['arr-amber', '#fbbf24'],
+    ['arr-red', '#fb7185'],
+    ['arr-purple', '#a78bfa'],
+    ['arr-dim', '#334155']
+  ];
+  return `<defs>${cols.map(([id, c]) =>
+    `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+       <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="${c}"/>
+     </marker>`
+  ).join('')}</defs>`;
+}
+
+function drawDirectedEdge(ax, ay, bx, by, r, curve, stroke, sw, markerId, dash = '') {
+  const dx = bx - ax, dy = by - ay;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist, uy = dy / dist;
+  if (Math.abs(curve) < 0.01) {
+    const x1 = ax + ux * r, y1 = ay + uy * r;
+    const x2 = bx - ux * (r + 3), y2 = by - uy * (r + 3);
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" ${dash} marker-end="url(#${markerId})"/>`;
+  }
+  const mx = (ax + bx) / 2 - uy * curve;
+  const my = (ay + by) / 2 + ux * curve;
+  // Approximate trimmed endpoints toward control point
+  const d1 = Math.hypot(mx - ax, my - ay) || 1;
+  const d2 = Math.hypot(bx - mx, by - my) || 1;
+  const x1 = ax + (mx - ax) / d1 * r, y1 = ay + (my - ay) / d1 * r;
+  const x2 = bx - (bx - mx) / d2 * (r + 3), y2 = by - (by - my) / d2 * (r + 3);
+  return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${dash} marker-end="url(#${markerId})"/>`;
+}
+
+function renderSCCSvg(st) {
+  if (st.condensed) {
+    const cNodes = [
+      { id: 'C1', x: 90,  y: 170, lbl: 'C₁', sub: '{1}' },
+      { id: 'C2', x: 240, y: 95,  lbl: 'C₂', sub: '{2,3,4}' },
+      { id: 'C3', x: 350, y: 245, lbl: 'C₃', sub: '{5,6}' },
+      { id: 'C4', x: 505, y: 170, lbl: 'C₄', sub: '{7,8}' }
+    ];
+    const byId = Object.fromEntries(cNodes.map(n => [n.id, n]));
+    const cEdges = [
+      ['C1','C2','(1,2)'],
+      ['C1','C3','(1,5)'],
+      ['C2','C3','(3,5)'],
+      ['C2','C4','(4,7)'],
+      ['C3','C4','(6,7),(6,8)']
+    ];
+    let svg = `<svg viewBox="0 0 600 340">${arrowDefs()}`;
+    svg += `<text x="300" y="28" text-anchor="middle" fill="#34d399" font-weight="700" font-size="14">Конденсат Gˢᶜᶜ — ациклический орграф (DAG), 4 супервершины, 5 дуг</text>`;
+    cEdges.forEach(([u, v, note]) => {
+      const a = byId[u], b = byId[v];
+      svg += drawDirectedEdge(a.x, a.y, b.x, b.y, 38, 0, '#38bdf8', 3, 'arr-blue');
+      const lx = (a.x + b.x) / 2, ly = (a.y + b.y) / 2 - 8;
+      svg += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="ui-monospace, monospace">${note}</text>`;
+    });
+    cNodes.forEach((n, i) => {
+      const col = SCC_COLORS[n.id];
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="36" fill="${col.fill}" stroke="${col.stroke}" stroke-width="3.2"/>`;
+      svg += `<text x="${n.x}" y="${n.y - 2}" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="16">${n.lbl}</text>`;
+      svg += `<text x="${n.x}" y="${n.y + 16}" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-family="ui-monospace, monospace">${n.sub}</text>`;
+      svg += `<text x="${n.x}" y="${n.y + 54}" text-anchor="middle" fill="${col.stroke}" font-size="12" font-weight="700">топо №${i + 1}</text>`;
+    });
+    svg += `</svg>`;
+    return svg;
+  }
+
+  const byId = Object.fromEntries(SCC_NODES.map(n => [n.id, n]));
+  const rev = new Set(st.revealed);
+  let svg = `<svg viewBox="0 0 600 340">${arrowDefs()}`;
+
+  // Draw cluster halos for revealed SCCs
+  const boxes = {
+    C1: { x: 40,  y: 125, w: 70,  h: 80  },
+    C2: { x: 165, y: 36,  w: 175, h: 185 },
+    C3: { x: 228, y: 232, w: 200, h: 76  },
+    C4: { x: 438, y: 96,  w: 145, h: 168 }
+  };
+  ['C1','C2','C3','C4'].forEach(cid => {
+    if (!rev.has(cid)) return;
+    const b = boxes[cid], c = SCC_COLORS[cid];
+    svg += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="16" fill="${c.bg}" stroke="${c.stroke}" stroke-width="2" stroke-dasharray="6 4"/>`;
+    svg += `<text x="${b.x + 8}" y="${b.y + 17}" fill="${c.stroke}" font-size="12" font-weight="700">${c.label}</text>`;
+  });
+
+  // Edges
+  const hasPair = (u, v) => SCC_EDGES.some(([a, b]) => a === v && b === u);
+  SCC_EDGES.forEach(([u, v]) => {
+    const a = byId[u], b = byId[v];
+    const sameScc = a.scc === b.scc;
+    const curve = hasPair(u, v) ? 20 : 0;
+    let stroke = '#64748b', marker = 'arr-gray', sw = 2.4;
+    if (sameScc && rev.has(a.scc)) {
+      stroke = SCC_COLORS[a.scc].stroke;
+      marker = a.scc === 'C2' ? 'arr-green' : (a.scc === 'C3' ? 'arr-amber' : 'arr-purple');
+      sw = 3.2;
+    } else if (!sameScc && rev.size === 4) {
+      stroke = '#38bdf8'; marker = 'arr-blue'; sw = 2.2;
+    }
+    svg += drawDirectedEdge(a.x, a.y, b.x, b.y, 21, curve, stroke, sw, marker);
+  });
+
+  // Nodes
+  SCC_NODES.forEach(n => {
+    const isRev = rev.has(n.scc);
+    const col = isRev ? SCC_COLORS[n.scc] : { fill: '#1e293b', stroke: '#64748b' };
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="20" fill="${col.fill}" stroke="${col.stroke}" stroke-width="3"/>`;
+    svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="15">${n.id}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderSCCInfo(st) {
+  const indeg = {}, outdeg = {};
+  SCC_NODES.forEach(n => { indeg[n.id] = 0; outdeg[n.id] = 0; });
+  SCC_EDGES.forEach(([u, v]) => { outdeg[u]++; indeg[v]++; });
+  const sumIn = Object.values(indeg).reduce((a, b) => a + b, 0);
+  const sumOut = Object.values(outdeg).reduce((a, b) => a + b, 0);
+
+  let html = `<div style="margin-bottom:8px;"><strong>Проверка степеней:</strong> <span class="badge ok">Σ indeg = ${sumIn} = Σ outdeg = ${sumOut} = |E|</span></div>`;
+  html += `<table><thead><tr><th>v</th><th>indeg(v)</th><th>outdeg(v)</th><th>КСС</th></tr></thead><tbody>`;
+  SCC_NODES.forEach(n => {
+    const rev = st.revealed.includes(n.scc);
+    const sccTag = rev ? `<span style="color:${SCC_COLORS[n.scc].stroke};font-weight:700">${SCC_COLORS[n.scc].label}</span>` : '—';
+    const role = indeg[n.id] === 0 ? ' (ист.)' : '';
+    html += `<tr><td class="mono"><strong>${n.id}</strong>${role}</td><td class="mono">${indeg[n.id]}</td><td class="mono">${outdeg[n.id]}</td><td>${sccTag}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  if (st.condensed) {
+    html += `<div style="margin-top:10px;" class="explain ok"><strong>Топопорядок конденсата:</strong> <span class="mono">C₁ → C₂ → C₃ → C₄</span>.<br>Суммарно 4 супервершины, 5 дуг, 0 циклов.</div>`;
+  }
+  return html;
+}
+
+function renderTopoSvg(data, st) {
+  const rem = new Set(st.removed);
+  const cyc = new Set(st.cycleNodes);
+  let svg = `<svg viewBox="0 0 580 320">${arrowDefs()}`;
+
+  if (st.linear) {
+    const order = ['A','B','C','D','E','F'];
+    const pos = {};
+    order.forEach((id, i) => { pos[id] = { x: 55 + i * 94, y: 225 }; });
+    svg += `<text x="290" y="28" text-anchor="middle" fill="#34d399" font-weight="700" font-size="14">Топологическая укладка: все 7 дуг идут строго слева направо!</text>`;
+    data.edges.forEach(([u, v]) => {
+      const a = pos[u], b = pos[v];
+      const span = order.indexOf(v) - order.indexOf(u);
+      const curve = -(26 + span * 26);
+      svg += drawDirectedEdge(a.x, a.y, b.x, b.y, 21, curve, '#34d399', 2.8, 'arr-green');
+    });
+    order.forEach((id, i) => {
+      const p = pos[id];
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="21" fill="#064e3b" stroke="#34d399" stroke-width="3"/>`;
+      svg += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="15">${id}</text>`;
+      svg += `<text x="${p.x}" y="${p.y + 42}" text-anchor="middle" fill="#38bdf8" font-weight="700" font-size="12" font-family="ui-monospace, monospace">f(${id})=${i+1}</text>`;
+    });
+    svg += `</svg>`;
+    return svg;
+  }
+
+  const byId = Object.fromEntries(TOPO_NODES.map(n => [n.id, n]));
+  const curIndeg = {};
+  TOPO_NODES.forEach(n => { curIndeg[n.id] = 0; });
+  data.edges.forEach(([u, v]) => { if (!rem.has(u) && !rem.has(v)) curIndeg[v]++; });
+
+  // Edges
+  data.edges.forEach(([u, v]) => {
+    const a = byId[u], b = byId[v];
+    const dead = rem.has(u) || rem.has(v);
+    const inCyc = cyc.has(u) && cyc.has(v);
+    let stroke = '#38bdf8', marker = 'arr-blue', sw = 2.6, dash = '';
+    if (dead) { stroke = '#334155'; marker = 'arr-dim'; sw = 1.8; dash = 'stroke-dasharray="4 4"'; }
+    else if (inCyc) { stroke = '#fb7185'; marker = 'arr-red'; sw = 4; }
+    const curve = (u === 'C' && v === 'F') || (u === 'F' && v === 'D') ? 16 : 0;
+    svg += drawDirectedEdge(a.x, a.y, b.x, b.y, 22, curve, stroke, sw, marker, dash);
+  });
+
+  // Nodes
+  TOPO_NODES.forEach(n => {
+    const isRem = rem.has(n.id);
+    const isCyc = cyc.has(n.id);
+    const isSrc = !isRem && curIndeg[n.id] === 0;
+    let fill = '#1e293b', stroke = '#64748b', text = '#f8fafc';
+    if (isRem) { fill = '#0f172a'; stroke = '#065f46'; text = '#6ee7b7'; }
+    else if (isCyc) { fill = '#4c0519'; stroke = '#fb7185'; text = '#ffe4e6'; }
+    else if (isSrc) { fill = '#0c4a6e'; stroke = '#38bdf8'; text = '#e0f2fe'; }
+
+    if (st.active === n.id) {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="30" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="4 3"/>`;
+    }
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="22" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="${text}" font-weight="700" font-size="16">${n.id}</text>`;
+    const badgeTxt = isRem
+      ? `№${st.removed.indexOf(n.id) + 1}`
+      : `in=${curIndeg[n.id]}`;
+    const badgeCol = isRem ? '#34d399' : (isCyc ? '#fb7185' : (isSrc ? '#38bdf8' : '#94a3b8'));
+    svg += `<text x="${n.x}" y="${n.y + 39}" text-anchor="middle" fill="${badgeCol}" font-size="12" font-weight="700" font-family="ui-monospace, monospace">${badgeTxt}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderTopoInfo(data, st) {
+  const rem = new Set(st.removed);
+  const curIn = {}, curOut = {};
+  TOPO_NODES.forEach(n => { curIn[n.id] = 0; curOut[n.id] = 0; });
+  data.edges.forEach(([u, v]) => {
+    if (!rem.has(u) && !rem.has(v)) { curOut[u]++; curIn[v]++; }
+  });
+  const ready = TOPO_NODES.map(n => n.id).filter(id => !rem.has(id) && curIn[id] === 0);
+
+  let html = `<div><strong>Порядок удаления (топосорт):</strong></div><div class="order-strip">`;
+  if (st.removed.length) {
+    st.removed.forEach((id, i) => { html += `<span class="ord-chip">${i+1}: ${id}</span>`; });
+  } else {
+    html += `<span style="color:var(--m);font-size:0.86rem;">пока пуст</span>`;
+  }
+  html += `</div>`;
+
+  if (!st.linear) {
+    html += `<div style="margin:6px 0 8px;"><strong>Очередь источников (<span class="mono">indeg = 0</span>):</strong> <span class="badge ${ready.length ? 'info' : (rem.size === 6 ? 'ok' : 'err')}">[${ready.join(', ') || 'пуста'}]</span></div>`;
+  }
+
+  // Adjacency matrix in order A..F
+  const order = ['A','B','C','D','E','F'];
+  const edgeSet = new Set(data.edges.map(([u, v]) => `${u}->${v}`));
+  html += `<div style="margin-top:8px;font-weight:700;font-size:0.86rem;">Матрица смежности A в порядке (A, B, C, D, E, F):</div>`;
+  html += `<table class="mat"><thead><tr><th></th>${order.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+  order.forEach((u, i) => {
+    html += `<tr><th>${u}</th>`;
+    order.forEach((v, j) => {
+      const val = edgeSet.has(`${u}->${v}`) ? 1 : 0;
+      let cls = '';
+      if (i === j) cls = 'diag';
+      else if (val === 1 && i < j) cls = 'one';
+      else if (val === 1 && i > j) cls = 'bad';
+      else if (i > j) cls = 'low';
+      html += `<td class="${cls}">${val}</td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table>`;
+  if (STATE.sub.topo === 'dag') {
+    html += `<div style="font-size:0.8rem;color:var(--g);margin-top:6px;">Все единицы лежат строго выше диагонали (i &lt; j) ⇒ матрица строго верхнетреугольна, A⁶ = 0!</div>`;
+  } else {
+    html += `<div style="font-size:0.8rem;color:var(--r);margin-top:6px;">Красные единицы ниже диагонали (D→C и F→D) создают цикл C→F→D→C — никакой перестановкой вершин матрицу не сделать строго верхнетреугольной!</div>`;
+  }
+  return html;
+}
+
+function renderSubtabs() {
+  const host = document.getElementById('subtabs');
+  host.innerHTML = '';
+  if (STATE.tab === 'scc') {
+    host.innerHTML = `<span class="badge info">Орграф на 8 вершинах, 13 дуг, 4 КСС (размеры 1, 3, 2, 2)</span>`;
+    return;
+  }
+  [['dag', TOPO_DATA.dag.label], ['cycle', TOPO_DATA.cycle.label]].forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.className = 'subtab' + (STATE.sub.topo === id ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => { STATE.sub.topo = id; render(); };
+    host.appendChild(b);
+  });
+}
+
+function render() {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === STATE.tab));
+  renderSubtabs();
+
+  const key = currentKey();
+  const steps = currentSteps();
+  const idx = STATE.step[key];
+  const st = steps[idx];
+
+  document.getElementById('prog').textContent = `Шаг ${idx + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = idx === 0;
+  document.getElementById('btnPrev').disabled = idx === 0;
+  document.getElementById('btnNext').disabled = idx === steps.length - 1;
+  document.getElementById('btnLast').disabled = idx === steps.length - 1;
+
+  const bar = document.getElementById('stepBar');
+  bar.innerHTML = '';
+  steps.forEach((s, i) => {
+    const p = document.createElement('button');
+    p.className = 'pill' + (i === idx ? ' active' : (i < idx ? ' done' : ''));
+    p.textContent = `${i + 1}. ${s.pill}`;
+    p.onclick = () => { STATE.step[key] = i; render(); };
+    bar.appendChild(p);
+  });
+
+  const ex = document.getElementById('explain');
+  ex.className = 'explain' + (st.kind ? ' ' + st.kind : '');
+  ex.innerHTML = `<h2>${st.title}</h2><div>${st.desc}</div>`;
+
+  if (STATE.tab === 'scc') {
+    document.getElementById('svgTitle').innerHTML = st.condensed
+      ? `Конденсат Gˢᶜᶜ <span class="badge ok">DAG (4 вершины, 5 дуг)</span>`
+      : `Орграф G и компоненты сильной связности <span class="badge info">8 вершин, 13 дуг</span>`;
+    document.getElementById('svgHost').innerHTML = renderSCCSvg(st);
+    document.getElementById('legend').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>C₁={1}</span>
+      <span><i class="dot" style="background:#34d399"></i>C₂={2,3,4}</span>
+      <span><i class="dot" style="background:#fbbf24"></i>C₃={5,6}</span>
+      <span><i class="dot" style="background:#a78bfa"></i>C₄={7,8}</span>`;
+    document.getElementById('infoTitle').innerHTML = `Степени вершин и разложение <span class="badge info">${st.pill}</span>`;
+    document.getElementById('infoHost').innerHTML = renderSCCInfo(st);
+  } else {
+    const data = TOPO_DATA[STATE.sub.topo];
+    document.getElementById('svgTitle').innerHTML = `Орграф (алгоритм Кана) <span class="badge ${st.kind || 'info'}">${st.pill}</span>`;
+    document.getElementById('svgHost').innerHTML = renderTopoSvg(data, st);
+    document.getElementById('legend').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Текущий источник (indeg = 0)</span>
+      <span><i class="dot" style="background:#34d399"></i>Удалённая / пронумерованная вершина</span>
+      <span><i class="dot" style="background:#fb7185"></i>Вершины и дуги цикла (indeg ≥ 1)</span>`;
+    document.getElementById('infoTitle').innerHTML = `Порядок и матрица смежности <span class="badge info">${st.removed.length} / 6</span>`;
+    document.getElementById('infoHost').innerHTML = renderTopoInfo(data, st);
+  }
+}
+
+document.querySelectorAll('.tab').forEach(b => {
+  b.onclick = () => { STATE.tab = b.dataset.tab; render(); };
+});
+document.getElementById('btnFirst').onclick = () => { STATE.step[currentKey()] = 0; render(); };
+document.getElementById('btnPrev').onclick = () => { const k = currentKey(); if (STATE.step[k] > 0) STATE.step[k]--; render(); };
+document.getElementById('btnNext').onclick = () => { const k = currentKey(); if (STATE.step[k] < currentSteps().length - 1) STATE.step[k]++; render(); };
+document.getElementById('btnLast').onclick = () => { STATE.step[currentKey()] = currentSteps().length - 1; render(); };
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') document.getElementById('btnPrev').click();
+  if (e.key === 'ArrowRight') document.getElementById('btnNext').click();
+});
+
+render();
+</script>
+</body>
+</html>

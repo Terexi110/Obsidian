@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21. Частичный порядок, диаграмма Хассе и линейное продолжение</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1160px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .subtabs {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .subtab {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .subtab { padding: 5px 12px; font-size: 0.84rem; background: var(--panel2); }
+  .tab:hover, button.c:hover:not(:disabled), .subtab:hover { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  .subtab.on { background: #065f46; border-color: var(--g); color: #ecfdf5; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-bar { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .explain {
+    background: #131c31;
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 14px;
+    font-size: 0.94rem;
+  }
+  .explain.ok { border-left-color: var(--g); }
+  .explain.warn { border-left-color: var(--y); }
+  .explain h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .grid { display: grid; grid-template-columns: 1.32fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 0.96rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 0.76rem;
+    font-family: ui-monospace, monospace;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid var(--b);
+    color: var(--m);
+  }
+  .badge.ok { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .badge.info { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .badge.warn { background: #451a03; border-color: var(--y); color: #fef3c7; }
+  .badge.err { background: #4c0519; border-color: var(--r); color: #ffe4e6; }
+  .mono { font-family: ui-monospace, monospace; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 0.82rem; color: var(--m); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
+  .chip {
+    padding: 5px 11px; border-radius: 7px; font-family: ui-monospace, monospace;
+    font-weight: 700; font-size: 0.86rem; border: 1px solid var(--b); background: #1e293b; color: var(--t);
+  }
+  .chip.min { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; cursor: pointer; }
+  .chip.min:hover { background: #0284c7; }
+  .chip.picked { background: #064e3b; border-color: var(--g); color: #d1fae5; }
+  .chip.red { background: #4c0519; border-color: var(--r); color: #ffe4e6; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; margin-top: 8px; }
+  th, td { padding: 5px 7px; border-bottom: 1px solid #1e293b; text-align: left; }
+  th { color: var(--m); font-weight: 600; }
+  .clickable { cursor: pointer; }
+  .ext-list { font-size: 0.82rem; font-family: ui-monospace, monospace; color: var(--m); margin-top: 8px; line-height: 1.7; }
+  .ext-list .match { color: var(--g); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Билет 21 · Частичный порядок, диаграмма Хассе и дополнение до линейного</h1>
+  <p class="sub">Интерактивный разбор: пошаговая редукция полного графа порядка к диаграмме Хассе + интерактивное построение линейных продолжений выбором минимальных элементов. Управление: кнопки, клики по вершинам или <span class="mono">← / →</span>.</p>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="hasse">1. Построение диаграммы Хассе</button>
+    <button class="tab" data-tab="linext">2. Дополнение до линейного порядка</button>
+  </div>
+
+  <div class="subtabs" id="subtabs"></div>
+
+  <div class="ctrl">
+    <button class="c" id="btnFirst">⏮ В начало</button>
+    <button class="c" id="btnPrev">← Назад</button>
+    <button class="c" id="btnNext">Вперёд →</button>
+    <button class="c" id="btnLast">В конец ⏭</button>
+    <span class="prog" id="prog"></span>
+  </div>
+
+  <div class="card">
+    <div class="step-bar" id="stepBar"></div>
+    <div class="explain" id="explain"></div>
+    <div class="grid">
+      <div class="box">
+        <h3 id="svgTitle">Диаграмма <span class="badge" id="svgBadge"></span></h3>
+        <div id="svgHost"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="box">
+        <h3 id="infoTitle">Свойства порядка <span class="badge" id="infoBadge"></span></h3>
+        <div id="infoHost"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATE = {
+  tab: 'hasse',
+  sub: { hasse: 'd12', linext: 'd12' },
+  step: { 'hasse:d12': 0, 'hasse:b3': 0 },
+  linOrder: { d12: [], d12sub: [] }
+};
+
+/* ================= POSETS FOR TAB 1 ================= */
+const POSETS = {
+  d12: {
+    label: 'Решётка делителей (D₁₂, |) — 6 элементов',
+    nodes: [
+      { id: '1',  x: 290, y: 295, lbl: '1' },
+      { id: '2',  x: 195, y: 215, lbl: '2' },
+      { id: '3',  x: 385, y: 215, lbl: '3' },
+      { id: '4',  x: 155, y: 125, lbl: '4' },
+      { id: '6',  x: 345, y: 125, lbl: '6' },
+      { id: '12', x: 265, y: 45,  lbl: '12' }
+    ],
+    covers: [['1','2'],['1','3'],['2','4'],['2','6'],['3','6'],['4','12'],['6','12']],
+    transitive: [
+      { e: ['1','4'],  via: '2' },
+      { e: ['1','6'],  via: '2, 3' },
+      { e: ['1','12'], via: '2, 3, 4, 6' },
+      { e: ['2','12'], via: '4, 6' },
+      { e: ['3','12'], via: '6' }
+    ],
+    maxChain: ['1','2','6','12'],
+    maxAntichain: ['2','3'],
+    minEls: ['1'],
+    maxEls: ['12'],
+    least: '1',
+    greatest: '12'
+  },
+  b3: {
+    label: 'Булев куб (2^{a,b,c}, ⊆) — 8 элементов',
+    nodes: [
+      { id: '∅',       x: 290, y: 300, lbl: '∅' },
+      { id: '{a}',     x: 135, y: 215, lbl: '{a}' },
+      { id: '{b}',     x: 290, y: 215, lbl: '{b}' },
+      { id: '{c}',     x: 445, y: 215, lbl: '{c}' },
+      { id: '{a,b}',   x: 135, y: 125, lbl: '{a,b}' },
+      { id: '{a,c}',   x: 290, y: 125, lbl: '{a,c}' },
+      { id: '{b,c}',   x: 445, y: 125, lbl: '{b,c}' },
+      { id: '{a,b,c}', x: 290, y: 42,  lbl: '{a,b,c}' }
+    ],
+    covers: [
+      ['∅','{a}'],['∅','{b}'],['∅','{c}'],
+      ['{a}','{a,b}'],['{a}','{a,c}'],
+      ['{b}','{a,b}'],['{b}','{b,c}'],
+      ['{c}','{a,c}'],['{c}','{b,c}'],
+      ['{a,b}','{a,b,c}'],['{a,c}','{a,b,c}'],['{b,c}','{a,b,c}']
+    ],
+    transitive: [
+      { e: ['∅','{a,b}'],   via: '{a}, {b}' },
+      { e: ['∅','{a,c}'],   via: '{a}, {c}' },
+      { e: ['∅','{b,c}'],   via: '{b}, {c}' },
+      { e: ['∅','{a,b,c}'], via: 'все 6 средних' },
+      { e: ['{a}','{a,b,c}'], via: '{a,b}, {a,c}' },
+      { e: ['{b}','{a,b,c}'], via: '{a,b}, {b,c}' },
+      { e: ['{c}','{a,b,c}'], via: '{a,c}, {b,c}' }
+    ],
+    maxChain: ['∅','{a}','{a,b}','{a,b,c}'],
+    maxAntichain: ['{a}','{b}','{c}'],
+    minEls: ['∅'],
+    maxEls: ['{a,b,c}'],
+    least: '∅',
+    greatest: '{a,b,c}'
+  }
+};
+
+function hasseStepsFor(p) {
+  const n = p.nodes.length, c = p.covers.length, tr = p.transitive.length;
+  return [
+    {
+      pill: '1. Полный граф ⪯',
+      title: `Шаг 1: полный орграф нестрогого порядка ⪯ (${n + c + tr} дуг)`,
+      desc: `Включает все ${n} петель рефлексивности (x ⪯ x), ${c} рёбер непосредственного следования и ${tr} транзитивных «перескоков». Картина перегружена — перейдём к диаграмме Хассе.`,
+      kind: '', showLoops: true, showTrans: 'normal', showHighlights: false
+    },
+    {
+      pill: '2. Без петель (≺)',
+      title: `Шаг 2: удаляем ${n} петель → орграф строгого порядка G≺ (${c + tr} дуг, DAG)`,
+      desc: `Переход x ≺ y ⇔ (x ⪯ y ∧ x ≠ y) убирает все петли (антирефлексивность). Полученный орграф G≺ ацикличен (DAG), но всё ещё содержит лишние транзитивные дуги.`,
+      kind: '', showLoops: false, showTrans: 'normal', showHighlights: false
+    },
+    {
+      pill: '3. Транзитивные дуги',
+      title: `Шаг 3: находим и удаляем ${tr} транзитивных дуг (∃z: x ≺ z ≺ y)`,
+      desc: `Красным пунктиром отмечены пары (x, y), между которыми существует промежуточный элемент z (см. таблицу справа). Они автоматически восстанавливаются по достижимости в конечном ЧУМ!`,
+      kind: 'warn', showLoops: false, showTrans: 'remove', showHighlights: false
+    },
+    {
+      pill: '4. Диаграмма Хассе',
+      title: `Шаг 4: чистая диаграмма Хассе H = (A, ⋖) — всего ${c} рёбер!`,
+      desc: `Остались ТОЛЬКО отношения непосредственного следования (покрытия x ⋖ y), направленные снизу вверх. Для конечного ЧУМ выполняется a ⪯ b ⇔ в диаграмме Хассе есть путь вверх из a в b.`,
+      kind: 'ok', showLoops: false, showTrans: 'none', showHighlights: false
+    },
+    {
+      pill: '5. Цепь и антицепь',
+      title: `Шаг 5: экстремумы, наибольшая цепь (высота ${p.maxChain.length}) и антицепь (ширина ${p.maxAntichain.length})`,
+      desc: `Зелёным выделена наибольшая цепь (элементы попарно сравнимы), жёлтым — максимальная антицепь (элементы попарно несравнимы). По теореме Мирского всё ЧУМ разбивается ровно на ${p.maxChain.length} антицепей!`,
+      kind: 'ok', showLoops: false, showTrans: 'none', showHighlights: true
+    }
+  ];
+}
+
+/* ================= POSETS FOR TAB 2 (LINEAR EXTENSION) ================= */
+const LIN_POSETS = {
+  d12: {
+    label: '(D₁₂, |) — 6 элементов (5 линейных продолжений)',
+    nodes: [
+      { id: '1',  x: 290, y: 280 },
+      { id: '2',  x: 195, y: 205 },
+      { id: '3',  x: 385, y: 205 },
+      { id: '4',  x: 155, y: 120 },
+      { id: '6',  x: 345, y: 120 },
+      { id: '12', x: 265, y: 45  }
+    ],
+    covers: [['1','2'],['1','3'],['2','4'],['2','6'],['3','6'],['4','12'],['6','12']],
+    allStrict: [['1','2'],['1','3'],['1','4'],['1','6'],['1','12'],['2','4'],['2','6'],['2','12'],['3','6'],['3','12'],['4','12'],['6','12']],
+    guided: ['1','2','3','4','6','12'],
+    allExtensions: [
+      ['1','2','3','4','6','12'],
+      ['1','2','3','6','4','12'],
+      ['1','2','4','3','6','12'],
+      ['1','3','2','4','6','12'],
+      ['1','3','2','6','4','12']
+    ]
+  },
+  d12sub: {
+    label: 'Сужение (D₁₂ \\ {1, 12}, |) — два минимальных {2, 3}!',
+    nodes: [
+      { id: '2', x: 190, y: 225 },
+      { id: '3', x: 390, y: 225 },
+      { id: '4', x: 155, y: 105 },
+      { id: '6', x: 355, y: 105 }
+    ],
+    covers: [['2','4'],['2','6'],['3','6']],
+    allStrict: [['2','4'],['2','6'],['3','6']],
+    guided: ['3','2','6','4'],
+    allExtensions: [
+      ['2','3','4','6'],
+      ['2','3','6','4'],
+      ['2','4','3','6'],
+      ['3','2','4','6'],
+      ['3','2','6','4']
+    ]
+  }
+};
+
+function arrowDefs() {
+  const cols = [
+    ['ha-blue', '#38bdf8'],
+    ['ha-green', '#34d399'],
+    ['ha-red', '#fb7185'],
+    ['ha-gray', '#64748b'],
+    ['ha-dim', '#334155'],
+    ['ha-amber', '#fbbf24']
+  ];
+  return `<defs>${cols.map(([id, c]) =>
+    `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+       <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="${c}"/>
+     </marker>`
+  ).join('')}</defs>`;
+}
+
+function drawEdge(ax, ay, bx, by, r, curve, stroke, sw, marker, dash = '') {
+  const dx = bx - ax, dy = by - ay;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist, uy = dy / dist;
+  if (Math.abs(curve) < 0.01) {
+    const x1 = ax + ux * r, y1 = ay + uy * r;
+    const x2 = bx - ux * (r + 3), y2 = by - uy * (r + 3);
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" ${dash} marker-end="url(#${marker})"/>`;
+  }
+  const mx = (ax + bx) / 2 - uy * curve;
+  const my = (ay + by) / 2 + ux * curve;
+  const d1 = Math.hypot(mx - ax, my - ay) || 1;
+  const d2 = Math.hypot(bx - mx, by - my) || 1;
+  const x1 = ax + (mx - ax) / d1 * r, y1 = ay + (my - ay) / d1 * r;
+  const x2 = bx - (bx - mx) / d2 * (r + 3), y2 = by - (by - my) / d2 * (r + 3);
+  return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${dash} marker-end="url(#${marker})"/>`;
+}
+
+function renderHasseSvg(p, st) {
+  const byId = Object.fromEntries(p.nodes.map(n => [n.id, n]));
+  const r = p.nodes.length > 6 ? 25 : 22;
+  const chainEdges = new Set();
+  for (let i = 0; i < p.maxChain.length - 1; i++) chainEdges.add(`${p.maxChain[i]}->${p.maxChain[i+1]}`);
+  const chainSet = new Set(p.maxChain);
+  const antiSet = new Set(p.maxAntichain);
+
+  let svg = `<svg viewBox="0 0 580 345">${arrowDefs()}`;
+
+  // Self-loops
+  if (st.showLoops) {
+    p.nodes.forEach(n => {
+      svg += `<path d="M ${n.x + r - 3} ${n.y - 10} C ${n.x + r + 26} ${n.y - 28}, ${n.x + r + 26} ${n.y + 18}, ${n.x + r - 2} ${n.y + 8}" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#ha-gray)"/>`;
+    });
+  }
+
+  // Transitive edges
+  if (st.showTrans !== 'none') {
+    p.transitive.forEach((t, idx) => {
+      const a = byId[t.e[0]], b = byId[t.e[1]];
+      const side = (idx % 2 === 0 ? 1 : -1) * (a.x === b.x ? 48 : 24);
+      const isRem = st.showTrans === 'remove';
+      svg += drawEdge(a.x, a.y, b.x, b.y, r, side,
+        isRem ? '#fb7185' : '#64748b',
+        isRem ? 2.4 : 1.7,
+        isRem ? 'ha-red' : 'ha-gray',
+        isRem ? 'stroke-dasharray="6 4"' : 'stroke-dasharray="3 3"');
+    });
+  }
+
+  // Covering edges
+  p.covers.forEach(([u, v]) => {
+    const a = byId[u], b = byId[v];
+    const onChain = st.showHighlights && chainEdges.has(`${u}->${v}`);
+    svg += drawEdge(a.x, a.y, b.x, b.y, r, 0,
+      onChain ? '#34d399' : '#38bdf8',
+      onChain ? 4.4 : 2.8,
+      onChain ? 'ha-green' : 'ha-blue');
+  });
+
+  // Nodes
+  p.nodes.forEach(n => {
+    let fill = '#1e293b', stroke = '#38bdf8', text = '#f8fafc';
+    if (st.showHighlights) {
+      const inC = chainSet.has(n.id), inA = antiSet.has(n.id);
+      if (inA && inC) { fill = '#065f46'; stroke = '#fbbf24'; }
+      else if (inC) { fill = '#064e3b'; stroke = '#34d399'; }
+      else if (inA) { fill = '#451a03'; stroke = '#fbbf24'; }
+      else { stroke = '#475569'; }
+    }
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    const fs = n.lbl.length > 5 ? 11.5 : (n.lbl.length > 3 ? 13 : 15);
+    svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="${text}" font-weight="700" font-size="${fs}" font-family="ui-monospace, monospace">${n.lbl}</text>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderHasseInfo(p, st) {
+  let html = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+    <span class="badge info">Элементов: ${p.nodes.length}</span>
+    <span class="badge ok">Покрытий (⋖): ${p.covers.length}</span>
+    <span class="badge ${st.showTrans === 'remove' ? 'err' : ''}">Транзитивных: ${p.transitive.length}</span>
+  </div>`;
+
+  if (st.showTrans === 'remove') {
+    html += `<div><strong>Удаляемые транзитивные дуги <span class="mono">(x, y)</span>:</strong></div>`;
+    html += `<table><thead><tr><th>Дуга x ≺ y</th><th>Промежуточный z (x ≺ z ≺ y)</th></tr></thead><tbody>`;
+    p.transitive.forEach(t => {
+      html += `<tr><td class="mono" style="color:var(--r)">${t.e[0]} → ${t.e[1]}</td><td class="mono">${t.via}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+  } else {
+    html += `<table><tbody>
+      <tr><th>Наименьший / мин.</th><td class="mono">${p.least} (единств. мин.)</td></tr>
+      <tr><th>Наибольший / макс.</th><td class="mono">${p.greatest} (единств. макс.)</td></tr>
+      <tr><th>Наибольшая цепь</th><td class="mono" style="color:var(--g)">${p.maxChain.join(' ⋖ ')} (высота ${p.maxChain.length})</td></tr>
+      <tr><th>Наибольшая антицепь</th><td class="mono" style="color:var(--y)">{${p.maxAntichain.join(', ')}} (ширина ${p.maxAntichain.length})</td></tr>
+    </tbody></table>`;
+    html += `<div style="margin-top:10px;font-size:0.84rem;color:var(--m);">Рёбра Хассе (<span class="mono">⋖</span>):<br><span class="mono" style="color:var(--a)">${p.covers.map(([u,v]) => `${u}⋖${v}`).join(', ')}</span></div>`;
+  }
+  return html;
+}
+
+/* ================= TAB 2 RENDERING ================= */
+function getCurrentMins(lp, picked) {
+  const done = new Set(picked);
+  return lp.nodes.map(n => n.id).filter(id => {
+    if (done.has(id)) return false;
+    return !lp.covers.some(([u, v]) => v === id && !done.has(u));
+  });
+}
+
+function renderLinSvg(lp, picked) {
+  const done = new Set(picked);
+  const mins = new Set(getCurrentMins(lp, picked));
+  const byId = Object.fromEntries(lp.nodes.map(n => [n.id, n]));
+  const complete = picked.length === lp.nodes.length;
+
+  let svg = `<svg viewBox="0 0 580 330">${arrowDefs()}`;
+
+  if (complete) {
+    // Draw final linear order with ALL strict relations going left-to-right!
+    svg += `<text x="290" y="28" text-anchor="middle" fill="#34d399" font-weight="700" font-size="14">Линейное продолжение готово! Все ${lp.allStrict.length} исходных сравнений идут вправо!</text>`;
+    const n = picked.length;
+    const pos = {};
+    const stepX = n > 4 ? 92 : 130;
+    const startX = (580 - stepX * (n - 1)) / 2;
+    picked.forEach((id, i) => { pos[id] = { x: startX + i * stepX, y: 235 }; });
+
+    lp.allStrict.forEach(([u, v]) => {
+      const iu = picked.indexOf(u), iv = picked.indexOf(v);
+      const isCover = lp.covers.some(([a, b]) => a === u && b === v);
+      const span = iv - iu;
+      const curve = -(24 + span * 24);
+      svg += drawEdge(pos[u].x, pos[u].y, pos[v].x, pos[v].y, 22, curve,
+        isCover ? '#34d399' : '#38bdf8',
+        isCover ? 3.2 : 1.8,
+        isCover ? 'ha-green' : 'ha-blue',
+        isCover ? '' : 'stroke-dasharray="4 3"');
+    });
+    picked.forEach((id, i) => {
+      const p = pos[id];
+      svg += `<circle cx="${p.x}" cy="${p.y}" r="22" fill="#064e3b" stroke="#34d399" stroke-width="3"/>`;
+      svg += `<text x="${p.x}" y="${p.y + 5}" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="15" font-family="ui-monospace, monospace">${id}</text>`;
+      svg += `<text x="${p.x}" y="${p.y + 42}" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700" font-family="ui-monospace, monospace">№${i + 1}</text>`;
+    });
+    svg += `</svg>`;
+    return svg;
+  }
+
+  // Hasse diagram with clickable minimal nodes
+  lp.covers.forEach(([u, v]) => {
+    const a = byId[u], b = byId[v];
+    const dead = done.has(u) || done.has(v);
+    svg += drawEdge(a.x, a.y, b.x, b.y, 23, 0,
+      dead ? '#334155' : '#38bdf8',
+      dead ? 1.8 : 2.8,
+      dead ? 'ha-dim' : 'ha-blue',
+      dead ? 'stroke-dasharray="4 4"' : '');
+  });
+
+  lp.nodes.forEach(n => {
+    const isDone = done.has(n.id);
+    const isMin = mins.has(n.id);
+    let fill = '#1e293b', stroke = '#64748b', text = '#f8fafc';
+    if (isDone) { fill = '#0f172a'; stroke = '#065f46'; text = '#6ee7b7'; }
+    else if (isMin) { fill = '#0c4a6e'; stroke = '#38bdf8'; text = '#f0f9ff'; }
+
+    const cls = isMin ? 'clickable' : '';
+    const attr = isMin ? `data-picknode="${n.id}"` : '';
+    svg += `<g class="${cls}" ${attr}>`;
+    if (isMin) {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="30" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3"/>`;
+    }
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="23" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="${text}" font-weight="700" font-size="16" font-family="ui-monospace, monospace">${n.id}</text>`;
+    const tag = isDone ? `№${picked.indexOf(n.id) + 1}` : (isMin ? 'мин. (клик!)' : '');
+    const tcol = isDone ? '#34d399' : '#38bdf8';
+    if (tag) {
+      svg += `<text x="${n.x}" y="${n.y + 40}" text-anchor="middle" fill="${tcol}" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">${tag}</text>`;
+    }
+    svg += `</g>`;
+  });
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderLinInfo(lp, picked) {
+  const mins = getCurrentMins(lp, picked);
+  const complete = picked.length === lp.nodes.length;
+
+  let html = `<div><strong>Построенная линейная цепочка:</strong></div><div class="chip-row">`;
+  if (picked.length) {
+    picked.forEach((id, i) => {
+      if (i > 0) html += `<span style="color:var(--g);font-weight:700">≤</span>`;
+      html += `<span class="chip picked">${id}</span>`;
+    });
+  } else {
+    html += `<span style="color:var(--m);font-size:0.86rem;">пока пуста — выберите минимальный элемент!</span>`;
+  }
+  html += `</div>`;
+
+  if (!complete) {
+    html += `<div style="margin-top:10px;"><strong>Текущие минимальные элементы (нажмите для выбора):</strong></div><div class="chip-row">`;
+    mins.forEach(id => {
+      html += `<button class="chip min" data-picknode="${id}">+ Выбрать ${id}</button>`;
+    });
+    html += `</div>`;
+    if (mins.length >= 2) {
+      html += `<div style="font-size:0.83rem;color:var(--y);margin-top:4px;">Доступно ${mins.length} минимальных элемента — выбор любого из них даст корректное, но РАЗНОЕ линейное продолжение!</div>`;
+    }
+  } else {
+    // Verify preservation of all strict pairs
+    let okCount = 0;
+    lp.allStrict.forEach(([u, v]) => { if (picked.indexOf(u) < picked.indexOf(v)) okCount++; });
+    html += `<div class="explain ok" style="margin:10px 0;"><strong>Проверка сохранения порядка:</strong><br>
+      Сохранены <strong>${okCount} / ${lp.allStrict.length}</strong> всех исходных строгих пар <span class="mono">x ≺ y ⇒ f(x) &lt; f(y)</span>!</div>`;
+  }
+
+  // Show all 5 possible linear extensions and highlight if matched!
+  const curStr = picked.join(',');
+  html += `<div class="ext-list"><strong style="color:var(--t);font-family:system-ui,sans-serif;">Все ${lp.allExtensions.length} возможных линейных продолжений:</strong><br>`;
+  lp.allExtensions.forEach((ext, i) => {
+    const isMatch = complete && ext.join(',') === curStr;
+    const isPrefix = !complete && picked.length > 0 && ext.slice(0, picked.length).join(',') === curStr;
+    const cls = isMatch ? 'match' : '';
+    const mark = isMatch ? ' ← ВАШ ВЫБОР ✓' : (isPrefix ? ' (совпадает префикс)' : '');
+    html += `<div class="${cls}">${i + 1}. (${ext.join(' < ')})${mark}</div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function renderSubtabs() {
+  const host = document.getElementById('subtabs');
+  host.innerHTML = '';
+  const items = STATE.tab === 'hasse'
+    ? [['d12', POSETS.d12.label], ['b3', POSETS.b3.label]]
+    : [['d12', LIN_POSETS.d12.label], ['d12sub', LIN_POSETS.d12sub.label]];
+  items.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.className = 'subtab' + (STATE.sub[STATE.tab] === id ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => { STATE.sub[STATE.tab] = id; render(); };
+    host.appendChild(b);
+  });
+}
+
+function pickMinimal(id) {
+  const sub = STATE.sub.linext;
+  const lp = LIN_POSETS[sub];
+  const mins = getCurrentMins(lp, STATE.linOrder[sub]);
+  if (mins.includes(id)) {
+    STATE.linOrder[sub].push(id);
+    render();
+  }
+}
+
+function render() {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === STATE.tab));
+  renderSubtabs();
+
+  if (STATE.tab === 'hasse') {
+    const sub = STATE.sub.hasse;
+    const p = POSETS[sub];
+    const steps = hasseStepsFor(p);
+    const key = `hasse:${sub}`;
+    const idx = STATE.step[key];
+    const st = steps[idx];
+
+    document.getElementById('prog').textContent = `Шаг ${idx + 1} / ${steps.length}`;
+    document.getElementById('btnFirst').disabled = idx === 0;
+    document.getElementById('btnPrev').disabled = idx === 0;
+    document.getElementById('btnNext').disabled = idx === steps.length - 1;
+    document.getElementById('btnLast').disabled = idx === steps.length - 1;
+
+    const bar = document.getElementById('stepBar');
+    bar.innerHTML = '';
+    steps.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'pill' + (i === idx ? ' active' : (i < idx ? ' done' : ''));
+      btn.textContent = s.pill;
+      btn.onclick = () => { STATE.step[key] = i; render(); };
+      bar.appendChild(btn);
+    });
+
+    const ex = document.getElementById('explain');
+    ex.className = 'explain' + (st.kind ? ' ' + st.kind : '');
+    ex.innerHTML = `<h2>${st.title}</h2><div>${st.desc}</div>`;
+
+    document.getElementById('svgTitle').innerHTML = `Граф порядка / диаграмма Хассе <span class="badge info">${st.pill}</span>`;
+    document.getElementById('svgHost').innerHTML = renderHasseSvg(p, st);
+    document.getElementById('legend').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Покрытие (⋖)</span>
+      <span><i class="dot" style="background:#a78bfa"></i>Петля (рефлексивность)</span>
+      <span><i class="dot" style="background:#fb7185"></i>Удаляемая транзитивная дуга</span>
+      <span><i class="dot" style="background:#34d399"></i>Наибольшая цепь</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Антицепь</span>`;
+    document.getElementById('infoTitle').innerHTML = `Анализ ЧУМ <span class="badge ${st.kind || 'info'}">${sub === 'd12' ? 'D₁₂' : 'B₃'}</span>`;
+    document.getElementById('infoHost').innerHTML = renderHasseInfo(p, st);
+  } else {
+    const sub = STATE.sub.linext;
+    const lp = LIN_POSETS[sub];
+    const picked = STATE.linOrder[sub];
+    const total = lp.nodes.length;
+    const mins = getCurrentMins(lp, picked);
+
+    document.getElementById('prog').textContent = `Выбрано ${picked.length} / ${total}`;
+    document.getElementById('btnFirst').disabled = picked.length === 0;
+    document.getElementById('btnPrev').disabled = picked.length === 0;
+    document.getElementById('btnNext').disabled = picked.length === total;
+    document.getElementById('btnLast').disabled = picked.length === total;
+
+    const bar = document.getElementById('stepBar');
+    bar.innerHTML = '';
+    for (let i = 0; i <= total; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'pill' + (i === picked.length ? ' active' : (i < picked.length ? ' done' : ''));
+      btn.textContent = i === 0 ? 'Старт' : (i === total ? 'Готово' : `Шаг ${i}`);
+      btn.onclick = () => {
+        if (i < picked.length) { STATE.linOrder[sub] = picked.slice(0, i); render(); }
+        else {
+          while (STATE.linOrder[sub].length < i) {
+            const ms = getCurrentMins(lp, STATE.linOrder[sub]);
+            const pref = lp.guided.find(x => ms.includes(x)) || ms[0];
+            STATE.linOrder[sub].push(pref);
+          }
+          render();
+        }
+      };
+      bar.appendChild(btn);
+    }
+
+    const ex = document.getElementById('explain');
+    const complete = picked.length === total;
+    ex.className = 'explain' + (complete ? ' ok' : (mins.length >= 2 ? ' warn' : ''));
+    if (complete) {
+      ex.innerHTML = `<h2>Линейное продолжение построено: (${picked.join(' < ')})</h2>
+        <div>Все ${lp.allStrict.length} исходных пар строгого порядка идут строго слева направо! Нажмите «⏮ В начало» и выберите на развилке другой минимальный элемент, чтобы получить иное продолжение.</div>`;
+    } else {
+      ex.innerHTML = `<h2>Шаг ${picked.length + 1}: выберите любой текущий минимальный элемент</h2>
+        <div>Доступные минимальные элементы: <strong class="mono">{${mins.join(', ')}}</strong>. Кликните по любой подсвеченной вершине на диаграмме (или кнопке справа), либо нажмите «Вперёд →» для автоматического шага.</div>`;
+    }
+
+    document.getElementById('svgTitle').innerHTML = complete
+      ? `Итоговый линейный порядок <span class="badge ok">все дуги вправо!</span>`
+      : `Диаграмма Хассе (кликайте по минимальным) <span class="badge info">мин: {${mins.join(', ')}}</span>`;
+    document.getElementById('svgHost').innerHTML = renderLinSvg(lp, picked);
+    document.getElementById('legend').innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Доступный минимальный (клик!)</span>
+      <span><i class="dot" style="background:#34d399"></i>Уже снятый в линейный порядок</span>
+      <span><i class="dot" style="background:#64748b"></i>Ожидает снятия предшественников</span>`;
+    document.getElementById('infoTitle').innerHTML = `Интерактивная линеаризация <span class="badge ${complete ? 'ok' : 'info'}">${picked.length} / ${total}</span>`;
+    document.getElementById('infoHost').innerHTML = renderLinInfo(lp, picked);
+
+    document.querySelectorAll('[data-picknode]').forEach(el => {
+      el.onclick = () => pickMinimal(el.dataset.picknode);
+    });
+  }
+}
+
+document.querySelectorAll('.tab').forEach(b => {
+  b.onclick = () => { STATE.tab = b.dataset.tab; render(); };
+});
+document.getElementById('btnFirst').onclick = () => {
+  if (STATE.tab === 'hasse') STATE.step[`hasse:${STATE.sub.hasse}`] = 0;
+  else STATE.linOrder[STATE.sub.linext] = [];
+  render();
+};
+document.getElementById('btnPrev').onclick = () => {
+  if (STATE.tab === 'hasse') {
+    const k = `hasse:${STATE.sub.hasse}`;
+    if (STATE.step[k] > 0) STATE.step[k]--;
+  } else {
+    STATE.linOrder[STATE.sub.linext].pop();
+  }
+  render();
+};
+document.getElementById('btnNext').onclick = () => {
+  if (STATE.tab === 'hasse') {
+    const sub = STATE.sub.hasse;
+    const max = hasseStepsFor(POSETS[sub]).length - 1;
+    if (STATE.step[`hasse:${sub}`] < max) STATE.step[`hasse:${sub}`]++;
+  } else {
+    const sub = STATE.sub.linext;
+    const lp = LIN_POSETS[sub];
+    const mins = getCurrentMins(lp, STATE.linOrder[sub]);
+    if (mins.length) {
+      const next = lp.guided.find(x => mins.includes(x)) || mins[0];
+      STATE.linOrder[sub].push(next);
+    }
+  }
+  render();
+};
+document.getElementById('btnLast').onclick = () => {
+  if (STATE.tab === 'hasse') {
+    const sub = STATE.sub.hasse;
+    STATE.step[`hasse:${sub}`] = hasseStepsFor(POSETS[sub]).length - 1;
+  } else {
+    const sub = STATE.sub.linext;
+    const lp = LIN_POSETS[sub];
+    while (STATE.linOrder[sub].length < lp.nodes.length) {
+      const mins = getCurrentMins(lp, STATE.linOrder[sub]);
+      const next = lp.guided.find(x => mins.includes(x)) || mins[0];
+      STATE.linOrder[sub].push(next);
+    }
+  }
+  render();
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') document.getElementById('btnPrev').click();
+  if (e.key === 'ArrowRight') document.getElementById('btnNext').click();
+});
+
+render();
+</script>
+</body>
+</html>

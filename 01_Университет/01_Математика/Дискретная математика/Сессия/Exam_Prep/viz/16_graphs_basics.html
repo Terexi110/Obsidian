@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>16. Неориентированные графы: степени, матрица смежности A^k, маршруты и изоморфизм</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181c26;
+    --panel2: #12151e;
+    --border: #2a3142;
+    --text: #e6ebf5;
+    --muted: #93a0b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #fb7185;
+    --purple: #a78bfa;
+    --orange: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 18px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.38rem; letter-spacing: -0.01em; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  button.btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); }
+  button.btn.active {
+    background: #103a56;
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  button.btn:disabled { opacity: 0.38; cursor: default; }
+  .prog {
+    margin-left: auto;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .pill.active {
+    background: #103a56;
+    border-color: var(--accent);
+    color: #e0f2fe;
+  }
+  .pill.done { border-color: #1c5c47; color: var(--green); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .step-box {
+    background: var(--panel2);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .step-title {
+    font-weight: 700;
+    font-size: 1rem;
+    margin: 0 0 4px;
+    color: #f8fafc;
+  }
+  .step-desc { margin: 0; font-size: 0.9rem; color: #cbd5e1; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .pane {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .pane h3 {
+    margin: 0 0 10px;
+    font-size: 0.94rem;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  svg.graph {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  table.mat, table.deg {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.86rem;
+  }
+  table.mat th, table.mat td, table.deg th, table.deg td {
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    text-align: center;
+  }
+  table.mat th, table.deg th {
+    background: #1a2130;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  table.mat td.cell {
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  table.mat td.cell:hover { background: #1e293b; }
+  table.mat td.nonzero { color: #f8fafc; font-weight: 700; }
+  table.mat td.zero { color: #475569; }
+  table.mat td.sel {
+    background: #103a56 !important;
+    color: #38bdf8 !important;
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  table.mat td.block-sep { border-right: 2px solid #475569; }
+  table.mat tr.block-sep-row td, table.mat tr.block-sep-row th { border-bottom: 2px solid #475569; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .b-even { background: #0f3a2f; color: var(--green); border: 1px solid #1c6b54; }
+  .b-odd { background: #3b1925; color: var(--red); border: 1px solid #7a2943; }
+  .b-info { background: #103a56; color: var(--accent); border: 1px solid #1d5d86; }
+  .b-warn { background: #3b2d12; color: var(--yellow); border: 1px solid #78591c; }
+  .formula-box {
+    background: #0d121c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    color: #dbeafe;
+  }
+  .walks-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .walk-chip {
+    background: #142235;
+    border: 1px solid #26486b;
+    color: #bae6fd;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .walk-chip.active {
+    background: #1e3a5f;
+    border-color: var(--yellow);
+    color: var(--yellow);
+  }
+  .controls-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  select.sel {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>16. Неориентированные графы: степени, матрица смежности A<sup>k</sup>, маршруты и изоморфизм</h1>
+  <p class="sub">Интерактивный разбор к билету №16 (курс «Дискретная математика», 1-й семестр ВШПИ). Управление: кнопки или клавиши <span class="kbd">←</span> / <span class="kbd">→</span>.</p>
+
+  <div class="bar">
+    <button class="btn active" id="tab1Btn" onclick="switchTab(1)">Вкладка 1: Степени, компоненты и A → A² → A³</button>
+    <button class="btn" id="tab2Btn" onclick="switchTab(2)">Вкладка 2: Маршрут / путь / цикл и изоморфизм</button>
+    <span class="prog" id="progLabel">Шаг 1 / 5</span>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="firstBtn" onclick="goStep(0)">⏮ В начало</button>
+    <button class="btn" id="prevBtn" onclick="goStep(step - 1)">← Назад</button>
+    <button class="btn" id="nextBtn" onclick="goStep(step + 1)">Вперёд →</button>
+    <button class="btn" id="lastBtn" onclick="goStep(stepsCount() - 1)">В конец ⏭</button>
+  </div>
+
+  <div class="pills" id="pillsBar"></div>
+
+  <div class="card">
+    <div class="step-box">
+      <div class="step-title" id="stepTitle"></div>
+      <p class="step-desc" id="stepDesc"></p>
+    </div>
+
+    <div id="tab1View">
+      <div class="grid">
+        <div class="pane">
+          <h3>
+            <span>Граф G (n = 6, m = 5, 2 компоненты)</span>
+            <span class="badge b-info" id="pairBadge">Пара (1 → 3)</span>
+          </h3>
+          <svg class="graph" id="svgTab1" viewBox="0 0 460 280"></svg>
+          <div class="legend">
+            <span><i class="dot" style="background:#38bdf8"></i>Компонента C₁ = {1,2,3,4}</span>
+            <span><i class="dot" style="background:#a78bfa"></i>Компонента C₂ = {5,6}</span>
+            <span><i class="dot" style="background:#fbbf24"></i>Подсвеченный маршрут</span>
+            <span><i class="dot" style="background:#fb7185"></i>Вершина нечётной степени</span>
+          </div>
+          <div class="formula-box" id="handshakeBox"></div>
+        </div>
+
+        <div class="pane">
+          <h3>
+            <span id="matTitle">Матрица смежности A</span>
+            <span class="badge b-warn" id="powBadge">k = 1</span>
+          </h3>
+          <div class="controls-inline">
+            <span>Стартовая i:</span>
+            <select class="sel" id="selI" onchange="onPairChange()"></select>
+            <span>Конечная j:</span>
+            <select class="sel" id="selJ" onchange="onPairChange()"></select>
+            <span>(или кликните ячейку матрицы)</span>
+          </div>
+          <table class="mat" id="matTable"></table>
+          <div class="formula-box" id="walksSummary"></div>
+          <div class="walks-list" id="walksList"></div>
+        </div>
+      </div>
+
+      <div class="pane" style="margin-top:14px;">
+        <h3>
+          <span>Таблица степеней вершин (живая проверка леммы о рукопожатиях)</span>
+          <span class="badge b-even" id="oddCheckBadge">Нечётных вершин: 4 (чётно)</span>
+        </h3>
+        <table class="deg" id="degTable"></table>
+      </div>
+    </div>
+
+    <div id="tab2View" style="display:none;">
+      <div class="grid" id="tab2Grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== DATA FOR TAB 1 ======
+const G1_NODES = [
+  { id: 1, x: 95,  y: 75,  comp: 1 },
+  { id: 2, x: 95,  y: 205, comp: 1 },
+  { id: 3, x: 215, y: 140, comp: 1 },
+  { id: 4, x: 310, y: 140, comp: 1 },
+  { id: 5, x: 395, y: 80,  comp: 2 },
+  { id: 6, x: 395, y: 200, comp: 2 }
+];
+const G1_EDGES = [
+  [1, 2], [2, 3], [1, 3], [3, 4], [5, 6]
+];
+
+const TAB1_STEPS = [
+  {
+    pill: '1. Граф и степени',
+    k: 1, defI: 1, defJ: 3,
+    title: 'Шаг 1. Структура графа G, компоненты связности и лемма о рукопожатиях',
+    desc: 'Граф G имеет n = 6 вершин, m = 5 рёбер и распадается на c = 2 компоненты связности: C₁ = {1,2,3,4} и C₂ = {5,6}. Матрица смежности A имеет блочно-диагональный вид; сумма степеней 2+2+3+1+1+1 = 10 = 2·5, вершин нечётной степени ровно 4 (чётно).'
+  },
+  {
+    pill: '2. A¹ (k = 1)',
+    k: 1, defI: 1, defJ: 3,
+    title: 'Шаг 2. Матрица A¹: маршруты длины k = 1 (непосредственные рёбра)',
+    desc: 'Элемент (A¹)ᵢⱼ равен 1, если между vᵢ и vⱼ есть ребро, и 0 иначе. Для пары (1 → 3) ровно 1 маршрут длины 1: (1 → 3). Главная диагональ нулевая, так как граф простой (нет петель).'
+  },
+  {
+    pill: '3. A² (k = 2)',
+    k: 2, defI: 1, defJ: 3,
+    title: 'Шаг 3. Матрица A² = A·A: маршруты длины 2 и степени на диагонали',
+    desc: 'По Теореме 16.2 (A²)ᵢⱼ = Σᵣ AᵢᵣAᵣⱼ — число маршрутов длины 2 из vᵢ в vⱼ. Диагональ A² равна (2, 2, 3, 1, 1, 1) — в точности степеням вершин! Между 1 и 3 есть 1 маршрут длины 2: (1 → 2 → 3).'
+  },
+  {
+    pill: '4. A³ (k = 3)',
+    k: 3, defI: 1, defJ: 3,
+    title: 'Шаг 4. Матрица A³ = A²·A: все маршруты длины 3 и подсчёт треугольников',
+    desc: 'Элемент (A³)₁,₃ = Σᵣ (A²)₁ᵣAᵣ₃ = 2·1 + 1·1 + 1·0 + 1·1 = 4 — кликайте по чипам маршрутов ниже, чтобы подсветить каждый из 4 маршрутов длины 3! Заметьте также: tr(A³) = 2+2+2+0+0+0 = 6, откуда 6/6 = 1 треугольник {1,2,3}.'
+  },
+  {
+    pill: '5. Разные компоненты',
+    k: 3, defI: 1, defJ: 5,
+    title: 'Шаг 5. Пара вершин из разных компонент (1 → 5): нули во всех степенях Aᵏ',
+    desc: 'Вершины 1 ∈ C₁ и 5 ∈ C₂ лежат в разных компонентах связности. Внедиагональные блоки между {1,2,3,4} и {5,6} остаются нулевыми при возведении в любую степень k ≥ 1: маршрутов из 1 в 5 не существует.'
+  }
+];
+
+// ====== DATA FOR TAB 2 ======
+const W_NODES = [
+  { id: 1, x: 80,  y: 85  },
+  { id: 2, x: 225, y: 155 },
+  { id: 3, x: 375, y: 75  },
+  { id: 4, x: 80,  y: 230 },
+  { id: 5, x: 375, y: 230 }
+];
+const W_EDGES = [
+  [1, 2], [2, 3], [3, 5], [5, 2], [2, 4], [4, 1], [5, 4]
+];
+
+const TAB2_STEPS = [
+  {
+    pill: '1. Маршрут',
+    mode: 'walk',
+    seq: [1, 2, 3, 2, 4],
+    highlightCut: null,
+    title: 'Шаг 1. Маршрут (walk): разрешены повторы и вершин, и рёбер',
+    desc: 'Последовательность (1 → 2 → 3 → 2 → 4) длины 4. Вершина 2 посещена дважды, а ребро {2,3} пройдено два раза (туда и обратно). Это маршрут, но НЕ путь и НЕ простой путь.',
+    badges: [
+      { text: 'Маршрут: ДА', cls: 'b-even' },
+      { text: 'Путь (цепь): НЕТ (повтор ребра {2,3})', cls: 'b-odd' },
+      { text: 'Простой путь: НЕТ (повтор вершины 2)', cls: 'b-odd' }
+    ],
+    note: 'По определению курса (Графы 3.pdf, стр. 6): маршрут — любая последовательность смежных вершин. При k = 0 маршрут (v₀) состоит из одной вершины.'
+  },
+  {
+    pill: '2. Путь (цепь)',
+    mode: 'walk',
+    seq: [1, 2, 3, 5, 2, 4],
+    highlightCut: null,
+    title: 'Шаг 2. Путь / цепь (open trail): все рёбра различны, но вершины могут повторяться',
+    desc: 'Незамкнутый маршрут (1 → 2 → 3 → 5 → 2 → 4) длины 5 (v₀ = 1 ≠ 4 = v₅). Все 5 рёбер {1,2}, {2,3}, {3,5}, {5,2}, {2,4} попарно различны, но вершина 2 встречается дважды!',
+    badges: [
+      { text: 'Маршрут: ДА', cls: 'b-even' },
+      { text: 'Путь (цепь): ДА', cls: 'b-even' },
+      { text: 'Простой путь: НЕТ (вершина 2 повторена)', cls: 'b-odd' }
+    ],
+    note: '⚠️ Важно для теоропроса: в курсе «путь» запрещает только повторение рёбер и требует незамкнутости (v₀ ≠ vₖ), тогда как в англоязычной литературе это называется trail.'
+  },
+  {
+    pill: '3. Сокращение → Простой путь',
+    mode: 'walk',
+    seq: [1, 2, 4],
+    highlightCut: [2, 3, 5, 2],
+    title: 'Шаг 3. Простой путь (path) и идея доказательства Теоремы 16.3',
+    desc: 'Вырезав замкнутый участок (2 → 3 → 5 → 2) между двумя вхождениями вершины 2 (пунктир красного цвета), мы сократили маршрут длины 5 до простого пути (1 → 2 → 4) длины 2. Все вершины 1, 2, 4 различны!',
+    badges: [
+      { text: 'Простой путь: ДА', cls: 'b-even' },
+      { text: 'Все вершины различны: ДА', cls: 'b-even' },
+      { text: 'Все рёбра различны: ДА (следствие)', cls: 'b-info' }
+    ],
+    note: 'В доказательстве Теоремы 16.3 мы берём маршрут минимальной длины между u и v: если бы в нём повторилась вершина, такое вырезание дало бы строго более короткий маршрут — противоречие!'
+  },
+  {
+    pill: '4. Цикл (не простой)',
+    mode: 'walk',
+    seq: [2, 1, 4, 2, 3, 5, 2],
+    highlightCut: null,
+    title: 'Шаг 4. Цикл (closed trail): замкнутый маршрут без повторения рёбер',
+    desc: 'Замкнутый маршрут (2 → 1 → 4 → 2 → 3 → 5 → 2) длины 6 (v₀ = v₆ = 2). Все 6 рёбер различны, но вершина 2 посещается ещё и в середине («восьмёрка» из двух треугольников). Это цикл, но НЕ простой цикл.',
+    badges: [
+      { text: 'Замкнутый маршрут: ДА', cls: 'b-even' },
+      { text: 'Цикл: ДА (k = 6 > 0, рёбра различны)', cls: 'b-even' },
+      { text: 'Простой цикл: НЕТ (повтор 2 внутри)', cls: 'b-odd' }
+    ],
+    note: 'В эйлеровом графе (тема 18) ищут именно цикл (не обязательно простой!), проходящий по каждому ребру ровно один раз.'
+  },
+  {
+    pill: '5. Простой цикл',
+    mode: 'walk',
+    seq: [1, 2, 3, 5, 4, 1],
+    highlightCut: null,
+    title: 'Шаг 5. Простой цикл (simple cycle): все вершины различны, кроме v₀ = vₖ',
+    desc: 'Замкнутый маршрут (1 → 2 → 3 → 5 → 4 → 1) длины 5. Все промежуточные вершины 1, 2, 3, 5, 4 попарно различны, совпадают только начало и конец. В простом графе длина любого простого цикла ≥ 3.',
+    badges: [
+      { text: 'Цикл: ДА', cls: 'b-even' },
+      { text: 'Простой цикл: ДА (длина 5 ≥ 3)', cls: 'b-even' },
+      { text: 'Гамильтонов цикл: ДА (все 5 вершин!)', cls: 'b-info' }
+    ],
+    note: 'Отсутствие простых циклов характеризует леса и деревья (тема 17), а отсутствие простых циклов нечётной длины — двудольные графы (тема 19).'
+  },
+  {
+    pill: '6. Изоморфизм: K₃,₃ vs призма',
+    mode: 'iso',
+    title: 'Шаг 6. Два НЕИЗОМОРФНЫХ 3-регулярных графа на 6 вершинах: K₃,₃ и треугольная призма',
+    desc: 'Оба графа простые, связные, имеют |V| = 6, |E| = 9 и одинаковую степенную последовательность (3, 3, 3, 3, 3, 3). Однако в треугольной призме есть два треугольника C₃ (подсвечены жёлтым), а K₃,₃ двудолен (синие ↔ фиолетовые) и не содержит ни одного нечётного цикла!',
+    note: 'Инвариант «число треугольников C₃» различается: 0 у K₃,₃ против 2 у призмы ⇒ K₃,₃ ≇ Призма. Равенство степеней — лишь необходимое, но не достаточное условие изоморфизма!'
+  }
+];
+
+// ====== STATE ======
+let activeTab = 1;
+let step = 0;
+let selI = 1;
+let selJ = 3;
+let selectedWalkIdx = 0;
+
+function stepsCount() {
+  return activeTab === 1 ? TAB1_STEPS.length : TAB2_STEPS.length;
+}
+
+// ====== LINEAR ALGEBRA HELPERS ======
+function buildAdjMatrix() {
+  const n = G1_NODES.length;
+  const A = Array.from({ length: n }, () => Array(n).fill(0));
+  for (const [u, v] of G1_EDGES) {
+    A[u - 1][v - 1] = 1;
+    A[v - 1][u - 1] = 1;
+  }
+  return A;
+}
+
+function matMul(X, Y) {
+  const n = X.length;
+  const Z = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      let s = 0;
+      for (let r = 0; r < n; r++) s += X[i][r] * Y[r][j];
+      Z[i][j] = s;
+    }
+  }
+  return Z;
+}
+
+function matPow(A, k) {
+  const n = A.length;
+  let R = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))
+  );
+  for (let t = 0; t < k; t++) R = matMul(R, A);
+  return R;
+}
+
+function enumerateWalks(A, i, j, k) {
+  const res = [];
+  function dfs(cur, left, path) {
+    if (left === 0) {
+      if (cur === j) res.push(path.slice());
+      return;
+    }
+    for (let nxt = 1; nxt <= A.length; nxt++) {
+      if (A[cur - 1][nxt - 1] === 1) {
+        path.push(nxt);
+        dfs(nxt, left - 1, path);
+        path.pop();
+      }
+    }
+  }
+  dfs(i, k, [i]);
+  return res;
+}
+
+// ====== UI SWITCHING ======
+function switchTab(t) {
+  activeTab = t;
+  step = 0;
+  selectedWalkIdx = 0;
+  if (t === 1) {
+    selI = TAB1_STEPS[0].defI;
+    selJ = TAB1_STEPS[0].defJ;
+  }
+  document.getElementById('tab1Btn').classList.toggle('active', t === 1);
+  document.getElementById('tab2Btn').classList.toggle('active', t === 2);
+  document.getElementById('tab1View').style.display = t === 1 ? '' : 'none';
+  document.getElementById('tab2View').style.display = t === 2 ? '' : 'none';
+  render();
+}
+
+function goStep(s) {
+  const maxS = stepsCount() - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  selectedWalkIdx = 0;
+  if (activeTab === 1) {
+    selI = TAB1_STEPS[step].defI;
+    selJ = TAB1_STEPS[step].defJ;
+  }
+  render();
+}
+
+function onPairChange() {
+  selI = parseInt(document.getElementById('selI').value, 10);
+  selJ = parseInt(document.getElementById('selJ').value, 10);
+  selectedWalkIdx = 0;
+  renderTab1();
+}
+
+function selectCell(i, j) {
+  selI = i;
+  selJ = j;
+  selectedWalkIdx = 0;
+  renderTab1();
+}
+
+function selectWalk(idx) {
+  selectedWalkIdx = idx;
+  renderTab1();
+}
+
+// ====== RENDERING ======
+function render() {
+  const list = activeTab === 1 ? TAB1_STEPS : TAB2_STEPS;
+  const cur = list[step];
+
+  document.getElementById('progLabel').textContent = `Шаг ${step + 1} / ${list.length}`;
+  document.getElementById('firstBtn').disabled = step === 0;
+  document.getElementById('prevBtn').disabled = step === 0;
+  document.getElementById('nextBtn').disabled = step === list.length - 1;
+  document.getElementById('lastBtn').disabled = step === list.length - 1;
+
+  document.getElementById('stepTitle').textContent = cur.title;
+  document.getElementById('stepDesc').textContent = cur.desc;
+
+  const pills = document.getElementById('pillsBar');
+  pills.innerHTML = '';
+  list.forEach((st, idx) => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (idx === step ? ' active' : idx < step ? ' done' : '');
+    b.textContent = st.pill;
+    b.onclick = () => goStep(idx);
+    pills.appendChild(b);
+  });
+
+  if (activeTab === 1) renderTab1();
+  else renderTab2();
+}
+
+function renderTab1() {
+  const st = TAB1_STEPS[step];
+  const k = st.k;
+  const A = buildAdjMatrix();
+  const Ak = matPow(A, k);
+  const Aprev = k > 1 ? matPow(A, k - 1) : null;
+  const walks = enumerateWalks(A, selI, selJ, k);
+  if (selectedWalkIdx >= walks.length) selectedWalkIdx = 0;
+  const activeWalk = walks.length > 0 ? walks[selectedWalkIdx] : null;
+
+  // Populate selectors
+  const sI = document.getElementById('selI');
+  const sJ = document.getElementById('selJ');
+  if (sI.options.length === 0) {
+    for (let v = 1; v <= 6; v++) {
+      sI.add(new Option(`v${v} (${v})`, v));
+      sJ.add(new Option(`v${v} (${v})`, v));
+    }
+  }
+  sI.value = selI;
+  sJ.value = selJ;
+
+  document.getElementById('pairBadge').textContent = `Пара (${selI} → ${selJ})`;
+  document.getElementById('matTitle').textContent = k === 1 ? 'Матрица смежности A' : `Степень матрицы смежности A^${k}`;
+  document.getElementById('powBadge').textContent = `k = ${k}`;
+
+  // Degrees
+  const degs = G1_NODES.map(nd => A[nd.id - 1].reduce((a, b) => a + b, 0));
+  const sumDeg = degs.reduce((a, b) => a + b, 0);
+  const oddNodes = G1_NODES.filter((_, idx) => degs[idx] % 2 === 1).map(nd => nd.id);
+
+  document.getElementById('handshakeBox').innerHTML =
+    `Σ deg(v) = ${degs.join(' + ')} = <b>${sumDeg}</b> = 2·|E| = 2·${G1_EDGES.length} ✓<br>` +
+    `Вершины нечётной степени: {${oddNodes.join(', ')}} — количество = <b>${oddNodes.length}</b> (чётно ✓)`;
+
+  document.getElementById('oddCheckBadge').textContent = `Нечётных вершин: ${oddNodes.length} (чётно ✓)`;
+
+  // Degree table
+  let degHtml = '<tr><th>Вершина</th>' + G1_NODES.map(n => `<th>${n.id}</th>`).join('') + '<th>Сумма / итог</th></tr>';
+  degHtml += '<tr><th>Компонента</th>' + G1_NODES.map(n => `<td>C${n.comp}</td>`).join('') + '<td>c(G) = 2</td></tr>';
+  degHtml += '<tr><th>deg(v)</th>' + degs.map(d => `<td><b>${d}</b></td>`).join('') + `<td><b>${sumDeg} = 2·5</b></td></tr>`;
+  degHtml += '<tr><th>Тип</th>' + degs.map(d => {
+    const label = d === 0 ? 'изол.' : d === 1 ? 'лист (неч.)' : (d % 2 ? 'нечёт.' : 'чётн.');
+    const cls = d % 2 ? 'b-odd' : 'b-even';
+    return `<td><span class="badge ${cls}">${label}</span></td>`;
+  }).join('') + `<td><span class="badge b-even">${oddNodes.length} нечёт.</span></td></tr>`;
+  document.getElementById('degTable').innerHTML = degHtml;
+
+  // Matrix table
+  let mHtml = '<tr><th>i \\ j</th>' + [1,2,3,4,5,6].map((j, idx) =>
+    `<th class="${idx === 3 ? 'block-sep' : ''}">${j}</th>`
+  ).join('') + '</tr>';
+  for (let i = 1; i <= 6; i++) {
+    mHtml += `<tr class="${i === 4 ? 'block-sep-row' : ''}"><th>${i}</th>`;
+    for (let j = 1; j <= 6; j++) {
+      const val = Ak[i - 1][j - 1];
+      const cls = ['cell', val > 0 ? 'nonzero' : 'zero'];
+      if (j === 4) cls.push('block-sep');
+      if (i === selI && j === selJ) cls.push('sel');
+      mHtml += `<td class="${cls.join(' ')}" onclick="selectCell(${i},${j})">${val}</td>`;
+    }
+    mHtml += '</tr>';
+  }
+  document.getElementById('matTable').innerHTML = mHtml;
+
+  // Walks summary
+  let sumFormula = '';
+  if (k === 1) {
+    sumFormula = `(A¹)<sub>${selI},${selJ}</sub> = <b>${Ak[selI-1][selJ-1]}</b> (${Ak[selI-1][selJ-1] ? 'ребро есть' : 'ребра нет'}).`;
+  } else {
+    const terms = [];
+    for (let r = 1; r <= 6; r++) {
+      const a = Aprev[selI - 1][r - 1];
+      const b = A[r - 1][selJ - 1];
+      if (a > 0 || b > 0) terms.push(`${a}·${b}`);
+    }
+    sumFormula = `(A<sup>${k}</sup>)<sub>${selI},${selJ}</sub> = Σ<sub>r</sub> (A<sup>${k-1}</sup>)<sub>${selI},r</sub>·A<sub>r,${selJ}</sub> = ${terms.join(' + ') || '0'} = <b>${Ak[selI-1][selJ-1]}</b> маршрутов длины ${k}.`;
+  }
+  if (k === 3) {
+    const tr = Ak.reduce((acc, row, idx) => acc + row[idx], 0);
+    sumFormula += `<br>След tr(A³) = ${Ak.map((r,i)=>r[i]).join('+')} = ${tr} ⇒ треугольников C₃: ${tr}/6 = <b>${tr/6}</b>.`;
+  }
+  document.getElementById('walksSummary').innerHTML = sumFormula;
+
+  const wList = document.getElementById('walksList');
+  wList.innerHTML = '';
+  if (walks.length === 0) {
+    wList.innerHTML = '<span style="color:#93a0b8;font-size:0.84rem;">Маршрутов этой длины между выбранными вершинами нет.</span>';
+  } else {
+    walks.forEach((w, idx) => {
+      const ch = document.createElement('button');
+      ch.className = 'walk-chip' + (idx === selectedWalkIdx ? ' active' : '');
+      ch.textContent = `#${idx + 1}: ${w.join(' → ')}`;
+      ch.onclick = () => selectWalk(idx);
+      wList.appendChild(ch);
+    });
+  }
+
+  // Draw SVG Tab 1
+  drawGraph1(degs, activeWalk);
+}
+
+function drawGraph1(degs, activeWalk) {
+  const svg = document.getElementById('svgTab1');
+  const pos = {};
+  G1_NODES.forEach(n => { pos[n.id] = n; });
+
+  // Count how many times each edge is used in activeWalk
+  const edgeUse = {};
+  if (activeWalk) {
+    for (let t = 0; t < activeWalk.length - 1; t++) {
+      const a = activeWalk[t], b = activeWalk[t + 1];
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      edgeUse[key] = (edgeUse[key] || 0) + 1;
+    }
+  }
+
+  let html = `
+    <defs>
+      <marker id="arrY" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+      </marker>
+    </defs>
+    <rect x="28" y="24" width="318" height="232" rx="14" fill="rgba(56,189,248,0.05)" stroke="#1e3a5f" stroke-dasharray="6,4"/>
+    <text x="42" y="45" fill="#38bdf8" font-size="12" font-weight="700">Компонента C₁</text>
+    <rect x="358" y="24" width="76" height="232" rx="14" fill="rgba(167,139,250,0.06)" stroke="#4c3378" stroke-dasharray="6,4"/>
+    <text x="372" y="45" fill="#a78bfa" font-size="12" font-weight="700">C₂</text>
+  `;
+
+  // Base edges
+  for (const [u, v] of G1_EDGES) {
+    const key = u < v ? `${u}-${v}` : `${v}-${u}`;
+    const used = edgeUse[key] || 0;
+    const stroke = used > 0 ? '#fbbf24' : '#475569';
+    const sw = used > 0 ? 3.5 : 2.2;
+    html += `<line x1="${pos[u].x}" y1="${pos[u].y}" x2="${pos[v].x}" y2="${pos[v].y}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  }
+
+  // Directed curved overlays for active walk steps
+  if (activeWalk && activeWalk.length > 1) {
+    for (let t = 0; t < activeWalk.length - 1; t++) {
+      const a = pos[activeWalk[t]], b = pos[activeWalk[t + 1]];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const nx = -uy, ny = ux;
+      const off = 13 + t * 5;
+      const sx = a.x + ux * 20, sy = a.y + uy * 20;
+      const ex = b.x - ux * 22, ey = b.y - uy * 22;
+      const cx = (sx + ex) / 2 + nx * off;
+      const cy = (sy + ey) / 2 + ny * off;
+      html += `<path d="M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4,2" marker-end="url(#arrY)"/>`;
+      const lx = (sx + 2 * cx + ex) / 4;
+      const ly = (sy + 2 * cy + ey) / 4;
+      html += `<circle cx="${lx}" cy="${ly}" r="8" fill="#181c26" stroke="#fbbf24" stroke-width="1.2"/>`;
+      html += `<text x="${lx}" y="${ly + 3.5}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700">${t + 1}</text>`;
+    }
+  }
+
+  // Nodes
+  G1_NODES.forEach((n, idx) => {
+    const isStart = n.id === selI;
+    const isEnd = n.id === selJ;
+    const odd = degs[idx] % 2 === 1;
+    const fill = n.comp === 1 ? '#0e293d' : '#241a3d';
+    const stroke = (isStart || isEnd) ? '#fbbf24' : (odd ? '#fb7185' : (n.comp === 1 ? '#38bdf8' : '#a78bfa'));
+    const sw = (isStart || isEnd) ? 3.2 : 2.2;
+    html += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" style="cursor:pointer" onclick="selectCell(${n.id}, ${selJ})"/>`;
+    html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700" style="pointer-events:none">${n.id}</text>`;
+    html += `<text x="${n.x}" y="${n.y + 32}" text-anchor="middle" fill="${odd ? '#fb7185' : '#34d399'}" font-size="11" font-weight="700">deg=${degs[idx]}</text>`;
+    if (isStart || isEnd) {
+      const tag = isStart && isEnd ? 'i=j' : (isStart ? 'start i' : 'end j');
+      html += `<text x="${n.x}" y="${n.y - 23}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">${tag}</text>`;
+    }
+  });
+
+  svg.innerHTML = html;
+}
+
+// ====== TAB 2 RENDERING ======
+function renderTab2() {
+  const st = TAB2_STEPS[step];
+  const grid = document.getElementById('tab2Grid');
+
+  if (st.mode === 'walk') {
+    const badgesHtml = st.badges.map(b => `<span class="badge ${b.cls}">${b.text}</span>`).join(' ');
+    grid.innerHTML = `
+      <div class="pane">
+        <h3>
+          <span>Граф-полигон (5 вершин, 7 рёбер)</span>
+          <span class="badge b-info">Последовательность: ${st.seq.join(' → ')}</span>
+        </h3>
+        <svg class="graph" id="svgWalk" viewBox="0 0 460 300"></svg>
+        <div class="legend">
+          <span><i class="dot" style="background:#34d399"></i>Активная последовательность</span>
+          <span><i class="dot" style="background:#fb7185"></i>Повтор ребра / вырезанный замкнутый участок</span>
+          <span><i class="dot" style="background:#fbbf24"></i>Повторяющаяся вершина</span>
+        </div>
+      </div>
+      <div class="pane">
+        <h3><span>Разбор свойств по «Графы 3.pdf» (стр. 6–7)</span></h3>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${badgesHtml}</div>
+        <div class="formula-box">
+          <b>Вершинная запись:</b> M = (${st.seq.join(', ')})<br>
+          <b>Длина:</b> k = ${st.seq.length - 1}<br>
+          <b>Начало / конец:</b> v₀ = ${st.seq[0]}, vₖ = ${st.seq[st.seq.length - 1]} (${st.seq[0] === st.seq[st.seq.length - 1] ? 'замкнутый' : 'незамкнутый'})<br>
+          <b>Рёбра по шагам:</b> ${st.seq.slice(0, -1).map((v, idx) => `{${v},${st.seq[idx + 1]}}`).join(', ')}
+        </div>
+        <div class="formula-box" style="margin-top:10px;border-left:3px solid #fbbf24;">${st.note}</div>
+        <table class="deg" style="margin-top:12px;">
+          <tr><th>Понятие курса</th><th>Замкнут?</th><th>Повтор рёбер</th><th>Повтор вершин</th></tr>
+          <tr><td>Маршрут</td><td>любой</td><td>да</td><td>да</td></tr>
+          <tr><td>Путь (цепь)</td><td>нет (v₀≠vₖ)</td><td><b>нет</b></td><td>да</td></tr>
+          <tr><td>Простой путь</td><td>нет (v₀≠vₖ)</td><td><b>нет</b></td><td><b>нет</b></td></tr>
+          <tr><td>Цикл</td><td>да (v₀=vₖ, k≥1)</td><td><b>нет</b></td><td>да</td></tr>
+          <tr><td>Простой цикл</td><td>да (v₀=vₖ, k≥1)</td><td><b>нет</b></td><td><b>нет</b> (кроме v₀=vₖ)</td></tr>
+        </table>
+      </div>
+    `;
+    drawWalkGraph(st);
+  } else {
+    grid.innerHTML = `
+      <div class="pane">
+        <h3>
+          <span>Граф G₁ = K₃,₃ (полный двудольный)</span>
+          <span class="badge b-info">Треугольников C₃: 0 | Обхват g = 4</span>
+        </h3>
+        <svg class="graph" id="svgK33" viewBox="0 0 420 260"></svg>
+        <div class="formula-box">
+          |V| = 6, |E| = 9, степени: (3, 3, 3, 3, 3, 3), связен.<br>
+          <b>Двудольность:</b> доли {1, 2, 3} (синие) и {4, 5, 6} (фиолетовые) ⇒ <b>нет нечётных циклов</b>, в частности нет треугольников C₃!
+        </div>
+      </div>
+      <div class="pane">
+        <h3>
+          <span>Граф G₂ = K₃ □ K₂ (треугольная призма)</span>
+          <span class="badge b-warn">Треугольников C₃: 2 | Обхват g = 3</span>
+        </h3>
+        <svg class="graph" id="svgPrism" viewBox="0 0 420 260"></svg>
+        <div class="formula-box">
+          |V| = 6, |E| = 9, степени: (3, 3, 3, 3, 3, 3), связен.<br>
+          <b>Различающий инвариант:</b> содержит <b>два треугольника</b> (a-b-c-a и d-e-f-d) ⇒ <b>K₃,₃ ≇ Призма!</b>
+        </div>
+      </div>
+    `;
+    drawIsoGraphs();
+  }
+}
+
+function drawWalkGraph(st) {
+  const svg = document.getElementById('svgWalk');
+  const pos = {};
+  W_NODES.forEach(n => { pos[n.id] = n; });
+
+  const edgeCounts = {};
+  const nodeCounts = {};
+  st.seq.forEach((v, idx) => {
+    if (idx < st.seq.length - 1 || st.seq[0] !== v) {
+      nodeCounts[v] = (nodeCounts[v] || 0) + 1;
+    }
+  });
+  for (let t = 0; t < st.seq.length - 1; t++) {
+    const a = st.seq[t], b = st.seq[t + 1];
+    const k = a < b ? `${a}-${b}` : `${b}-${a}`;
+    edgeCounts[k] = (edgeCounts[k] || 0) + 1;
+  }
+
+  let html = `
+    <defs>
+      <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+      </marker>
+      <marker id="arrR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+      </marker>
+    </defs>
+  `;
+
+  // Base edges
+  for (const [u, v] of W_EDGES) {
+    const k = u < v ? `${u}-${v}` : `${v}-${u}`;
+    const c = edgeCounts[k] || 0;
+    const stroke = c > 1 ? '#fb7185' : (c === 1 ? '#34d399' : '#334155');
+    const sw = c > 0 ? 3.2 : 2;
+    html += `<line x1="${pos[u].x}" y1="${pos[u].y}" x2="${pos[v].x}" y2="${pos[v].y}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  }
+
+  // Cut loop highlight if present (step 3)
+  if (st.highlightCut) {
+    const cut = st.highlightCut;
+    for (let t = 0; t < cut.length - 1; t++) {
+      const a = pos[cut[t]], b = pos[cut[t + 1]];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fb7185" stroke-width="3" stroke-dasharray="6,5"/>`;
+    }
+    html += `<text x="325" y="160" fill="#fb7185" font-size="11.5" font-weight="700" text-anchor="middle">Вырезанный участок</text>`;
+    html += `<text x="325" y="175" fill="#fb7185" font-size="11" text-anchor="middle">(2 → 3 → 5 → 2)</text>`;
+  }
+
+  // Step arrows
+  const seenDir = {};
+  for (let t = 0; t < st.seq.length - 1; t++) {
+    const u = st.seq[t], v = st.seq[t + 1];
+    const k = u < v ? `${u}-${v}` : `${v}-${u}`;
+    const repeated = edgeCounts[k] > 1;
+    const occ = (seenDir[k] || 0);
+    seenDir[k] = occ + 1;
+
+    const a = pos[u], b = pos[v];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const nx = -uy, ny = ux;
+    const off = repeated ? (occ === 0 ? 18 : -18) : 14;
+    const sx = a.x + ux * 21, sy = a.y + uy * 21;
+    const ex = b.x - ux * 23, ey = b.y - uy * 23;
+    const cx = (sx + ex) / 2 + nx * off;
+    const cy = (sy + ey) / 2 + ny * off;
+    const col = repeated ? '#fb7185' : '#34d399';
+    const mark = repeated ? 'url(#arrR)' : 'url(#arrG)';
+    html += `<path d="M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}" fill="none" stroke="${col}" stroke-width="2" marker-end="${mark}"/>`;
+    const lx = (sx + 2 * cx + ex) / 4;
+    const ly = (sy + 2 * cy + ey) / 4;
+    html += `<circle cx="${lx}" cy="${ly}" r="8.5" fill="#0f1117" stroke="${col}" stroke-width="1.2"/>`;
+    html += `<text x="${lx}" y="${ly + 3.5}" text-anchor="middle" fill="${col}" font-size="10" font-weight="700">${t + 1}</text>`;
+  }
+
+  // Nodes
+  for (const n of W_NODES) {
+    const rep = (nodeCounts[n.id] || 0) > 1;
+    const inSeq = st.seq.includes(n.id);
+    const fill = rep ? '#3b2d12' : (inSeq ? '#0e2f26' : '#181c26');
+    const stroke = rep ? '#fbbf24' : (inSeq ? '#34d399' : '#475569');
+    html += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="${stroke}" stroke-width="${rep ? 3.2 : 2.3}"/>`;
+    html += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${n.id}</text>`;
+    if (rep) {
+      html += `<text x="${n.x}" y="${n.y - 24}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">повтор!</text>`;
+    }
+  }
+  svg.innerHTML = html;
+}
+
+function drawIsoGraphs() {
+  // K3,3
+  const svg1 = document.getElementById('svgK33');
+  const L = [
+    { id: '1', x: 95,  y: 55 },
+    { id: '2', x: 210, y: 55 },
+    { id: '3', x: 325, y: 55 }
+  ];
+  const R = [
+    { id: '4', x: 95,  y: 205 },
+    { id: '5', x: 210, y: 205 },
+    { id: '6', x: 325, y: 205 }
+  ];
+  let h1 = '';
+  for (const u of L) {
+    for (const v of R) {
+      h1 += `<line x1="${u.x}" y1="${u.y}" x2="${v.x}" y2="${v.y}" stroke="#475569" stroke-width="2"/>`;
+    }
+  }
+  for (const u of L) {
+    h1 += `<circle cx="${u.x}" cy="${u.y}" r="17" fill="#0e293d" stroke="#38bdf8" stroke-width="2.5"/>`;
+    h1 += `<text x="${u.x}" y="${u.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${u.id}</text>`;
+  }
+  for (const v of R) {
+    h1 += `<circle cx="${v.x}" cy="${v.y}" r="17" fill="#241a3d" stroke="#a78bfa" stroke-width="2.5"/>`;
+    h1 += `<text x="${v.x}" y="${v.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${v.id}</text>`;
+  }
+  h1 += `<text x="210" y="23" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="700">Доля V₁ (внутри рёбер нет)</text>`;
+  h1 += `<text x="210" y="245" text-anchor="middle" fill="#a78bfa" font-size="11.5" font-weight="700">Доля V₂ (внутри рёбер нет)</text>`;
+  svg1.innerHTML = h1;
+
+  // Triangular Prism
+  const svg2 = document.getElementById('svgPrism');
+  const P = {
+    a: { x: 115, y: 55 },
+    b: { x: 55,  y: 200 },
+    c: { x: 175, y: 200 },
+    d: { x: 305, y: 55 },
+    e: { x: 245, y: 200 },
+    f: { x: 365, y: 200 }
+  };
+  let h2 = `
+    <polygon points="115,55 55,200 175,200" fill="rgba(251,191,36,0.12)"/>
+    <polygon points="305,55 245,200 365,200" fill="rgba(251,191,36,0.12)"/>
+  `;
+  const prismCross = [['a','d'], ['b','e'], ['c','f']];
+  const prismTri = [['a','b'], ['b','c'], ['c','a'], ['d','e'], ['e','f'], ['f','d']];
+  for (const [u, v] of prismCross) {
+    const bend = u === 'b' ? 238 : (u === 'c' ? 168 : 42);
+    if (u === 'a') {
+      h2 += `<line x1="${P[u].x}" y1="${P[u].y}" x2="${P[v].x}" y2="${P[v].y}" stroke="#64748b" stroke-width="2.2"/>`;
+    } else {
+      const mx = (P[u].x + P[v].x) / 2;
+      h2 += `<path d="M ${P[u].x} ${P[u].y} Q ${mx} ${bend} ${P[v].x} ${P[v].y}" fill="none" stroke="#64748b" stroke-width="2.2"/>`;
+    }
+  }
+  for (const [u, v] of prismTri) {
+    h2 += `<line x1="${P[u].x}" y1="${P[u].y}" x2="${P[v].x}" y2="${P[v].y}" stroke="#fbbf24" stroke-width="3"/>`;
+  }
+  for (const [id, pt] of Object.entries(P)) {
+    h2 += `<circle cx="${pt.x}" cy="${pt.y}" r="17" fill="#2d2410" stroke="#fbbf24" stroke-width="2.4"/>`;
+    h2 += `<text x="${pt.x}" y="${pt.y + 5}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700">${id}</text>`;
+  }
+  h2 += `<text x="115" y="155" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">C₃ #1</text>`;
+  h2 += `<text x="305" y="155" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">C₃ #2</text>`;
+  svg2.innerHTML = h2;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowLeft') goStep(step - 1);
+  if (e.key === 'ArrowRight') goStep(step + 1);
+});
+
+render();
+</script>
+</body>
+</html>

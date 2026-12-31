@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09. Китайская теорема об остатках (КТО)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #0b1220;
+    --b: #334155;
+    --t: #e2e8f0;
+    --m: #94a3b8;
+    --a: #38bdf8;
+    --g: #34d399;
+    --y: #fbbf24;
+    --r: #fb7185;
+    --p: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--t);
+    padding: 20px;
+    line-height: 1.55;
+  }
+  .w { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.38rem; }
+  .sub { color: var(--m); margin: 0 0 14px; font-size: 0.92rem; }
+  .tabs, .ctrl, .step-bar, .rem-row {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+  }
+  .tab, button.c, .chip-btn {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    color: var(--t);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .chip-btn { padding: 5px 10px; font-size: 0.83rem; }
+  .tab:hover, button.c:hover:not(:disabled), .chip-btn:hover { border-color: var(--a); }
+  .tab.on { background: #0284c7; border-color: var(--a); color: #fff; }
+  button.c:disabled { opacity: 0.38; cursor: default; }
+  .prog { margin-left: auto; color: var(--a); font-weight: 700; font-size: 0.92rem; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--b);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    color: var(--m);
+    cursor: pointer;
+  }
+  .pill.active { background: #0c4a6e; border-color: var(--a); color: #e0f2fe; }
+  .pill.done { border-color: #065f46; color: var(--g); }
+  .pill.warn.active { background: #881337; border-color: var(--r); color: #ffe4e6; }
+  .rem-row {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.88rem;
+  }
+  .rem-row select {
+    background: var(--panel);
+    color: var(--t);
+    border: 1px solid var(--b);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+  }
+  .math-box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 10px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.94rem;
+    overflow-x: auto;
+  }
+  .eq-big { font-size: 1.08rem; font-weight: 700; color: #f8fafc; margin: 5px 0; }
+  .hl-a { color: var(--a); font-weight: 700; }
+  .hl-g { color: var(--g); font-weight: 700; }
+  .hl-y { color: var(--y); font-weight: 700; }
+  .hl-r { color: var(--r); font-weight: 700; }
+  .hl-p { color: var(--p); font-weight: 700; }
+  .exp {
+    background: var(--panel2);
+    border-left: 4px solid var(--a);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-top: 12px;
+    font-size: 0.92rem;
+  }
+  .exp.ok { border-left-color: var(--g); }
+  .exp.warn { border-left-color: var(--r); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 0.86rem;
+    font-family: ui-monospace, monospace;
+  }
+  th, td { border: 1px solid var(--b); padding: 7px 8px; text-align: center; }
+  th { background: #0b1220; color: #cbd5e1; font-family: system-ui, sans-serif; }
+  .col-hi { background: rgba(56, 189, 248, 0.14); }
+  .col-ok { background: rgba(52, 211, 153, 0.14); }
+  .col-dim { opacity: 0.3; }
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .subcard {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .subcard h3 { margin: 0 0 8px; font-size: 0.95rem; }
+  td.cell-click { cursor: pointer; transition: background 0.15s; }
+  td.cell-click:hover { background: rgba(56, 189, 248, 0.22); }
+  td.cell-sel { outline: 2px solid var(--y); background: rgba(251, 191, 36, 0.22) !important; }
+  td.cell-fill { background: rgba(56, 189, 248, 0.15); color: #e0f2fe; font-weight: 700; }
+  td.cell-unit { background: rgba(52, 211, 153, 0.22); color: #d1fae5; font-weight: 700; }
+  td.cell-new { background: rgba(251, 191, 36, 0.24); color: #fef3c7; font-weight: 800; }
+  td.cell-coll { background: rgba(251, 113, 133, 0.22); color: #ffe4e6; font-weight: 700; }
+  td.cell-empty { background: #0d1424; color: #475569; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--b);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .k { font-size: 0.76rem; color: var(--m); margin-bottom: 3px; }
+  .v { font-weight: 700; font-family: ui-monospace, monospace; font-size: 0.96rem; }
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>09. Китайская теорема об остатках (КТО)</h1>
+  <p class="sub">Офлайн-визуализация к билету №9. Переключай шаги кнопками или клавишами <strong>← / →</strong>.</p>
+
+  <div class="tabs">
+    <button class="tab on" id="tab0" onclick="switchTab(0)">1. Конструктивное решение: x ≡ (2, 3, 2) mod (3, 5, 7)</button>
+    <button class="tab" id="tab1" onclick="switchTab(1)">2. Биекция ℤ₁₅ ↔ ℤ₃ × ℤ₅ и провал для ℤ₄ × ℤ₆</button>
+  </div>
+
+  <div class="ctrl">
+    <button class="c" id="b0" onclick="go(0)">⏮</button>
+    <button class="c" id="bp" onclick="go(curStep() - 1)">← Назад</button>
+    <button class="c" id="bn" onclick="go(curStep() + 1)">Вперёд →</button>
+    <button class="c" id="bl" onclick="go(maxStep())">⏭</button>
+    <span class="prog" id="pr"></span>
+  </div>
+
+  <div class="card" id="main"></div>
+</div>
+
+<script>
+let tab = 0;
+let step0 = 0;
+let step1 = 0;
+let rems = [2, 3, 2]; // Sun-Tzu default: x ≡ 2 (mod 3), 3 (mod 5), 2 (mod 7) -> 23
+let selZ15 = 7;
+
+const MODS = [3, 5, 7];
+const M_TOT = 105;
+const MI = [35, 21, 15];
+const YI = [2, 1, 1];
+const EI = [70, 21, 15];
+
+const PILLS0 = [
+  '1. Постановка и M=105',
+  '2. Частные Mᵢ = M/mᵢ',
+  '3. Обратные yᵢ = Mᵢ⁻¹',
+  '4. Ортобазис eᵢ = Mᵢyᵢ',
+  '5. Сборка ∑ rᵢeᵢ',
+  '6. Остаток mod 105 и проверка'
+];
+
+const PILLS1 = [
+  '1. ℤ₁₅: x = 0…4',
+  '2. ℤ₁₅: x = 0…9',
+  '3. ℤ₁₅: полная биекция',
+  '4. Группа ℤ₁₅* ≅ ℤ₃*×ℤ₅*',
+  '5. ℤ₄×ℤ₆: x = 0…11',
+  '6. ℤ₄×ℤ₆: коллизии (0…23)'
+];
+
+function curStep() { return tab === 0 ? step0 : step1; }
+function maxStep() { return 5; }
+
+function go(s) {
+  const c = Math.max(0, Math.min(maxStep(), s));
+  if (tab === 0) step0 = c;
+  else step1 = c;
+  render();
+}
+
+function switchTab(t) { tab = t; render(); }
+
+function setRem(idx, val) {
+  rems[idx] = Number(val);
+  render();
+}
+
+function resetSunTzu() {
+  rems = [2, 3, 2];
+  render();
+}
+
+function pickZ15(x) {
+  selZ15 = x;
+  render();
+}
+
+function renderTab0() {
+  const pills = PILLS0.map((lbl, i) => {
+    const cls = i === step0 ? 'active' : (i < step0 ? 'done' : '');
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  const [r1, r2, r3] = rems;
+  const terms = [r1 * EI[0], r2 * EI[1], r3 * EI[2]];
+  const rawSum = terms[0] + terms[1] + terms[2];
+  const ans = ((rawSum % M_TOT) + M_TOT) % M_TOT;
+  const qAns = Math.floor(rawSum / M_TOT);
+
+  // Garner verification for arbitrary (r1, r2, r3):
+  const v1 = r1;
+  const v2 = (((r2 - v1) * 2) % 5 + 5) % 5; // 3^-1 mod 5 = 2
+  const p2 = v1 + 3 * v2;
+  const v3 = ((r3 - p2) % 7 + 7) % 7; // 15^-1 mod 7 = 1^-1 = 1
+
+  const remControls = `<div class="rem-row">
+    <span>Остатки (можешь менять!):</span>
+    <label>r₁ (mod 3): <select onchange="setRem(0, this.value)">${[0,1,2].map(v => `<option value="${v}" ${v===r1?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label>r₂ (mod 5): <select onchange="setRem(1, this.value)">${[0,1,2,3,4].map(v => `<option value="${v}" ${v===r2?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label>r₃ (mod 7): <select onchange="setRem(2, this.value)">${[0,1,2,3,4,5,6].map(v => `<option value="${v}" ${v===r3?'selected':''}>${v}</option>`).join('')}</select></label>
+    <button class="chip-btn" onclick="resetSunTzu()">Сунь-Цзы (2, 3, 2)</button>
+  </div>`;
+
+  const tableHtml = `<table>
+    <thead>
+      <tr>
+        <th>i</th>
+        <th>mᵢ</th>
+        <th>rᵢ</th>
+        <th class="${step0 === 1 ? 'col-hi' : (step0 < 1 ? 'col-dim' : '')}">Mᵢ = 105 / mᵢ</th>
+        <th class="${step0 === 2 ? 'col-hi' : (step0 < 2 ? 'col-dim' : '')}">Mᵢ mod mᵢ</th>
+        <th class="${step0 === 2 ? 'col-hi' : (step0 < 2 ? 'col-dim' : '')}">yᵢ = Mᵢ⁻¹ mod mᵢ</th>
+        <th class="${step0 === 3 ? 'col-hi' : (step0 < 3 ? 'col-dim' : '')}">eᵢ = Mᵢ·yᵢ</th>
+        <th class="${step0 === 3 ? 'col-hi' : (step0 < 3 ? 'col-dim' : '')}">(eᵢ mod 3, 5, 7)</th>
+        <th class="${step0 >= 4 ? 'col-ok' : 'col-dim'}">rᵢ · eᵢ</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${[0, 1, 2].map(i => {
+        const vec = i === 0 ? '(1, 0, 0)' : (i === 1 ? '(0, 1, 0)' : '(0, 0, 1)');
+        return `<tr>
+          <td><strong>${i + 1}</strong></td>
+          <td>${MODS[i]}</td>
+          <td class="hl-y">${rems[i]}</td>
+          <td class="${step0 < 1 ? 'col-dim' : (step0 === 1 ? 'col-hi hl-a' : '')}">${step0 >= 1 ? MI[i] : '—'}</td>
+          <td class="${step0 < 2 ? 'col-dim' : (step0 === 2 ? 'col-hi' : '')}">${step0 >= 2 ? MI[i] % MODS[i] : '—'}</td>
+          <td class="${step0 < 2 ? 'col-dim' : (step0 === 2 ? 'col-hi hl-p' : '')}">${step0 >= 2 ? YI[i] : '—'}</td>
+          <td class="${step0 < 3 ? 'col-dim' : (step0 === 3 ? 'col-hi hl-g' : '')}">${step0 >= 3 ? EI[i] : '—'}</td>
+          <td class="${step0 < 3 ? 'col-dim' : (step0 === 3 ? 'col-hi hl-g' : '')}">${step0 >= 3 ? vec : '—'}</td>
+          <td class="${step0 < 4 ? 'col-dim' : 'col-ok hl-g'}">${step0 >= 4 ? `${rems[i]}·${EI[i]} = ${terms[i]}` : '—'}</td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+
+  let box = '', exp = '';
+  if (step0 === 0) {
+    box = `<div class="math-box">
+      <div class="eq-big">Система: &nbsp; x ≡ <span class="hl-y">${r1}</span> (mod 3), &nbsp; x ≡ <span class="hl-y">${r2}</span> (mod 5), &nbsp; x ≡ <span class="hl-y">${r3}</span> (mod 7)</div>
+      <div>Проверка условия КТО: gcd(3, 5) = gcd(3, 7) = gcd(5, 7) = <span class="hl-g">1</span> (попарно взаимно просты!).</div>
+      <div>Общий модуль: <span class="hl-a">M = 3 · 5 · 7 = 105</span> ⇒ решение существует и единственно в {0, …, 104}.</div>
+    </div>`;
+    exp = `<div class="exp"><strong>Шаг 1 (Проверка условия):</strong> Попарная взаимная простота гарантирует существование и единственность решения по модулю M = 105. Обрати внимание: базис e₁, e₂, e₃ зависит <em>только</em> от модулей (3, 5, 7) и не меняется при смене (r₁, r₂, r₃).</div>`;
+  } else if (step0 === 1) {
+    box = `<div class="math-box">
+      <div class="eq-big">Вычисляем произведения остальных модулей Mᵢ = M / mᵢ:</div>
+      <div>M₁ = 5·7 = <span class="hl-a">35</span> (делится на 5 и 7, gcd(35, 3) = 1)</div>
+      <div>M₂ = 3·7 = <span class="hl-a">21</span> (делится на 3 и 7, gcd(21, 5) = 1)</div>
+      <div>M₃ = 3·5 = <span class="hl-a">15</span> (делится на 3 и 5, gcd(15, 7) = 1)</div>
+    </div>`;
+    exp = `<div class="exp"><strong>Шаг 2 (Зануление чужих модулей):</strong> Каждый Mᵢ автоматически сравним с 0 по всем модулям mⱼ (j ≠ i), но взаимно прост со «своим» модулем mᵢ — поэтому для Mᵢ гарантированно найдётся обратный yᵢ mod mᵢ.</div>`;
+  } else if (step0 === 2) {
+    box = `<div class="math-box">
+      <div class="eq-big">Находим обратные yᵢ = Mᵢ⁻¹ mod mᵢ (решая Mᵢ·yᵢ ≡ 1 mod mᵢ):</div>
+      <div>i = 1: 35 ≡ 2 (mod 3) ⇒ 2·y₁ ≡ 1 (mod 3) ⇒ <span class="hl-p">y₁ = 2</span> &nbsp;(35·2 = 70 = 23·3 + 1 ✓)</div>
+      <div>i = 2: 21 ≡ 1 (mod 5) ⇒ 1·y₂ ≡ 1 (mod 5) ⇒ <span class="hl-p">y₂ = 1</span> &nbsp;(21·1 = 21 = 4·5 + 1 ✓)</div>
+      <div>i = 3: 15 ≡ 1 (mod 7) ⇒ 1·y₃ ≡ 1 (mod 7) ⇒ <span class="hl-p">y₃ = 1</span> &nbsp;(15·1 = 15 = 2·7 + 1 ✓)</div>
+    </div>`;
+    exp = `<div class="exp"><strong>Шаг 3 (Масштабирование до 1):</strong> Умножая Mᵢ на yᵢ, мы делаем остаток по «своему» модулю mᵢ равным 1, не нарушая нулевые остатки по всем остальным модулям!</div>`;
+  } else if (step0 === 3) {
+    box = `<div class="math-box">
+      <div class="eq-big">Ортогональные базисные элементы eᵢ = Mᵢ·yᵢ (аналог ортов i, j, k!):</div>
+      <div><span class="hl-g">e₁ = 35·2 = 70</span> &nbsp;↦&nbsp; (70 mod 3, 70 mod 5, 70 mod 7) = <span class="hl-g">(1, 0, 0)</span></div>
+      <div><span class="hl-g">e₂ = 21·1 = 21</span> &nbsp;↦&nbsp; (21 mod 3, 21 mod 5, 21 mod 7) = <span class="hl-g">(0, 1, 0)</span></div>
+      <div><span class="hl-g">e₃ = 15·1 = 15</span> &nbsp;↦&nbsp; (15 mod 3, 15 mod 5, 15 mod 7) = <span class="hl-g">(0, 0, 1)</span></div>
+      <div style="margin-top:6px;color:var(--m)">Проверка разложения единицы: e₁ + e₂ + e₃ = 70 + 21 + 15 = 106 ≡ 1 (mod 105) ✓</div>
+    </div>`;
+    exp = `<div class="exp ok"><strong>Шаг 4 (Символ Кронекера eᵢ ≡ δᵢⱼ mod mⱼ):</strong> Теперь любую тройку остатков (r₁, r₂, r₃) можно собрать линейной комбинацией r₁·e₁ + r₂·e₂ + r₃·e₃ — слагаемые не мешают друг другу!</div>`;
+  } else if (step0 === 4) {
+    box = `<div class="math-box">
+      <div class="eq-big">Линейная сборка решения x₀ = r₁·e₁ + r₂·e₂ + r₃·e₃:</div>
+      <div>x₀ = <span class="hl-y">${r1}</span>·<span class="hl-g">70</span> + <span class="hl-y">${r2}</span>·<span class="hl-g">21</span> + <span class="hl-y">${r3}</span>·<span class="hl-g">15</span> = ${terms[0]} + ${terms[1]} + ${terms[2]} = <span class="hl-a">${rawSum}</span></div>
+      <div>По модулю 3: ${r1}·1 + ${r2}·0 + ${r3}·0 = ${r1} ✓ &nbsp;|&nbsp; mod 5: ${r2} ✓ &nbsp;|&nbsp; mod 7: ${r3} ✓</div>
+    </div>`;
+    exp = `<div class="exp"><strong>Шаг 5:</strong> Число x₀ = ${rawSum} уже удовлетворяет всем трём сравнениям, но может превышать M = 105. Остаётся взять остаток по модулю 105.</div>`;
+  } else {
+    box = `<div class="math-box">
+      <div class="eq-big">Итоговый ответ: &nbsp; x = ${rawSum} mod 105 = <span class="hl-g">${ans}</span> &nbsp; (${rawSum} = ${qAns}·105 + ${ans})</div>
+      <div>Прямая проверка всех трёх сравнений:</div>
+      <div>• ${ans} = ${Math.floor(ans/3)}·3 + <span class="hl-g">${ans%3}</span> ≡ ${r1} (mod 3) ✓</div>
+      <div>• ${ans} = ${Math.floor(ans/5)}·5 + <span class="hl-g">${ans%5}</span> ≡ ${r2} (mod 5) ✓</div>
+      <div>• ${ans} = ${Math.floor(ans/7)}·7 + <span class="hl-g">${ans%7}</span> ≡ ${r3} (mod 7) ✓</div>
+      <div style="margin-top:6px;color:var(--m)">Сверка по Гарнеру: v₁=${v1}, v₂=${v2}, v₃=${v3} ⇒ ${v1} + ${v2}·3 + ${v3}·15 = <span class="hl-g">${v1 + 3*v2 + 15*v3}</span> ✓</div>
+    </div>`;
+    exp = `<div class="exp ok"><strong>Готово!</strong> Общее решение в ℤ: x = ${ans} + 105t (t ∈ ℤ). Попробуй поменять остатки (r₁, r₂, r₃) в строке сверху — ортогональный базис (70, 21, 15) мгновенно выдаст новое решение!</div>`;
+  }
+
+  return `<div class="step-bar">${pills}</div>${remControls}${box}${tableHtml}${exp}`;
+}
+
+function gcd(a, b) {
+  while (b) { const t = a % b; a = b; b = t; }
+  return a;
+}
+
+function renderZ15Table(maxX, highlightUnits) {
+  let rows = '';
+  for (let r3 = 0; r3 < 3; r3++) {
+    let cols = `<th>r₃ = ${r3}</th>`;
+    for (let r5 = 0; r5 < 5; r5++) {
+      const x = (10 * r3 + 6 * r5) % 15;
+      const visible = x <= maxX;
+      const isUnit = gcd(x, 15) === 1;
+      const isNew = visible && ((maxX === 4 && x <= 4) || (maxX === 9 && x >= 5 && x <= 9) || (maxX === 14 && !highlightUnits && x >= 10));
+      let cls = 'cell-click ';
+      if (!visible) cls += 'cell-empty';
+      else if (highlightUnits) cls += isUnit ? 'cell-unit' : 'cell-empty';
+      else if (isNew) cls += 'cell-new';
+      else cls += 'cell-fill';
+      if (visible && x === selZ15) cls += ' cell-sel';
+      cols += `<td class="${cls}" onclick="pickZ15(${x})" title="x = ${x} ↔ (${r3}, ${r5})">${visible ? x : '·'}</td>`;
+    }
+    rows += `<tr>${cols}</tr>`;
+  }
+  return `<table>
+    <thead><tr><th>ℤ₃ \\ ℤ₅</th><th>r₅=0</th><th>r₅=1</th><th>r₅=2</th><th>r₅=3</th><th>r₅=4</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function renderZ4Z6Table(maxX) {
+  const buckets = Array.from({ length: 4 }, () => Array.from({ length: 6 }, () => []));
+  for (let x = 0; x <= maxX; x++) {
+    buckets[x % 4][x % 6].push(x);
+  }
+  let rows = '';
+  for (let r4 = 0; r4 < 4; r4++) {
+    let cols = `<th>r₄ = ${r4}</th>`;
+    for (let r6 = 0; r6 < 6; r6++) {
+      const arr = buckets[r4][r6];
+      const compatible = (r4 % 2) === (r6 % 2);
+      let cls = '';
+      let txt = '∅';
+      if (arr.length === 0) {
+        cls = 'cell-empty';
+        txt = compatible ? '·' : '∅';
+      } else if (arr.length === 1) {
+        cls = 'cell-fill';
+        txt = String(arr[0]);
+      } else {
+        cls = 'cell-coll';
+        txt = arr.join(', ');
+      }
+      cols += `<td class="${cls}">${txt}</td>`;
+    }
+    rows += `<tr>${cols}</tr>`;
+  }
+  return `<table>
+    <thead><tr><th>ℤ₄ \\ ℤ₆</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function renderTab1() {
+  const pills = PILLS1.map((lbl, i) => {
+    const cls = (i >= 4 ? 'warn ' : '') + (i === step1 ? 'active' : (i < step1 ? 'done' : ''));
+    return `<button class="pill ${cls}" onclick="go(${i})">${lbl}</button>`;
+  }).join('');
+
+  const z15Max = step1 === 0 ? 4 : (step1 === 1 ? 9 : 14);
+  const hlUnits = step1 === 3;
+  const z46Max = step1 < 4 ? -1 : (step1 === 4 ? 11 : 23);
+
+  const r3 = selZ15 % 3, r5 = selZ15 % 5;
+  const selBanner = `<div class="grid" style="margin-top:8px">
+    <div class="box"><div class="k">Выбранная ячейка (кликни в ℤ₃×ℤ₅)</div><div class="v hl-y">x = ${selZ15} ↔ (${r3}, ${r5})</div></div>
+    <div class="box"><div class="k">Восстановление по КТО (e₁=10, e₂=6)</div><div class="v">10·${r3} + 6·${r5} = ${10*r3 + 6*r5} ≡ <span class="hl-g">${selZ15}</span> (mod 15)</div></div>
+    <div class="box"><div class="k">Обратимость в ℤ₁₅*</div><div class="v ${gcd(selZ15,15)===1?'hl-g':'hl-r'}">gcd(${selZ15}, 15) = ${gcd(selZ15,15)} (${gcd(selZ15,15)===1?'обратим ✓':'делитель нуля'})</div></div>
+  </div>`;
+
+  let box = '', exp = '';
+  if (step1 <= 2) {
+    box = `<div class="math-box">
+      <div class="eq-big">Отображение Φ : ℤ₁₅ → ℤ₃ × ℤ₅, &nbsp; x ↦ (x mod 3, x mod 5) &nbsp;—&nbsp; заполнено <span class="hl-g">${z15Max + 1} / 15</span> ячеек</div>
+      <div>Так как gcd(3, 5) = 1, диагональный шаг (+1, +1) обходит таблицу 3×5 без повторов и накрывает все 15 клеток!</div>
+    </div>`;
+    exp = step1 < 2
+      ? `<div class="exp"><strong>Заполнение диагоналями (x = 0…${z15Max}):</strong> жёлтым выделены только что добавленные числа. Нажимай «Вперёд →», чтобы дойти до полной биекции!</div>`
+      : `<div class="exp ok"><strong>Полная биекция ℤ₁₅ ↔ ℤ₃ × ℤ₅:</strong> каждая из 15 пар (r₃, r₅) занята <em>ровно одним</em> числом x ∈ {0, …, 14}. Более того, сложение и умножение по модулю 15 происходят независимо по координатам — это изоморфизм колец!</div>`;
+  } else if (step1 === 3) {
+    box = `<div class="math-box">
+      <div class="eq-big">Изоморфизм групп обратимых элементов: &nbsp; <span class="hl-g">ℤ₁₅* ≅ ℤ₃* × ℤ₅*</span></div>
+      <div>Зелёный блок = {1, 2} × {1, 2, 3, 4} = {1, 2, 4, 7, 8, 11, 13, 14} ⇒ <span class="hl-g">φ(15) = φ(3)·φ(5) = 2 · 4 = 8</span>!</div>
+    </div>`;
+    exp = `<div class="exp ok"><strong>Визуальное доказательство мультипликативности φ:</strong> число x взаимно просто с 15 тогда и только тогда, когда r₃ ≠ 0 (в ℤ₃*) и r₅ ≠ 0 (в ℤ₅*). Это ровно 2×4 = 8 зелёных клеток!</div>`;
+  } else if (step1 === 4) {
+    box = `<div class="math-box">
+      <div class="eq-big hl-r">Не-взаимно-простой случай: ℤ₄ × ℤ₆ (gcd(4, 6) = 2 &gt; 1, lcm(4, 6) = 12)</div>
+      <div>Запустили x = 0…11: заполнено только <span class="hl-y">12 из 24</span> клеток (где r₄ ≡ r₆ mod 2). Остальные 12 клеток помечены <strong>∅</strong> — они недостижимы!</div>
+    </div>`;
+    exp = `<div class="exp warn"><strong>Теорема 9.4 в действии:</strong> система x ≡ r₄ (mod 4), x ≡ r₆ (mod 6) разрешима ⇔ gcd(4, 6) = 2 делит (r₄ − r₆), т. е. r₄ и r₆ одной чётности. Клетки вроде (0, 1) не имеют ни одного решения!</div>`;
+  } else {
+    box = `<div class="math-box">
+      <div class="eq-big hl-r">Провал биекции для x = 0…23 в ℤ₄ × ℤ₆: 12 коллизий + 12 пустых клеток ∅!</div>
+      <div>Каждое число x + 12 падает в ту же клетку, что и x (например, <strong>0 и 12</strong> в (0, 0); <strong>1 и 13</strong> в (1, 1)), потому что период равен <span class="hl-y">lcm(4, 6) = 12</span>, а не 4·6 = 24!</div>
+    </div>`;
+    exp = `<div class="exp warn"><strong>Главный контраст экзамена:</strong> при gcd(m₁, m₂) = 1 отображение ℤ<sub>m₁m₂</sub> → ℤ<sub>m₁</sub>×ℤ<sub>m₂</sub> — биекция. При d = gcd(m₁, m₂) &gt; 1 оно <em>не сюръективно</em> (доля достижимых клеток 1/d) и <em>не инъективно</em> (в каждую достижимую клетку попадает ровно d чисел, сдвинутых на lcm).</div>`;
+  }
+
+  return `
+    <div class="step-bar">${pills}</div>
+    ${box}
+    <div class="two-col">
+      <div class="subcard">
+        <h3><span class="hl-g">✓ Биекция:</span> ℤ₁₅ ↔ ℤ₃ × ℤ₅ &nbsp;(gcd(3, 5) = 1)</h3>
+        ${renderZ15Table(z15Max, hlUnits)}
+      </div>
+      <div class="subcard">
+        <h3><span class="hl-r">✗ Нет биекции:</span> ℤ₂₄ → ℤ₄ × ℤ₆ &nbsp;(gcd(4, 6) = 2)</h3>
+        ${step1 < 4
+          ? `<div style="color:var(--m);font-size:0.88rem;padding:24px 10px;text-align:center">Перейди на <strong>шаги 5–6</strong>, чтобы сравнить с не-взаимно-простыми модулями 4 и 6!</div>`
+          : renderZ4Z6Table(z46Max)}
+      </div>
+    </div>
+    ${selBanner}
+    ${exp}
+  `;
+}
+
+function render() {
+  document.getElementById('tab0').className = 'tab' + (tab === 0 ? ' on' : '');
+  document.getElementById('tab1').className = 'tab' + (tab === 1 ? ' on' : '');
+  const s = curStep(), mx = maxStep();
+  document.getElementById('b0').disabled = s === 0;
+  document.getElementById('bp').disabled = s === 0;
+  document.getElementById('bn').disabled = s === mx;
+  document.getElementById('bl').disabled = s === mx;
+  document.getElementById('pr').textContent = `Шаг ${s + 1} / ${mx + 1}`;
+  document.getElementById('main').innerHTML = tab === 0 ? renderTab0() : renderTab1();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+  if (e.key === 'ArrowRight') go(curStep() + 1);
+  if (e.key === 'ArrowLeft') go(curStep() - 1);
+});
+
+render();
+</script>
+</body>
+</html>

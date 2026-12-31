@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04. Треугольник Паскаля и его свойства — интерактивная визуализация</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel-dark: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --green: #34d399; --amber: #fbbf24; --rose: #fb7185; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.42rem; color: #f8fafc; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 0.92rem; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.89rem; font-weight: 600; transition: 0.15s; }
+  .tab:hover { border-color: #64748b; }
+  .tab.active { background: #0284c7; border-color: var(--accent); color: #fff; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; }
+  button.ctrl { background: #334155; border: 1px solid #475569; color: #f8fafc; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.87rem; transition: 0.12s; }
+  button.ctrl:hover:not(:disabled) { background: #475569; }
+  button.ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+  .progress { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+  .stage { display: grid; grid-template-columns: 1.28fr 1fr; gap: 14px; }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 1.04rem; color: var(--accent); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  .cell-g { cursor: pointer; }
+  .cell-g:hover rect { filter: brightness(1.18); }
+  .explain { background: var(--panel-dark); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.91rem; }
+  .explain b { color: #f8fafc; }
+  .formula-box { background: var(--panel-dark); border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px; margin-bottom: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; color: #f8fafc; overflow-x: auto; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric { background: var(--panel-dark); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .metric .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .v { font-size: 1.02rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 128px; background: var(--panel-dark); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px 6px; margin: 10px 0; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 0; }
+  .bar-val { font-size: 0.73rem; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+  .bar-rect { width: 100%; max-width: 36px; border-radius: 5px 5px 2px 2px; transition: height 0.25s ease; min-height: 4px; }
+  .bar-k { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+  table.ratio { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
+  table.ratio th, table.ratio td { border-bottom: 1px solid var(--border); padding: 5px 6px; text-align: center; }
+  table.ratio th { color: var(--muted); font-weight: 600; background: var(--panel-dark); }
+  .up { color: var(--green); font-weight: 700; }
+  .eq { color: var(--amber); font-weight: 700; }
+  .dn { color: var(--rose); font-weight: 700; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>04. Треугольник Паскаля и его свойства (n = 0 … 8)</h1>
+  <p class="sub">Пошаговое исследование правила Паскаля, симметрии, унимодальности (роста к середине) и основных сумм. В режиме 1 можно кликать по любой ячейке треугольника.</p>
+
+  <div class="tabs" id="tabBar">
+    <button class="tab active" onclick="selectMode(0)">1. Правило Паскаля</button>
+    <button class="tab" onclick="selectMode(1)">2. Симметрия C(n,k) = C(n,n−k)</button>
+    <button class="tab" onclick="selectMode(2)">3. Унимодальность (пики)</button>
+    <button class="tab" onclick="selectMode(3)">4. Суммы 2ⁿ, 0 и «клюшка»</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl" id="btnFirst" onclick="go(0)">⏮ В начало</button>
+    <button class="ctrl" id="btnPrev" onclick="go(step - 1)">← Шаг назад</button>
+    <button class="ctrl" id="btnNext" onclick="go(step + 1)">Шаг вперёд →</button>
+    <button class="ctrl" id="btnLast" onclick="go(getSteps().length - 1)">⏭ В конец</button>
+    <span class="progress" id="stepLabel">Шаг 1 / 1</span>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <h2 id="leftTitle">Треугольник Паскаля</h2>
+      <svg id="triSvg" viewBox="0 0 640 435"></svg>
+      <div class="legend" id="legendBox"></div>
+      <div class="explain" id="explainBox"></div>
+    </div>
+    <div class="card">
+      <h2 id="rightTitle">Детали шага</h2>
+      <div class="formula-box" id="formulaBox"></div>
+      <div id="rightExtra"></div>
+      <div class="metric-grid" id="metricsBox"></div>
+      <p class="hint">Управление: кнопки выше или клавиши ← / → / Home / End.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAX_N = 8;
+const C = [];
+for (let n = 0; n <= MAX_N; n++) {
+  C[n] = [];
+  for (let k = 0; k <= n; k++) {
+    C[n][k] = (k === 0 || k === n) ? 1 : C[n - 1][k - 1] + C[n - 1][k];
+  }
+}
+
+function fact(x) {
+  let r = 1;
+  for (let i = 2; i <= x; i++) r *= i;
+  return r;
+}
+
+const MODES = [
+  {
+    title: "Правило Паскаля: C(n,k) = C(n−1,k−1) + C(n−1,k)",
+    steps: [
+      { n: 2, k: 1, custom: false, note: "Первый внутренний элемент треугольника: C(2,1) = C(1,0) + C(1,1) = 1 + 1 = 2. Граничные единицы C(n,0) = C(n,n) = 1 задают базу." },
+      { n: 4, k: 2, custom: false, note: "Середина строки n = 4: C(4,2) = C(3,1) + C(3,2) = 3 + 3 = 6. Комбинаторно: 2-подмножества {1,2,3,4} делятся на содержащие «4» (3 шт.) и не содержащие «4» (3 шт.)." },
+      { n: 5, k: 2, custom: false, note: "Асимметричный узел: C(5,2) = C(4,1) + C(4,2) = 4 + 6 = 10. Подмножества с элементом «5» дают C(4,1) = 4, без него — C(4,2) = 6." },
+      { n: 6, k: 3, custom: false, note: "Центральный коэффициент C(6,3) = C(5,2) + C(5,3) = 10 + 10 = 20. Из-за симметрии строки n = 5 два родителя равны, поэтому центральный элемент чётной строки всегда чётный!" },
+      { n: 7, k: 4, custom: false, note: "C(7,4) = C(6,3) + C(6,4) = 20 + 15 = 35. Алгебраически: 6!/(3!3!) + 6!/(4!2!) = 6!(4 + 3)/(4!3!) = 7!/(4!3!)." },
+      { n: 8, k: 3, custom: false, note: "C(8,3) = C(7,2) + C(7,3) = 21 + 35 = 56. Кликните по любой ячейке треугольника слева, чтобы проверить правило Паскаля для неё!" }
+    ]
+  },
+  {
+    title: "Симметрия строк: C(n,k) = C(n,n−k)",
+    steps: [
+      { n: 4, pairs: [[0,4],[1,3]], center: 2, note: "Строка n = 4 (чётная): ось симметрии проходит точно через центральный элемент C(4,2) = 6. Пары: C(4,0)=C(4,4)=1 и C(4,1)=C(4,3)=4." },
+      { n: 5, pairs: [[0,5],[1,4],[2,3]], center: null, note: "Строка n = 5 (нечётная): ось проходит МЕЖДУ двумя равными центральными элементами C(5,2) = C(5,3) = 10. Биекция дополнения: каждому 2-подмножеству {a,b} ⊂ [5] соответствует единственное 3-подмножество [5]\\{a,b}." },
+      { n: 6, pairs: [[0,6],[1,5],[2,4]], center: 3, note: "Строка n = 6: три симметричные пары (1=1, 6=6, 15=15) вокруг единственного центра C(6,3) = 20. Алгебраически: в n!/(k!(n−k)!) множители k! и (n−k)! просто меняются местами." },
+      { n: 7, pairs: [[0,7],[1,6],[2,5],[3,4]], center: null, note: "Строка n = 7: четыре зеркальные пары (1, 7, 21, 35). В частности, C(7,2) = C(7,5) = 21: выбрать 2 элемента из 7 равносильно тому, чтобы выбрать 5 элементов, которые НЕ берутся." },
+      { n: 8, pairs: [[0,8],[1,7],[2,6],[3,5]], center: 4, note: "Строка n = 8: 1, 8, 28, 56 — центр 70 — 56, 28, 8, 1. В любой строке для каждого k выполнено C(n,k) = C(n,n−k)." }
+    ]
+  },
+  {
+    title: "Унимодальность: возрастание к середине",
+    steps: [
+      { n: 4, note: "Чётное n = 4 (m = 2): порог (n−1)/2 = 1.5 не целый. При k = 0, 1 отношение (4−k)/(k+1) > 1 (рост: 1 < 4 < 6), при k = 2, 3 отношение < 1 (спад: 6 > 4 > 1). Пик единственный: k = 2." },
+      { n: 5, note: "Нечётное n = 5 (m = 2): порог (n−1)/2 = 2 — ЦЕЛЫЙ! При k = 2 отношение (5−2)/(2+1) = 3/3 = 1, поэтому C(5,2) = C(5,3) = 10 — ровно ДВА равных максимума!" },
+      { n: 6, note: "Чётное n = 6 (m = 3): порог (n−1)/2 = 2.5 не целый. Строгий рост 1 < 6 < 15 < 20 до k = 3, затем строгий спад 20 > 15 > 6 > 1. Единственный максимум C(6,3) = 20." },
+      { n: 7, note: "Нечётное n = 7 (m = 3): порог (n−1)/2 = 3 — ЦЕЛЫЙ! При k = 3 отношение (7−3)/(3+1) = 4/4 = 1 ⇒ два равных пика C(7,3) = C(7,4) = 35." },
+      { n: 8, note: "Чётное n = 8 (m = 4): порог (n−1)/2 = 3.5 не целый. Отношения убывают строго: 8, 7/2, 2, 5/4 > 1, затем 4/5, 1/2, 2/7, 1/8 < 1. Единственный пик C(8,4) = 70." }
+    ]
+  },
+  {
+    title: "Сумма строки 2ⁿ, знакопеременная сумма 0 и «клюшка»",
+    steps: [
+      { kind: "rowsum", n: 5, note: "Сумма строки n = 5: 1 + 5 + 10 + 10 + 5 + 1 = 32 = 2⁵. Подстановка x = 1 в (1 + x)⁵ = Σ C(5,k)xᵏ; комбинаторно — общее число всех подмножеств 5-элементного множества." },
+      { kind: "rowsum", n: 7, note: "Сумма строки n = 7: 1 + 7 + 21 + 35 + 35 + 21 + 7 + 1 = 128 = 2⁷. При переходе от строки n−1 к строке n каждый элемент участвует в сумме дважды (влево-вниз и вправо-вниз), удваивая сумму." },
+      { kind: "altsum", n: 6, note: "Знакопеременная сумма (n = 6 ≥ 1): чётные k (голубые: 1 + 15 + 15 + 1 = 32) в точности уравновешивают нечётные k (розовые: 6 + 20 + 6 = 32)! Разность = (1 − 1)⁶ = 0." },
+      { kind: "altsum", n: 0, note: "КРАЕВОЙ СЛУЧАЙ n = 0! Сумма Σ_{k=0}^0 (−1)ᵏ C(0,k) = (+1)·1 = 1 ≠ 0! Осторожно на экзамене: равенство Σ (−1)ᵏ C(n,k) = 0 верно только при n ≥ 1 (при n = 0 нет элемента для переключения)." },
+      { kind: "hockey", k: 2, n: 6, note: "Тождество «клюшки» (k = 2, n = 6): рукоятка — диагональ C(2,2)+C(3,2)+C(4,2)+C(5,2)+C(6,2) = 1+3+6+10+15 = 35; загиб (крюк) — C(7,3) = 35! Схлопывается телескопически по правилу Паскаля." },
+      { kind: "hockey", k: 3, n: 7, note: "Тождество «клюшки» (k = 3, n = 7): C(3,3)+C(4,3)+C(5,3)+C(6,3)+C(7,3) = 1+4+10+20+35 = 70 = C(8,4)! Верно для любых 0 ≤ k ≤ n." }
+    ]
+  }
+];
+
+let curMode = 0;
+let step = 0;
+let clickedCell = null; // used in mode 0 when user clicks a cell
+
+function getSteps() {
+  return MODES[curMode].steps;
+}
+
+function selectMode(idx) {
+  curMode = idx;
+  step = 0;
+  clickedCell = null;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  render();
+}
+
+function go(s) {
+  const maxS = getSteps().length - 1;
+  step = Math.max(0, Math.min(maxS, s));
+  clickedCell = null;
+  render();
+}
+
+function cellPos(n, k) {
+  const cx = 335;
+  const dx = 62;
+  const dy = 46;
+  const y0 = 32;
+  const x = cx + (k - n / 2) * dx;
+  const y = y0 + n * dy;
+  return { x, y };
+}
+
+function onCellClick(n, k) {
+  if (curMode !== 0) {
+    // Allow quick switch to Pascal inspection if user clicks an internal cell, or ignore in other modes
+    if (curMode === 2 && n >= 1) {
+      // Jump to row n if available
+      const idx = MODES[2].steps.findIndex(st => st.n === n);
+      if (idx !== -1) { step = idx; render(); }
+    }
+    return;
+  }
+  clickedCell = { n, k };
+  render();
+}
+
+function renderTriangle() {
+  const svg = document.getElementById('triSvg');
+  const st = getSteps()[step];
+  let html = '';
+
+  // Row labels on the left
+  for (let n = 0; n <= MAX_N; n++) {
+    const { y } = cellPos(n, 0);
+    const activeRow =
+      (curMode === 1 && st.n === n) ||
+      (curMode === 2 && st.n === n) ||
+      (curMode === 3 && (st.kind === 'rowsum' || st.kind === 'altsum') && st.n === n);
+    html += `<text x="12" y="${y + 5}" fill="${activeRow ? '#38bdf8' : '#64748b'}" font-size="12" font-weight="700">n=${n}</text>`;
+  }
+
+  // Extra geometric overlays UNDER cells
+  if (curMode === 0) {
+    const target = clickedCell || { n: st.n, k: st.k };
+    if (target.n >= 1 && target.k >= 1 && target.k <= target.n - 1) {
+      const pL = cellPos(target.n - 1, target.k - 1);
+      const pR = cellPos(target.n - 1, target.k);
+      const ch = cellPos(target.n, target.k);
+      html += `<line x1="${pL.x}" y1="${pL.y + 15}" x2="${ch.x - 8}" y2="${ch.y - 16}" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>`;
+      html += `<line x1="${pR.x}" y1="${pR.y + 15}" x2="${ch.x + 8}" y2="${ch.y - 16}" stroke="#34d399" stroke-width="2.6" stroke-linecap="round"/>`;
+      html += `<text x="${(pL.x + pR.x) / 2}" y="${(pL.y + ch.y) / 2 + 2}" text-anchor="middle" fill="#fbbf24" font-size="15" font-weight="800">+</text>`;
+    }
+  } else if (curMode === 1) {
+    // Vertical symmetry axis
+    html += `<line x1="335" y1="8" x2="335" y2="425" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="6 5" opacity="0.85"/>`;
+    const pairColors = ['#38bdf8', '#34d399', '#fbbf24', '#fb7185'];
+    st.pairs.forEach((pr, idx) => {
+      const a = cellPos(st.n, pr[0]);
+      const b = cellPos(st.n, pr[1]);
+      const arcH = 18 + (st.pairs.length - idx) * 7;
+      const col = pairColors[idx % pairColors.length];
+      html += `<path d="M ${a.x} ${a.y + 15} Q 335 ${a.y + 15 + arcH} ${b.x} ${b.y + 15}" fill="none" stroke="${col}" stroke-width="1.8" opacity="0.8"/>`;
+    });
+  } else if (curMode === 3 && st.kind === 'hockey') {
+    // Draw hockey-stick shaft + blade path
+    let pts = [];
+    for (let i = st.k; i <= st.n; i++) pts.push(cellPos(i, st.k));
+    const blade = cellPos(st.n + 1, st.k + 1);
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let j = 1; j < pts.length; j++) d += ` L ${pts[j].x} ${pts[j].y}`;
+    html += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.28"/>`;
+    const lastShaft = pts[pts.length - 1];
+    html += `<line x1="${lastShaft.x}" y1="${lastShaft.y}" x2="${blade.x}" y2="${blade.y}" stroke="#fbbf24" stroke-width="10" stroke-linecap="round" opacity="0.35"/>`;
+    html += `<line x1="${lastShaft.x}" y1="${lastShaft.y + 14}" x2="${blade.x - 10}" y2="${blade.y - 14}" stroke="#fbbf24" stroke-width="2.6" stroke-dasharray="4 3"/>`;
+  }
+
+  // Cells
+  for (let n = 0; n <= MAX_N; n++) {
+    for (let k = 0; k <= n; k++) {
+      const { x, y } = cellPos(n, k);
+      let fill = '#0f172a', stroke = '#334155', textCol = '#94a3b8', sw = 1.3;
+
+      if (curMode === 0) {
+        const target = clickedCell || { n: st.n, k: st.k };
+        const isTarget = (n === target.n && k === target.k);
+        const isLeftP = (target.n >= 1 && target.k >= 1 && target.k <= target.n - 1 && n === target.n - 1 && k === target.k - 1);
+        const isRightP = (target.n >= 1 && target.k >= 1 && target.k <= target.n - 1 && n === target.n - 1 && k === target.k);
+        if (isTarget) { fill = '#78350f'; stroke = '#fbbf24'; textCol = '#fef3c7'; sw = 2.6; }
+        else if (isLeftP) { fill = '#0c4a6e'; stroke = '#38bdf8'; textCol = '#e0f2fe'; sw = 2.4; }
+        else if (isRightP) { fill = '#064e3b'; stroke = '#34d399'; textCol = '#d1fae5'; sw = 2.4; }
+        else if (k === 0 || k === n) { fill = '#162033'; stroke = '#475569'; textCol = '#cbd5e1'; }
+      } else if (curMode === 1) {
+        const pairColors = ['#38bdf8', '#34d399', '#fbbf24', '#fb7185'];
+        if (n === st.n) {
+          if (st.center === k) {
+            fill = '#4c1d95'; stroke = '#a78bfa'; textCol = '#f5f3ff'; sw = 2.5;
+          } else {
+            const pIdx = st.pairs.findIndex(pr => pr[0] === k || pr[1] === k);
+            if (pIdx !== -1) {
+              const col = pairColors[pIdx % pairColors.length];
+              fill = '#1e293b'; stroke = col; textCol = '#f8fafc'; sw = 2.4;
+            }
+          }
+        }
+      } else if (curMode === 2) {
+        if (n === st.n) {
+          const half = (n - 1) / 2;
+          const isPeak = (n % 2 === 0) ? (k === n / 2) : (k === (n - 1) / 2 || k === (n + 1) / 2);
+          if (isPeak) { fill = '#78350f'; stroke = '#fbbf24'; textCol = '#fef3c7'; sw = 2.6; }
+          else if (k < half) { fill = '#064e3b'; stroke = '#34d399'; textCol = '#d1fae5'; sw = 2.1; }
+          else { fill = '#4c0519'; stroke = '#fb7185'; textCol = '#ffe4e6'; sw = 2.1; }
+        }
+      } else if (curMode === 3) {
+        if (st.kind === 'rowsum' && n === st.n) {
+          fill = '#0c4a6e'; stroke = '#38bdf8'; textCol = '#f0f9ff'; sw = 2.2;
+        } else if (st.kind === 'altsum' && n === st.n) {
+          if (k % 2 === 0) { fill = '#0c4a6e'; stroke = '#38bdf8'; textCol = '#e0f2fe'; sw = 2.3; }
+          else { fill = '#4c0519'; stroke = '#fb7185'; textCol = '#ffe4e6'; sw = 2.3; }
+        } else if (st.kind === 'hockey') {
+          if (k === st.k && n >= st.k && n <= st.n) {
+            fill = '#0c4a6e'; stroke = '#38bdf8'; textCol = '#e0f2fe'; sw = 2.4;
+          } else if (n === st.n + 1 && k === st.k + 1) {
+            fill = '#78350f'; stroke = '#fbbf24'; textCol = '#fef3c7'; sw = 2.8;
+          }
+        }
+      }
+
+      html += `<g class="cell-g" onclick="onCellClick(${n},${k})">`;
+      html += `<rect x="${x - 24}" y="${y - 15}" width="48" height="30" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      html += `<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${textCol}" font-size="13" font-weight="700">${C[n][k]}</text>`;
+      html += `</g>`;
+    }
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderDetails() {
+  const st = getSteps()[step];
+  const leftTitle = document.getElementById('leftTitle');
+  const rightTitle = document.getElementById('rightTitle');
+  const formulaBox = document.getElementById('formulaBox');
+  const rightExtra = document.getElementById('rightExtra');
+  const metricsBox = document.getElementById('metricsBox');
+  const legendBox = document.getElementById('legendBox');
+  const explainBox = document.getElementById('explainBox');
+
+  leftTitle.innerHTML = MODES[curMode].title;
+  rightExtra.innerHTML = '';
+
+  if (curMode === 0) {
+    const t = clickedCell || { n: st.n, k: st.k };
+    const isEdge = (t.k === 0 || t.k === t.n);
+    rightTitle.innerHTML = `Ячейка C(${t.n}, ${t.k}) = ${C[t.n][t.k]} <span class="badge" style="background:#fbbf2422;color:#fbbf24">${isEdge ? 'граница' : 'внутренняя'}</span>`;
+    if (isEdge) {
+      formulaBox.textContent = `C(${t.n}, ${t.k}) = ${t.n}! / (${t.k}! · ${t.n - t.k}!) = 1  (граничное условие)`;
+      explainBox.innerHTML = `<b>Граничный элемент C(${t.n}, ${t.k}) = 1:</b> у ${t.n}-элементного множества ровно 1 подмножество размера ${t.k} (${t.k === 0 ? 'пустое множество ∅' : 'всё множество целиком'}). При соглашении C(n, −1) = C(n, n+1) = 0 правило Паскаля остаётся верным и здесь.`;
+    } else {
+      const L = C[t.n - 1][t.k - 1];
+      const R = C[t.n - 1][t.k];
+      formulaBox.textContent = `C(${t.n}, ${t.k}) = C(${t.n - 1}, ${t.k - 1}) + C(${t.n - 1}, ${t.k}) = ${L} + ${R} = ${C[t.n][t.k]}`;
+      explainBox.innerHTML = clickedCell
+        ? `<b>Интерактивный выбор C(${t.n}, ${t.k}):</b> из ${t.n}-элементного множества выбираем ${t.k} элементов. Подмножеств, содержащих элемент №${t.n}, ровно C(${t.n - 1}, ${t.k - 1}) = <b>${L}</b>; не содержащих его — ровно C(${t.n - 1}, ${t.k}) = <b>${R}</b>.`
+        : st.note;
+    }
+    legendBox.innerHTML = `
+      <span><i class="dot" style="background:#38bdf8"></i>Левый родитель C(n−1, k−1)</span>
+      <span><i class="dot" style="background:#34d399"></i>Правый родитель C(n−1, k)</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Сумма C(n, k)</span>`;
+    metricsBox.innerHTML = `
+      <div class="metric"><div class="k">Факториальная формула</div><div class="v">${t.n}! / (${t.k}! · ${t.n - t.k}!)</div></div>
+      <div class="metric"><div class="k">Значение C(${t.n}, ${t.k})</div><div class="v" style="color:#fbbf24">${C[t.n][t.k]}</div></div>
+      <div class="metric"><div class="k">В биноме (a+b)^${t.n}</div><div class="v">${C[t.n][t.k]} · a<sup>${t.n - t.k}</sup>b<sup>${t.k}</sup></div></div>
+      <div class="metric"><div class="k">Сумма строки n=${t.n}</div><div class="v">2<sup>${t.n}</sup> = ${1 << t.n}</div></div>`;
+  } else if (curMode === 1) {
+    const n = st.n;
+    rightTitle.innerHTML = `Симметрия строки n = ${n} <span class="badge" style="background:#a78bfa22;color:#a78bfa">${n % 2 === 0 ? 'чётная' : 'нечётная'}</span>`;
+    formulaBox.textContent = st.pairs.map(p => `C(${n},${p[0]})=C(${n},${p[1]})=${C[n][p[0]]}`).join('  |  ') + (st.center !== null ? `  |  центр C(${n},${st.center})=${C[n][st.center]}` : '');
+    let rowsHtml = `<table class="ratio"><thead><tr><th>k</th><th>n − k</th><th>C(n, k)</th><th>C(n, n−k)</th><th>Биекция S ↔ [${n}]\\S</th></tr></thead><tbody>`;
+    for (let k = 0; k <= Math.floor(n / 2); k++) {
+      const m = n - k;
+      rowsHtml += `<tr><td>${k}</td><td>${m}</td><td class="up">${C[n][k]}</td><td class="up">${C[n][m]}</td><td style="color:#94a3b8">${k}-подмн. ↔ ${m}-подмн.</td></tr>`;
+    }
+    rowsHtml += `</tbody></table>`;
+    rightExtra.innerHTML = rowsHtml;
+    legendBox.innerHTML = `
+      <span><i class="dot" style="background:#a78bfa"></i>Ось симметрии / центр</span>
+      <span><i class="dot" style="background:#38bdf8"></i>Зеркальные пары (k, n−k)</span>`;
+    explainBox.innerHTML = st.note;
+    metricsBox.innerHTML = `
+      <div class="metric"><div class="k">Число элементов в строке</div><div class="v">${n + 1}</div></div>
+      <div class="metric"><div class="k">Число зеркальных пар</div><div class="v">${st.pairs.length}</div></div>
+      <div class="metric"><div class="k">Центральный элемент</div><div class="v">${st.center !== null ? `C(${n},${st.center}) = ${C[n][st.center]}` : `нет (2 равных пика)`}</div></div>
+      <div class="metric"><div class="k">Сумма строки</div><div class="v">2<sup>${n}</sup> = ${1 << n}</div></div>`;
+  } else if (curMode === 2) {
+    const n = st.n;
+    const isEven = (n % 2 === 0);
+    const maxVal = C[n][Math.floor(n / 2)];
+    rightTitle.innerHTML = `Строка n = ${n} <span class="badge" style="background:#fbbf2422;color:#fbbf24">${isEven ? '1 пик (чётное n)' : '2 равных пика (нечётное n)'}</span>`;
+    formulaBox.textContent = `C(${n}, k+1) / C(${n}, k) = (${n} − k) / (k + 1)   |   порог (n−1)/2 = ${(n - 1) / 2}`;
+
+    // Bar chart
+    let bars = `<div class="bar-chart">`;
+    for (let k = 0; k <= n; k++) {
+      const val = C[n][k];
+      const h = Math.max(6, Math.round((val / maxVal) * 86));
+      const isPeak = isEven ? (k === n / 2) : (k === (n - 1) / 2 || k === (n + 1) / 2);
+      const col = isPeak ? '#fbbf24' : (k < (n - 1) / 2 ? '#34d399' : '#fb7185');
+      bars += `<div class="bar-col"><div class="bar-val">${val}</div><div class="bar-rect" style="height:${h}px;background:${col}"></div><div class="bar-k">k=${k}</div></div>`;
+    }
+    bars += `</div>`;
+
+    // Ratio table
+    let tbl = `<table class="ratio"><thead><tr><th>Переход k → k+1</th><th>Отношение (n−k)/(k+1)</th><th>Сравнение с 1</th><th>Монотонность</th></tr></thead><tbody>`;
+    for (let k = 0; k < n; k++) {
+      const num = n - k, den = k + 1;
+      let cls = 'up', cmp = '> 1', dir = `${C[n][k]} < ${C[n][k + 1]} (↑)`;
+      if (num === den) { cls = 'eq'; cmp = '= 1'; dir = `${C[n][k]} = ${C[n][k + 1]} (плато)`; }
+      else if (num < den) { cls = 'dn'; cmp = '< 1'; dir = `${C[n][k]} > ${C[n][k + 1]} (↓)`; }
+      tbl += `<tr><td>${k} → ${k + 1}</td><td class="${cls}">${num}/${den} = ${(num / den).toFixed(2)}</td><td class="${cls}">${cmp}</td><td>${dir}</td></tr>`;
+    }
+    tbl += `</tbody></table>`;
+    rightExtra.innerHTML = bars + tbl;
+
+    legendBox.innerHTML = `
+      <span><i class="dot" style="background:#34d399"></i>Участок роста (отношение &gt; 1)</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Максимум(ы) строки</span>
+      <span><i class="dot" style="background:#fb7185"></i>Участок убывания (отношение &lt; 1)</span>`;
+    explainBox.innerHTML = st.note;
+    metricsBox.innerHTML = `
+      <div class="metric"><div class="k">Порог (n − 1) / 2</div><div class="v">${(n - 1) / 2} (${isEven ? 'не целое' : 'целое'})</div></div>
+      <div class="metric"><div class="k">Максимум(ы)</div><div class="v" style="color:#fbbf24">${isEven ? `k = ${n / 2} (значение ${maxVal})` : `k = ${(n - 1) / 2}, ${(n + 1) / 2} (значение ${maxVal})`}</div></div>`;
+  } else if (curMode === 3) {
+    if (st.kind === 'rowsum') {
+      const n = st.n;
+      const sum = 1 << n;
+      rightTitle.innerHTML = `Сумма строки n = ${n} <span class="badge" style="background:#38bdf822;color:#38bdf8">= 2^${n}</span>`;
+      formulaBox.textContent = C[n].join(' + ') + ` = ${sum} = 2^${n}`;
+      legendBox.innerHTML = `<span><i class="dot" style="background:#38bdf8"></i>Элементы строки n = ${n}</span>`;
+      explainBox.innerHTML = st.note;
+      metricsBox.innerHTML = `
+        <div class="metric"><div class="k">Алгебраически</div><div class="v">(1 + 1)<sup>${n}</sup> = 2<sup>${n}</sup></div></div>
+        <div class="metric"><div class="k">Значение суммы</div><div class="v" style="color:#38bdf8">${sum}</div></div>`;
+    } else if (st.kind === 'altsum') {
+      const n = st.n;
+      let evenSum = 0, oddSum = 0, terms = [];
+      for (let k = 0; k <= n; k++) {
+        if (k % 2 === 0) { evenSum += C[n][k]; terms.push((k === 0 ? '' : '+ ') + C[n][k]); }
+        else { oddSum += C[n][k]; terms.push('− ' + C[n][k]); }
+      }
+      const res = evenSum - oddSum;
+      rightTitle.innerHTML = `Знакопеременная сумма (n = ${n}) <span class="badge" style="background:${res === 0 ? '#34d39922;color:#34d399' : '#fbbf2422;color:#fbbf24'}">= ${res}</span>`;
+      formulaBox.textContent = terms.join(' ') + ` = ${res}`;
+      legendBox.innerHTML = `
+        <span><i class="dot" style="background:#38bdf8"></i>Чётные k (+, сумма ${evenSum})</span>
+        <span><i class="dot" style="background:#fb7185"></i>Нечётные k (−, сумма ${oddSum})</span>`;
+      explainBox.innerHTML = st.note;
+      metricsBox.innerHTML = `
+        <div class="metric"><div class="k">Сумма чётных k</div><div class="v" style="color:#38bdf8">${evenSum}</div></div>
+        <div class="metric"><div class="k">Сумма нечётных k</div><div class="v" style="color:#fb7185">${oddSum}</div></div>
+        <div class="metric"><div class="k">Разность</div><div class="v" style="color:${res === 0 ? '#34d399' : '#fbbf24'}">${res}</div></div>
+        <div class="metric"><div class="k">Краевое правило</div><div class="v">0 при n ≥ 1; 1 при n = 0</div></div>`;
+    } else if (st.kind === 'hockey') {
+      const k = st.k, n = st.n;
+      let vals = [], labels = [], sum = 0;
+      for (let i = k; i <= n; i++) {
+        vals.push(C[i][k]);
+        labels.push(`C(${i},${k})`);
+        sum += C[i][k];
+      }
+      const target = C[n + 1][k + 1];
+      rightTitle.innerHTML = `«Клюшка» (k = ${k}, n = ${n}) <span class="badge" style="background:#fbbf2422;color:#fbbf24">= C(${n + 1},${k + 1}) = ${target}</span>`;
+      formulaBox.textContent = `${labels.join(' + ')} = ${vals.join(' + ')} = ${sum} = C(${n + 1}, ${k + 1})`;
+      // Telescoping proof table
+      let tbl = `<table class="ratio"><thead><tr><th>Шаг схлопывания</th><th>Применение правила Паскаля</th><th>Текущая сумма</th></tr></thead><tbody>`;
+      let acc = C[k][k];
+      tbl += `<tr><td>Замена базы</td><td>C(${k},${k}) = 1 = C(${k + 1},${k + 1})</td><td class="up">${acc}</td></tr>`;
+      for (let i = k + 1; i <= n; i++) {
+        acc += C[i][k];
+        tbl += `<tr><td>+ C(${i},${k})</td><td>C(${i},${k + 1}) + C(${i},${k}) = C(${i + 1},${k + 1})</td><td class="up">${acc}</td></tr>`;
+      }
+      tbl += `</tbody></table>`;
+      rightExtra.innerHTML = tbl;
+      legendBox.innerHTML = `
+        <span><i class="dot" style="background:#38bdf8"></i>Рукоятка клюшки: C(i, ${k}), i = ${k}…${n}</span>
+        <span><i class="dot" style="background:#fbbf24"></i>Крюк (ответ): C(${n + 1}, ${k + 1}) = ${target}</span>`;
+      explainBox.innerHTML = st.note;
+      metricsBox.innerHTML = `
+        <div class="metric"><div class="k">Число слагаемых</div><div class="v">${n - k + 1}</div></div>
+        <div class="metric"><div class="k">Сумма = C(${n + 1}, ${k + 1})</div><div class="v" style="color:#fbbf24">${target}</div></div>`;
+    }
+  }
+}
+
+function render() {
+  const steps = getSteps();
+  document.getElementById('stepLabel').textContent = `Шаг ${step + 1} / ${steps.length}`;
+  document.getElementById('btnFirst').disabled = (step === 0);
+  document.getElementById('btnPrev').disabled = (step === 0);
+  document.getElementById('btnNext').disabled = (step === steps.length - 1);
+  document.getElementById('btnLast').disabled = (step === steps.length - 1);
+  renderTriangle();
+  renderDetails();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(getSteps().length - 1);
+});
+
+render();
+</script>
+</body>
+</html>

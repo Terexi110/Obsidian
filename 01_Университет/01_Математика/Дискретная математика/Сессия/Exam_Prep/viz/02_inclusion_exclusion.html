@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Билет 02 — Формула включений-исключений и беспорядки</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --card: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --blue: #58a6ff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    padding: 20px;
+    max-width: 1140px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  h1 { font-size: 1.35rem; font-weight: 650; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab-btn {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--blue); }
+  .tab-btn.active {
+    background: rgba(88, 166, 255, 0.15);
+    color: var(--blue);
+    border-color: var(--blue);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+  }
+  .nav-group { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--blue); background: #222a36; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .step-counter {
+    font-family: var(--mono);
+    font-size: 0.92rem;
+    padding: 4px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--blue);
+  }
+  .kbd-hint { color: var(--muted); font-size: 0.82rem; }
+  kbd {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .formula-pill {
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    color: var(--purple);
+    background: rgba(188, 140, 255, 0.1);
+    border: 1px solid rgba(188, 140, 255, 0.35);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .explain-box {
+    background: rgba(88, 166, 255, 0.08);
+    border-left: 3px solid var(--blue);
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 16px;
+    font-size: 0.93rem;
+  }
+  .explain-box strong { color: var(--blue); }
+  .formula-bar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 0.95rem;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .term {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+  .term.done { color: var(--text); background: rgba(255,255,255,0.04); }
+  .term.active {
+    color: var(--blue);
+    background: rgba(88, 166, 255, 0.16);
+    border-color: var(--blue);
+    font-weight: 700;
+  }
+  .term.result {
+    color: var(--green);
+    background: rgba(63, 185, 80, 0.15);
+    border-color: var(--green);
+    font-weight: 700;
+  }
+
+  /* Tab 1 Layout */
+  .venn-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .venn-layout { grid-template-columns: 1fr; } }
+  .svg-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  svg { width: 100%; height: auto; display: block; }
+
+  .mult-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+  }
+  .mult-table th, .mult-table td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .mult-table th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+  .mult-table .mono { font-family: var(--mono); }
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    min-width: 34px;
+    text-align: center;
+  }
+  .b-ok { background: rgba(63,185,80,0.2); color: var(--green); border: 1px solid var(--green); }
+  .b-warn { background: rgba(210,153,34,0.2); color: var(--amber); border: 1px solid var(--amber); }
+  .b-bad { background: rgba(248,81,73,0.2); color: var(--red); border: 1px solid var(--red); }
+  .b-zero { background: rgba(139,148,158,0.14); color: var(--muted); border: 1px solid var(--border); }
+  .b-comp { background: rgba(188,140,255,0.2); color: var(--purple); border: 1px solid var(--purple); }
+
+  /* Tab 2: Derangements */
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .stat-lbl { color: var(--muted); font-size: 0.78rem; }
+  .stat-val { font-family: var(--mono); font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+
+  .perm-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 900px) { .perm-grid { grid-template-columns: repeat(4, 1fr); } }
+  @media (max-width: 600px) { .perm-grid { grid-template-columns: repeat(2, 1fr); } }
+  .perm-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    font-family: var(--mono);
+    transition: all 0.15s;
+  }
+  .perm-card.is-der {
+    border-color: var(--green);
+    background: rgba(63, 185, 80, 0.1);
+  }
+  .perm-card.is-zero {
+    opacity: 0.58;
+  }
+  .perm-card.is-neg {
+    border-color: var(--red);
+    background: rgba(248, 81, 73, 0.1);
+  }
+  .perm-card.is-over {
+    border-color: var(--amber);
+    background: rgba(210, 153, 34, 0.12);
+  }
+  .perm-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 0.78rem;
+  }
+  .perm-vals {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    margin: 4px 0;
+  }
+  .p-digit {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.86rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .p-digit.fixed {
+    background: rgba(248, 81, 73, 0.22);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .perm-foot {
+    text-align: center;
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Билет 02 — Формула включений-исключений</h1>
+    <div class="subtitle">Офлайн-визуализация · Кратности на диаграмме Венна (3 множества) и беспорядки D₄ = 9</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtn0" onclick="switchTab(0)">1. Диаграмма Венна (1…30, делители 2, 3, 5)</button>
+    <button class="tab-btn" id="tabBtn1" onclick="switchTab(1)">2. Беспорядки D₄ = 9 по ПВИ</button>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="nav-group">
+    <button class="btn" id="btnFirst" onclick="goStep(0)" title="В начало (Home)">⏮</button>
+    <button class="btn" id="btnPrev" onclick="goStep(currentStep() - 1)" title="Назад (←)">← Назад</button>
+    <span class="step-counter" id="stepCounter">Шаг 1 / 5</span>
+    <button class="btn" id="btnNext" onclick="goStep(currentStep() + 1)" title="Вперёд (→)">Вперёд →</button>
+    <button class="btn" id="btnLast" onclick="goStep(maxStep())" title="В конец (End)">⏭</button>
+  </div>
+  <div class="kbd-hint">Клавиши: <kbd>←</kbd> / <kbd>→</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></div>
+</div>
+
+<!-- TAB 1: 3-set Venn diagram for 1..30 not divisible by 2, 3, 5 -->
+<section id="panel0">
+  <div class="panel">
+    <div class="section-title">
+      <span>Пошаговая кратность учёта элементов: U = {1, …, 30}, A = (2∣x), B = (3∣x), C = (5∣x)</span>
+      <span class="formula-pill">|A∪B∪C| = S₁ − S₂ + S₃ = 22 · φ(30) = 8</span>
+    </div>
+    <div class="explain-box" id="t1Explain"></div>
+    <div class="formula-bar" id="t1Formula"></div>
+
+    <div class="venn-layout">
+      <div class="svg-box">
+        <svg viewBox="0 0 540 410" id="vennSvg" aria-label="Диаграмма Венна для трёх множеств"></svg>
+      </div>
+      <div class="svg-box" style="overflow-x: auto;">
+        <div style="font-weight: 600; margin-bottom: 8px; font-size: 0.92rem;">Кратность учёта каждого сектора по шагам</div>
+        <table class="mult-table">
+          <thead>
+            <tr>
+              <th>Сектор</th>
+              <th>Элементы</th>
+              <th>|·|</th>
+              <th>Кратность</th>
+            </tr>
+          </thead>
+          <tbody id="t1TableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 2: Derangements D_4 = 9 -->
+<section id="panel1" class="hidden">
+  <div class="panel">
+    <div class="section-title">
+      <span>Беспорядки D₄ = 9: перестановки S₄ (всего 24) без неподвижных точек π(i) = i</span>
+      <span class="formula-pill">D₄ = 4! − C₄¹·3! + C₄²·2! − C₄³·1! + C₄⁴·0! = 9</span>
+    </div>
+    <div class="explain-box" id="t2Explain"></div>
+    <div class="formula-bar" id="t2Formula"></div>
+    <div class="summary-strip" id="t2Stats"></div>
+    <div class="perm-grid" id="t2Grid"></div>
+  </div>
+</section>
+
+<script>
+(function() {
+  // ===== TAB 1 DATA: U = {1..30}, A: 2|x, B: 3|x, C: 5|x =====
+  const REGIONS = [
+    { key: 'A',   name: 'Только A',     nums: [2,4,8,14,16,22,26,28], t: 1, x: 160, y: 145 },
+    { key: 'B',   name: 'Только B',     nums: [3,9,21,27],            t: 1, x: 380, y: 145 },
+    { key: 'C',   name: 'Только C',     nums: [5,25],                 t: 1, x: 270, y: 318 },
+    { key: 'AB',  name: 'A ∩ B \\ C',   nums: [6,12,18,24],           t: 2, x: 270, y: 132 },
+    { key: 'AC',  name: 'A ∩ C \\ B',   nums: [10,20],                t: 2, x: 196, y: 244 },
+    { key: 'BC',  name: 'B ∩ C \\ A',   nums: [15],                   t: 2, x: 344, y: 244 },
+    { key: 'ABC', name: 'A ∩ B ∩ C',    nums: [30],                   t: 3, x: 270, y: 210 },
+    { key: 'OUT', name: 'Вне A∪B∪C',    nums: [1,7,11,13,17,19,23,29],t: 0, x: 455, y: 365 }
+  ];
+
+  // Multiplicity of a region belonging to t sets at each step:
+  // Step 0: init (0)
+  // Step 1: +S1 -> C(t,1) = t
+  // Step 2: -S2 -> t - C(t,2)
+  // Step 3: +S3 -> t - C(t,2) + C(t,3)
+  // Step 4: complement |U| - |A∪B∪C|: outside gets +1, inside gets 0
+  function comb(n, k) {
+    if (k < 0 || k > n) return 0;
+    if (k === 0 || k === n) return 1;
+    let res = 1;
+    for (let i = 1; i <= k; i++) res = res * (n - i + 1) / i;
+    return res;
+  }
+
+  function regionMult(t, step) {
+    if (step === 0) return 0;
+    if (step === 1) return comb(t, 1);
+    if (step === 2) return comb(t, 1) - comb(t, 2);
+    if (step === 3) return comb(t, 1) - comb(t, 2) + comb(t, 3);
+    // step 4: complement
+    return t === 0 ? 1 : 0;
+  }
+
+  const T1_STEPS = [
+    {
+      explain: '<strong>Шаг 0 (постановка):</strong> в универсуме <code>U = {1, …, 30}</code> заданы множества кратных: <code>A</code> (2∣x, |A|=15), <code>B</code> (3∣x, |B|=10), <code>C</code> (5∣x, |C|=6). Хотим найти <code>|A∪B∪C|</code>, а затем число элементов, не делящихся ни на 2, ни на 3, ни на 5.',
+      total: 0
+    },
+    {
+      explain: '<strong>Шаг 1 (включаем одиночные +S₁):</strong> складываем <code>|A| + |B| + |C| = 15 + 10 + 6 = 31</code>. Чистые сектора учтены <code>+1</code> раз, парные пересечения — <span style="color:var(--amber)">+2 раза (переучёт!)</span>, а центр <code>{30}</code> — <span style="color:var(--red)">+3 раза!</span>',
+      total: 31
+    },
+    {
+      explain: '<strong>Шаг 2 (исключаем пары −S₂):</strong> вычитаем <code>|A∩B| + |A∩C| + |B∩C| = 5 + 3 + 2 = 10</code> (итог <code>31 − 10 = 21</code>). Парные сектора исправились (<code>+2 → +1</code>), но центр <code>{30}</code> вычли трижды: его кратность упала <code>+3 → 0</code> <span style="color:var(--red)">(выпал из суммы!)</span>.',
+      total: 21
+    },
+    {
+      explain: '<strong>Шаг 3 (возвращаем тройное пересечение +S₃):</strong> прибавляем <code>|A∩B∩C| = |{30}| = 1</code> (итог <code>21 + 1 = 22</code>). Кратность центра восстановилась: <code>0 → +1</code>! Теперь <strong>все 7 непустых секторов</strong> объединения имеют кратность ровно <span style="color:var(--green)">+1</span>.',
+      total: 22
+    },
+    {
+      explain: '<strong>Шаг 4 (переход к дополнению):</strong> вычитаем объединение из универсума: <code>|Ā∩B̄∩C̄| = 30 − 22 = 8</code>. Это числа <code>{1, 7, 11, 13, 17, 19, 23, 29}</code>, взаимно простые с 30 — ровно <code>φ(30) = 30·(1−½)(1−⅓)(1−⅕) = 8</code>!',
+      total: 8
+    }
+  ];
+
+  // ===== TAB 2 DATA: All 24 permutations of {1,2,3,4} =====
+  function generatePermutations(arr) {
+    if (arr.length === 0) return [[]];
+    const out = [];
+    for (let i = 0; i < arr.length; i++) {
+      const rest = arr.slice(0, i).concat(arr.slice(i + 1));
+      const sub = generatePermutations(rest);
+      for (let j = 0; j < sub.length; j++) {
+        out.push([arr[i]].concat(sub[j]));
+      }
+    }
+    return out;
+  }
+
+  const PERMS = generatePermutations([1, 2, 3, 4]).map(p => {
+    const fixed = [];
+    for (let i = 0; i < 4; i++) {
+      if (p[i] === i + 1) fixed.push(i + 1);
+    }
+    return { p, fixed, t: fixed.length };
+  });
+  // Sort by number of fixed points t ascending (0, 1, 2, 4) for visual clarity
+  PERMS.sort((a, b) => a.t - b.t || a.p.join('').localeCompare(b.p.join('')));
+
+  // Multiplicity of a permutation with t fixed points after step k (k=0..4) in |U| - S1 + S2 - S3 + S4
+  function permMult(t, k) {
+    let acc = 0;
+    for (let j = 0; j <= k; j++) {
+      acc += (j % 2 === 0 ? 1 : -1) * comb(t, j);
+    }
+    return acc;
+  }
+
+  const T2_STEPS = [
+    {
+      k: 0,
+      running: 24,
+      explain: '<strong>Шаг 0 (+S₀ = |S₄| = 24):</strong> берём все <code>4! = 24</code> перестановки с кратностью <code>+1</code>. Красным отмечены неподвижные точки <code>π(i) = i</code>. Нам нужны только 9 беспорядков (<code>t = 0</code>).'
+    },
+    {
+      k: 1,
+      running: 0,
+      explain: '<strong>Шаг 1 (−S₁ = −C₄¹·3! = −24, сумма 0):</strong> вычитаем 4 множества <code>A₁, A₂, A₃, A₄</code>. Перестановки с <code>t = 1</code> обнулились (<code>1−1 = 0</code>), но перестановки с <code>t = 2</code> получили <code>−1</code>, а тождественная (<code>t = 4</code>) — сразу <code>−3</code>!'
+    },
+    {
+      k: 2,
+      running: 12,
+      explain: '<strong>Шаг 2 (+S₂ = +C₄²·2! = +12, сумма 12):</strong> возвращаем 6 попарных пересечений <code>Aᵢ∩Aⱼ</code>. Перестановки с <code>t = 2</code> исправились (<code>−1+1 = 0</code>!), а тождественная (<code>t = 4</code>) подскочила на <code>+C₄² = +6</code>: <code>−3+6 = +3</code>.'
+    },
+    {
+      k: 3,
+      running: 8,
+      explain: '<strong>Шаг 3 (−S₃ = −C₄³·1! = −4, сумма 8):</strong> вычитаем 4 тройных пересечения. В <code>S₄</code> нет перестановок с ровно 3 неподвижными точками (3 фиксированные автоматически фиксируют 4-ю!), поэтому все 4 тройки — это тождественная <code>(1,2,3,4)</code>: её кратность стала <code>+3−4 = −1</code>.'
+    },
+    {
+      k: 4,
+      running: 9,
+      explain: '<strong>Шаг 4 (+S₄ = +C₄⁴·0! = +1, итог D₄ = 9):</strong> добавляем <code>A₁∩A₂∩A₃∩A₄ = {(1,2,3,4)}</code>. Кратность тождественной стала <code>−1+1 = 0</code>! Итого ровно <span style="color:var(--green)">9 беспорядков</span> имеют кратность <code>+1</code>, а все 15 остальных перестановок — <code>0</code>.'
+    }
+  ];
+
+  let activeTab = 0;
+  const steps = [0, 0];
+
+  function currentStep() { return steps[activeTab]; }
+  function maxStep() { return activeTab === 0 ? T1_STEPS.length - 1 : T2_STEPS.length - 1; }
+
+  window.currentStep = currentStep;
+  window.maxStep = maxStep;
+
+  window.switchTab = function(idx) {
+    activeTab = idx;
+    document.getElementById('tabBtn0').classList.toggle('active', idx === 0);
+    document.getElementById('tabBtn1').classList.toggle('active', idx === 1);
+    document.getElementById('panel0').classList.toggle('hidden', idx !== 0);
+    document.getElementById('panel1').classList.toggle('hidden', idx !== 1);
+    render();
+  };
+
+  window.goStep = function(s) {
+    steps[activeTab] = Math.max(0, Math.min(maxStep(), s));
+    render();
+  };
+
+  function badgeClass(val, step, isOutside) {
+    if (step === 4) {
+      return isOutside ? 'b-comp' : 'b-zero';
+    }
+    if (val === 1) return 'b-ok';
+    if (val === 0) return step === 2 && !isOutside ? 'b-bad' : 'b-zero';
+    if (val === 2) return 'b-warn';
+    return 'b-bad';
+  }
+
+  function badgeColorHex(val, step, isOutside) {
+    if (step === 4) return isOutside ? '#bc8cff' : '#484f58';
+    if (val === 1) return '#3fb950';
+    if (val === 0) return (step === 2 && !isOutside) ? '#f85149' : '#6e7681';
+    if (val === 2) return '#d29922';
+    return '#f85149';
+  }
+
+  function renderControls() {
+    const s = currentStep();
+    const m = maxStep();
+    document.getElementById('stepCounter').textContent = 'Шаг ' + (s + 1) + ' / ' + (m + 1);
+    document.getElementById('btnFirst').disabled = s === 0;
+    document.getElementById('btnPrev').disabled = s === 0;
+    document.getElementById('btnNext').disabled = s === m;
+    document.getElementById('btnLast').disabled = s === m;
+  }
+
+  function renderTab1() {
+    const s = steps[0];
+    const info = T1_STEPS[s];
+    document.getElementById('t1Explain').innerHTML = info.explain;
+
+    // Formula bar
+    const fBar = document.getElementById('t1Formula');
+    const cls = (k) => s === k ? 'active' : (s > k ? 'done' : '');
+    if (s < 4) {
+      fBar.innerHTML =
+        '<span class="term done">|A∪B∪C| =</span>' +
+        '<span class="term ' + cls(1) + '">+S₁ (15+10+6 = 31)</span>' +
+        '<span class="term ' + cls(2) + '">−S₂ (−5−3−2 = −10)</span>' +
+        '<span class="term ' + cls(3) + '">+S₃ (+1)</span>' +
+        '<span class="term result">Текущая сумма = ' + info.total + '</span>';
+    } else {
+      fBar.innerHTML =
+        '<span class="term done">|Ā∩B̄∩C̄| =</span>' +
+        '<span class="term done">|U| (30)</span>' +
+        '<span class="term done">− |A∪B∪C| (22)</span>' +
+        '<span class="term active">= 30 − 31 + 10 − 1</span>' +
+        '<span class="term result">= 8 = φ(30)</span>';
+    }
+
+    // SVG Venn diagram
+    const svg = document.getElementById('vennSvg');
+    const outActive = s === 4;
+    const strokeA = s === 1 ? '#58a6ff' : '#388bfd';
+    const strokeB = s === 1 ? '#3fb950' : '#2ea043';
+    const strokeC = s === 1 ? '#d29922' : '#bb8009';
+
+    let html = '';
+    // Universe box
+    html += '<rect x="10" y="10" width="520" height="390" rx="14" fill="' +
+      (outActive ? 'rgba(188,140,255,0.12)' : '#0d1117') + '" stroke="' +
+      (outActive ? '#bc8cff' : '#30363d') + '" stroke-width="' + (outActive ? '2.5' : '1.5') + '"/>';
+    html += '<text x="26" y="34" fill="#8b949e" font-size="13" font-family="ui-monospace,monospace">U = {1, …, 30}  (|U| = 30)</text>';
+
+    // 3 Circles
+    const fillA = s === 4 ? 'rgba(22,27,34,0.88)' : 'rgba(88,166,255,0.14)';
+    const fillB = s === 4 ? 'rgba(22,27,34,0.88)' : 'rgba(63,185,80,0.14)';
+    const fillC = s === 4 ? 'rgba(22,27,34,0.88)' : 'rgba(210,153,34,0.14)';
+
+    html += '<circle cx="212" cy="168" r="115" fill="' + fillA + '" stroke="' + strokeA + '" stroke-width="2.2"/>';
+    html += '<circle cx="328" cy="168" r="115" fill="' + fillB + '" stroke="' + strokeB + '" stroke-width="2.2"/>';
+    html += '<circle cx="270" cy="264" r="115" fill="' + fillC + '" stroke="' + strokeC + '" stroke-width="2.2"/>';
+
+    // Circle labels
+    html += '<text x="95" y="72" fill="#58a6ff" font-size="14" font-weight="700" font-family="ui-monospace,monospace">A: 2∣x (15)</text>';
+    html += '<text x="366" y="72" fill="#3fb950" font-size="14" font-weight="700" font-family="ui-monospace,monospace">B: 3∣x (10)</text>';
+    html += '<text x="348" y="376" fill="#d29922" font-size="14" font-weight="700" font-family="ui-monospace,monospace">C: 5∣x (6)</text>';
+
+    // Region badges & numbers
+    REGIONS.forEach(reg => {
+      const m = regionMult(reg.t, s);
+      const isOut = reg.t === 0;
+      const col = badgeColorHex(m, s, isOut);
+      const signStr = m > 0 ? '+' + m : '' + m;
+
+      if (isOut) {
+        // Place outside box neatly in bottom-left
+        html += '<rect x="24" y="328" width="176" height="58" rx="8" fill="rgba(22,27,34,0.92)" stroke="' + col + '" stroke-width="1.6"/>';
+        html += '<text x="34" y="347" fill="' + col + '" font-size="12" font-weight="700" font-family="ui-monospace,monospace">Вне A∪B∪C (8) · [' + signStr + ']</text>';
+        html += '<text x="34" y="366" fill="#e6edf3" font-size="11.5" font-family="ui-monospace,monospace">1, 7, 11, 13,</text>';
+        html += '<text x="34" y="380" fill="#e6edf3" font-size="11.5" font-family="ui-monospace,monospace">17, 19, 23, 29</text>';
+        return;
+      }
+
+      // Multiplicity pill inside sector
+      html += '<g>';
+      html += '<rect x="' + (reg.x - 24) + '" y="' + (reg.y - 22) + '" width="48" height="22" rx="11" fill="#0d1117" stroke="' + col + '" stroke-width="2"/>';
+      html += '<text x="' + reg.x + '" y="' + (reg.y - 7) + '" text-anchor="middle" fill="' + col + '" font-size="12.5" font-weight="800" font-family="ui-monospace,monospace">' + signStr + '</text>';
+
+      // Numbers in sector
+      const numStr = reg.nums.join(',');
+      if (reg.nums.length > 4) {
+        const line1 = reg.nums.slice(0, 4).join(',');
+        const line2 = reg.nums.slice(4).join(',');
+        html += '<text x="' + reg.x + '" y="' + (reg.y + 13) + '" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-family="ui-monospace,monospace">' + line1 + '</text>';
+        html += '<text x="' + reg.x + '" y="' + (reg.y + 26) + '" text-anchor="middle" fill="#e6edf3" font-size="10.5" font-family="ui-monospace,monospace">' + line2 + '</text>';
+      } else {
+        html += '<text x="' + reg.x + '" y="' + (reg.y + 14) + '" text-anchor="middle" fill="#e6edf3" font-size="11" font-family="ui-monospace,monospace">' + numStr + '</text>';
+      }
+      html += '</g>';
+    });
+    svg.innerHTML = html;
+
+    // Multiplicity table
+    const tbody = document.getElementById('t1TableBody');
+    tbody.innerHTML = '';
+    REGIONS.forEach(reg => {
+      const m = regionMult(reg.t, s);
+      const isOut = reg.t === 0;
+      const clsB = badgeClass(m, s, isOut);
+      const signStr = m > 0 ? '+' + m : '' + m;
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><strong>' + reg.name + '</strong></td>' +
+        '<td class="mono" style="color:var(--muted);font-size:0.78rem;">{' + reg.nums.join(', ') + '}</td>' +
+        '<td class="mono">' + reg.nums.length + '</td>' +
+        '<td><span class="badge ' + clsB + '">' + signStr + '</span></td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderTab2() {
+    const s = steps[1];
+    const info = T2_STEPS[s];
+    document.getElementById('t2Explain').innerHTML = info.explain;
+
+    // Formula bar
+    const fBar = document.getElementById('t2Formula');
+    const cls = (k) => s === k ? 'active' : (s > k ? 'done' : '');
+    fBar.innerHTML =
+      '<span class="term done">D₄ =</span>' +
+      '<span class="term ' + cls(0) + '">+24 (4!)</span>' +
+      '<span class="term ' + cls(1) + '">−24 (C₄¹·3!)</span>' +
+      '<span class="term ' + cls(2) + '">+12 (C₄²·2!)</span>' +
+      '<span class="term ' + cls(3) + '">−4 (C₄³·1!)</span>' +
+      '<span class="term ' + cls(4) + '">+1 (C₄⁴·0!)</span>' +
+      '<span class="term result">Сумма = ' + info.running + '</span>';
+
+    // Stats by t (number of fixed points)
+    const statsEl = document.getElementById('t2Stats');
+    const groups = [
+      { t: 0, count: 9, label: 't = 0 (беспорядки, 9 шт.)' },
+      { t: 1, count: 8, label: 't = 1 неп. точка (8 шт.)' },
+      { t: 2, count: 6, label: 't = 2 неп. точки (6 шт.)' },
+      { t: 4, count: 1, label: 't = 4 — id (1 шт.)' }
+    ];
+    statsEl.innerHTML = '';
+    groups.forEach(g => {
+      const m = permMult(g.t, s);
+      const signStr = m > 0 ? '+' + m : '' + m;
+      const color = (g.t === 0 && m === 1) ? 'var(--green)'
+        : (g.t > 0 && m === 0) ? 'var(--muted)'
+        : (m < 0 ? 'var(--red)' : 'var(--amber)');
+      const div = document.createElement('div');
+      div.className = 'stat-card';
+      div.innerHTML =
+        '<div class="stat-lbl">' + g.label + '</div>' +
+        '<div class="stat-val" style="color:' + color + '">кратность: ' + signStr +
+        ' <span style="color:var(--muted);font-size:0.8rem;">(вклад ' + (m * g.count) + ')</span></div>';
+      statsEl.appendChild(div);
+    });
+
+    // Grid of all 24 permutations
+    const grid = document.getElementById('t2Grid');
+    grid.innerHTML = '';
+    PERMS.forEach(item => {
+      const m = permMult(item.t, s);
+      const signStr = m > 0 ? '+' + m : '' + m;
+      let cardCls = 'perm-card';
+      let badgeCls = 'b-zero';
+      if (item.t === 0 && m === 1) {
+        cardCls += ' is-der';
+        badgeCls = 'b-ok';
+      } else if (m === 0) {
+        cardCls += ' is-zero';
+        badgeCls = 'b-zero';
+      } else if (m < 0) {
+        cardCls += ' is-neg';
+        badgeCls = 'b-bad';
+      } else {
+        cardCls += ' is-over';
+        badgeCls = 'b-warn';
+      }
+
+      let digitsHtml = '';
+      for (let i = 0; i < 4; i++) {
+        const isFix = item.p[i] === i + 1;
+        digitsHtml += '<span class="p-digit' + (isFix ? ' fixed' : '') + '">' + item.p[i] + '</span>';
+      }
+
+      const card = document.createElement('div');
+      card.className = cardCls;
+      card.innerHTML =
+        '<div class="perm-top">' +
+          '<span style="color:var(--muted)">t=' + item.t + '</span>' +
+          '<span class="badge ' + badgeCls + '">' + signStr + '</span>' +
+        '</div>' +
+        '<div class="perm-vals">' + digitsHtml + '</div>' +
+        '<div class="perm-foot">' + (item.t === 0 ? 'беспорядок' : 'фикс: {' + item.fixed.join(',') + '}') + '</div>';
+      grid.appendChild(card);
+    });
+  }
+
+  function render() {
+    renderControls();
+    if (activeTab === 0) renderTab1();
+    else renderTab2();
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); window.goStep(currentStep() + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); window.goStep(currentStep() - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); window.goStep(0); }
+    else if (e.key === 'End') { e.preventDefault(); window.goStep(maxStep()); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

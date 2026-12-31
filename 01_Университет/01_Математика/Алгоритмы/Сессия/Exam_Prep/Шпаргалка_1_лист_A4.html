@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Шпаргалка АиСД — все сложные доказательства (1 лист A4)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+    onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 4.5mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 10px;
+      background: #e9ecf1;
+      color: #111;
+      font-family: "Inter", "Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .toolbar {
+      max-width: 297mm;
+      margin: 0 auto 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid #cbd2df;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    .toolbar button {
+      background: #2f4bd8;
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #233bb5; }
+    .toolbar .meta { color: #555e70; font-size: 12px; }
+
+    /* Exact A4 landscape printable sheet */
+    .sheet {
+      width: 288mm;
+      height: 201mm;
+      margin: 0 auto;
+      background: #fff;
+      padding: 2.6mm 3mm 2.2mm;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1.1px solid #1e2a4a;
+      padding-bottom: 1mm;
+      margin-bottom: 1.5mm;
+    }
+    .sheet-head h1 {
+      margin: 0;
+      font-size: 9.2pt;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #162040;
+    }
+    .sheet-head .bd-strip {
+      font-size: 6pt;
+      color: #3d465c;
+    }
+    .sheet-head .bd-strip b { color: #6a2fb5; }
+
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2mm;
+      flex: 1;
+      min-height: 0;
+      align-content: start;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+      min-width: 0;
+    }
+    .card {
+      border: 0.55px solid #b9c1d2;
+      border-left: 2px solid #2f4bd8;
+      border-radius: 2px;
+      padding: 1mm 1.55mm 0.95mm;
+      font-size: 5.55pt;
+      line-height: 1.19;
+      background: #fff;
+      break-inside: avoid;
+    }
+    .card.v { border-left-color: #7034b8; }
+    .card.g { border-left-color: #1b8559; }
+    .card.r { border-left-color: #c23b2a; }
+    .card h2 {
+      margin: 0 0 0.45mm;
+      font-size: 6.05pt;
+      font-weight: 800;
+      color: #1a2444;
+      display: flex;
+      justify-content: space-between;
+      gap: 3px;
+      line-height: 1.12;
+    }
+    .card h2 .num {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 5.5pt;
+      color: #2f4bd8;
+      white-space: nowrap;
+    }
+    .card.v h2 .num { color: #7034b8; }
+    .card.g h2 .num { color: #1b8559; }
+    .card.r h2 .num { color: #c23b2a; }
+    .card p { margin: 0.35mm 0; }
+    .card ol, .card ul {
+      margin: 0.25mm 0 0;
+      padding-left: 2.8mm;
+    }
+    .card li { margin: 0.2mm 0; }
+    .katex { font-size: 0.94em !important; }
+    .note {
+      font-size: 5.3pt;
+      color: #465066;
+    }
+    code {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.91em;
+      background: #f2f4f9;
+      padding: 0 0.5mm;
+      border-radius: 1.5px;
+    }
+    .foot {
+      margin-top: 1.1mm;
+      padding-top: 0.8mm;
+      border-top: 0.55px dashed #a9b2c6;
+      font-size: 5.5pt;
+      color: #3e475e;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; margin: 0; }
+      .toolbar { display: none !important; }
+      .sheet {
+        width: 100%;
+        height: 100%;
+        box-shadow: none;
+        padding: 0;
+        margin: 0;
+        overflow: visible;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <strong>Шпаргалка АиСД — 1 лист A4 (альбомная)</strong>
+      <span class="meta"> · Все основные сложные доказательства (23 блока) · Отключите «Колонтитулы» в печати</span>
+    </div>
+    <button onclick="window.print()">🖨 Печать / PDF (1 лист A4)</button>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="sheet-head">
+      <h1>АиСД — все основные сложные доказательства (1-й семестр, 2026)</h1>
+      <div class="bd-strip"><b>б/д (6 фактов):</b> #6 Эратосфен $O(n\log\log n)$ · #7 Ферма/Эйлер · #17 Heapify $O(n)$ · #18–19 ср. QS/QSel · #25 Бине · #27 ср. высота Treap</div>
+    </div>
+
+    <div class="cols">
+      <!-- COLUMN 1: Основы, ТЧ, Амортизация, Сортировки, MoM -->
+      <div class="col">
+        <div class="card">
+          <h2><span>Без порога $N$ и $\max(f,g)=\Theta(f+g)$</span><span class="num">#1</span></h2>
+          <p><b>Без $N$</b> ($f,g&gt;0$): $(\Leftarrow)$ $C=C',N=1$. $(\Rightarrow)$ $C'=\max\{C,\frac{f(1)}{g(1)},\dots,\frac{f(N)}{g(N)}\}$; при $n\le N$ верно $\frac{f(n)}{g(n)}\le C'$, при $n&gt;N$ верно $f\le Cg\le C'g$.</p>
+          <p><b>$\max(f,g)$:</b> $f+g=\max+\min$, $0&lt;\min\le\max\implies \frac12(f+g)\le\max(f,g)\le f+g$ ($C_1=\frac12,C_2=1,N=1$).</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Мастер-теорема: $T(n)=aT(n/b)+O(n^c)$</span><span class="num">#1</span></h2>
+          <p>Дерево глубины $H=\log_b n$: на ур. $k$ ровно $a^k$ задач размера $n/b^k$, работа $W_k=a^k\cdot O((n/b^k)^c)=O(n^c q^k)$, где $q=a/b^c$. Сумма $T(n)=O(n^c\sum_{k=0}^{H}q^k)$:</p>
+          <ul>
+            <li>$q&lt;1$ ($c&gt;\log_b a$): $\sum q^k\le\frac{1}{1-q}=O(1)\implies O(n^c)$.</li>
+            <li>$q=1$ ($c=\log_b a$): $H+1$ ед. $\implies O(n^c\log n)$.</li>
+            <li>$q&gt;1$ ($c&lt;\log_b a$): $\Theta(q^H)=\Theta\bigl(\frac{a^{\log_b n}}{(b^{\log_b n})^c}\bigr)=\Theta\bigl(\frac{n^{\log_b a}}{n^c}\bigr)\implies O(n^{\log_b a})$.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2><span>Мультипликативность $\varphi(n)$</span><span class="num">#5</span></h2>
+          <p>Пусть $\gcd(a,b)=1$. Рассмотрим $f:\mathbb{Z}_{ab}\to\mathbb{Z}_a\times\mathbb{Z}_b$, $f(x)=(x\bmod a,\,x\bmod b)$. <b>Инъекция:</b> $f(x_1)=f(x_2)\Rightarrow a,b\mid(x_1-x_2)\Rightarrow ab\mid(x_1-x_2)$; т.к. $|x_1-x_2|&lt;ab$, то $x_1=x_2$. Размеры равны $ab\Rightarrow$ <b>биекция</b>. Т.к. $\gcd(x,ab)=1\iff\gcd(x,a)=1\wedge\gcd(x,b)=1$, то $\varphi(ab)=\varphi(a)\varphi(b)$. В купе с $\varphi(p^\alpha)=p^\alpha-p^{\alpha-1}$ даёт $\varphi(n)=n\prod_{p\mid n}(1-1/p)$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Линейное решето Эратосфена — $\Theta(n)$</span><span class="num">#6</span></h2>
+          <p>Для $i=2..n$ перебираем простые $p\le\operatorname{lp}(i)$ (при $p&gt;\operatorname{lp}(i)$ делаем <code>break</code>), ставим $\operatorname{lp}(p\cdot i)=p$. <b>Единственность:</b> для составного $x=p\cdot i$ с $p\le\operatorname{lp}(i)$ любой $q\mid i$ имеет $q\ge\operatorname{lp}(i)\ge p\Rightarrow p=\operatorname{lp}(x)$ и $i=x/\operatorname{lp}(x)$ однозначно. Значит каждое составное пишется 1 раз, и <code>break</code> $\le n$ раз $\implies\Theta(n)$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Обратный в $\mathbb{Z}_m$, Евклид и РАЕ</span><span class="num">#7–8</span></h2>
+          <p><b>Критерий:</b> $(\Rightarrow)$ $ab+km=1\Rightarrow\gcd(a,m)\mid 1\Rightarrow\gcd(a,m)=1$. $(\Leftarrow)$ Безу: $ax+my=1\Rightarrow x\equiv a^{-1}\pmod m$.</p>
+          <p><b>Время Евклида:</b> $a\bmod b&lt;a/2$ (если $b\le a/2$, то $r&lt;b\le a/2$; если $b&gt;a/2$, то $r=a-b&lt;a/2$). За 2 шага аргумент падает $&gt;2\times\implies O(\log\min(a,b))$.</p>
+          <p><b>РАЕ:</b> из $bx_1+(a-\lfloor a/b\rfloor b)y_1=g\implies a y_1 + b(x_1-\lfloor a/b\rfloor y_1)=g$, т.е. $x=y_1,\; y=x_1-\lfloor a/b\rfloor y_1$.</p>
+        </div>
+
+        <div class="card g">
+          <h2><span>Амортизация: монетки и потенциалы</span><span class="num">#9–10</span></h2>
+          <p><b>Потенциал:</b> $a_i=t_i+\Phi_i-\Phi_{i-1}\implies\sum a_i=\sum t_i+\Phi_n-\Phi_0$; при $\Phi_n\ge\Phi_0$ имеем $\sum t_i\le\sum a_i$.</p>
+          <p><b><code>push_back</code> ($\times 2$):</b> $\Phi=2s-c\ge 0$ (после реаллок. $s=c/2\Rightarrow\Phi=0$). Без реаллок.: $t=1,\Delta\Phi=+2\Rightarrow a=3$. С реаллок. ($s=c\to c+1,\,c\to 2c$): $t=c+1$, $\Phi_{\text{до}}=c$, $\Phi_{\text{после}}=2$, $\Delta\Phi=2-c\Rightarrow a=(c+1)+(2-c)=3=O^*(1)$. <b>Сжатие:</b> при $s\le c/4$ ($\Phi=|2s-c|$), иначе при $c/2$ будут «качели» $\Theta(n)$.</p>
+          <p><b>Монетки:</b> кладём $3$ на вставку ($1$ на себя, $2$ в банк на себя и зеркального). При переполнении $c/2$ новых эл. накопили $2\cdot(c/2)=c$ монет — ровно на копирование.</p>
+        </div>
+
+        <div class="card g">
+          <h2><span>Очередь на 2 стеках (ассоц. оп.)</span><span class="num">#12</span></h2>
+          <p>В <code>in</code> храним <code>agg = prev ∘ x</code>, в <code>out</code> (после перелива) — <code>agg = x ∘ prev</code>. Ответ: <code>out.top.agg ∘ in.top.agg</code> (порядок важен!). <b>Амортизация:</b> $\Phi=2|S_{\text{in}}|$. <code>push</code>: $t=1,\Delta\Phi=2\Rightarrow a=3$. Перелив $k$ эл.: $t=k,\Delta\Phi=-2k\Rightarrow a=-k\le 0$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Нижняя граница сортировок сравнениями</span><span class="num">#13</span></h2>
+          <p>Перестановок $n!\implies$ в дереве решений листьев $L\ge n!$. В бинарном дереве высоты $h$ листьев $\le 2^h\implies 2^h\ge n!\implies h\ge\log_2(n!)=\sum_{k=1}^{n}\log_2 k\ge\sum_{k=\lceil n/2\rceil}^{n}\log_2 k\ge\frac{n}{2}\log_2\frac{n}{2}=\Omega(n\log n)$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Инверсии в MergeSort</span><span class="num">#14</span></h2>
+          <p>Пары делятся на внутри $L$, внутри $R$ и кросс-пары. Сортировка половин не меняет кросс-пары. При слиянии, когда $R[j]&lt;L[i]$, все $L[0..i-1]\le R[j]$, а все $L[i..\text{mid}-1]&gt;R[j]$ (их $\text{mid}-i$). Ставить <code>L[i] &lt;= R[j]</code> — критично для стабильности и инверсий!</p>
+        </div>
+      </div>
+
+      <!-- COLUMN 2: Куча, MoM, AVL, Splay, B-дерево -->
+      <div class="col">
+        <div class="card">
+          <h2><span>Высота бинарной пирамиды</span><span class="num">#15</span></h2>
+          <p>На полных уровнях $0..h-1$ ровно $2^h-1$ узлов; на последнем $h$ — от $1$ до $2^h$. Значит $2^h\le n\le 2^{h+1}-1&lt;2^{h+1}\implies h\le\log_2 n&lt;h+1\implies h=\lfloor\log_2 n\rfloor$. <code>SiftUp/Down</code> — $\pm 1$ ур. за $O(1)\implies O(\log n)$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Медиана медиан (BFPRT) — $\Theta(n)$</span><span class="num">#20–21</span></h2>
+          <p>Группы по $5$, медиана медиан $x$. Половина групп ($\ge n/10$) имеют медиану $\le x$; в каждой такой группе $\ge 3$ эл. $\le$ медианы $\implies\ge\frac{3n}{10}$ эл. $\le x$. Симметрично $\ge\frac{3n}{10}$ эл. $\ge x$. В любую сторону уйдёт $\le n-\frac{3n}{10}=\frac{7n}{10}$ эл.</p>
+          <p><b>Индукция:</b> $T(n)\le T(n/5)+T(7n/10)+cn\le C(\frac{1}{5}+\frac{7}{10})n+cn=0.9Cn+cn\le Cn$ при $C\ge 10c\implies T(n)=\Theta(n)$.</p>
+          <p><b>Дет. QuickSort (#21):</b> сумма размеров на уровне $\le n$ (работа $\le cn$); макс. ветка $\le\frac{7}{10}n\implies H\le\log_{10/7}n\implies T(n)=O(n\log n)$ (и $\Omega$).</p>
+        </div>
+
+        <div class="card v">
+          <h2><span>Высота AVL-дерева и $\le 1$ поворот Insert</span><span class="num">#25–26</span></h2>
+          <p>Соглашение: $h(\varnothing)=-1,\;\Delta(v)=h(L)-h(R)\in\{-1,0,1\}$. Мин. число узлов: $N(h)=N(h-1)+N(h-2)+1$, база $N(-1)=0,\,N(0)=1$. Индукцией: $N(h)=F_{h+3}-1$ ($(F_{h+2}-1)+(F_{h+1}-1)+1=F_{h+3}-1$). По Бине (б/д) $F_k\approx\varphi^k/\sqrt{5}\;(\varphi=\frac{1+\sqrt5}{2})\implies n\ge\frac{\varphi^{h+3}}{\sqrt5}-1\implies h&lt;1.44\log_2(n+2)=O(\log n)$.</p>
+          <p><b>Insert:</b> если у узла до вставки была высота $H$, дисбаланс $\pm 2$ возникает при росте одного из поддеревьев до $H+1$; любой из 4 поворотов (случай $\Delta(\text{child})=\pm 1$) возвращает высоту ровно к $H\implies$ балансы всех предков не меняются ($\le 1$ поворот). В <code>Erase</code> возможен $\Delta(\text{child})=0$ (малый пов., высота не падает — стоп; иначе каскад до $O(\log n)$).</p>
+        </div>
+
+        <div class="card v">
+          <h2><span>Splay-дерево: полный вывод Access Lemma</span><span class="num">#28</span></h2>
+          <p>Потенциал $\Phi(T)=\sum_{v\in T} r(v)$, где $r(v)=\log_2 C(v)$, $C(v)=|T_v|$. Штрих — после шага. Во всех шагах $x$ встаёт на место верхнего узла: $r'(x)=r(p)$ (<code>zig</code>) или $r'(x)=r(g)$ (двойные шаги). Меняются ранги только у $\{x,p\}$ или $\{x,p,g\}$.</p>
+          <p><b>Лемма (AM–GM):</b> если $a,b&gt;0$ и $a+b\le c$, то $\sqrt{ab}\le\frac{a+b}{2}\le\frac{c}{2}\implies ab\le\frac{c^2}{4}\implies \log_2 a+\log_2 b\le 2\log_2 c-2$.</p>
+          <ol>
+            <li><b><code>zig</code></b> ($t=1$): $a=1+r'(x)+r'(p)-r(x)-r(p)\stackrel{r'(x)=r(p)}{=}1+r'(p)-r(x)$. Т.к. $r'(p)\le r'(x)$ и $r'(x)-r(x)\ge 0$: $a\le 1+r'(x)-r(x)\le 1+3(r'(x)-r(x))$.</li>
+            <li><b><code>zig-zig</code></b> ($t=2$, сначала $p$, потом $x$): $a=2+r'(p)+r'(g)-r(x)-r(p)\le 2+r'(x)+r'(g)-2r(x)$ (т.к. $r'(p)\le r'(x)$ и $r(p)\ge r(x)$). Поддеревья $T_x$ (до) и $T'_g$ (после) не пересекаются и лежат в $T'_x\implies C(x)+C'(g)\le C'(x)$. По лемме: $r(x)+r'(g)\le 2r'(x)-2\implies r'(g)\le 2r'(x)-r(x)-2$. Подставляем: $a\le 2+r'(x)+(2r'(x)-r(x)-2)-2r(x)=3(r'(x)-r(x))$.</li>
+            <li><b><code>zig-zag</code></b> ($t=2$): $a=2+r'(p)+r'(g)-r(x)-r(p)\le 2+r'(p)+r'(g)-2r(x)$. После шага $p,g$ — дети $x$, т.е. $C'(p)+C'(g)&lt;C'(x)$. По лемме: $r'(p)+r'(g)\le 2r'(x)-2\implies a\le 2+(2r'(x)-2)-2r(x)=2(r'(x)-r(x))\le 3(r'(x)-r(x))$.</li>
+          </ol>
+          <p><b>Телескоп:</b> <code>zig</code> бывает $\le 1$ раз (в конце). Сумма: $a(\text{Splay})\le 1+\sum 3(r_i(x)-r_{i-1}(x))=1+3(r_{\text{final}}(x)-r_{\text{init}}(x))\le 1+3\log_2 n=O^*(\log n)$.</p>
+        </div>
+
+        <div class="card v">
+          <h2><span>Операции через Splay — $O^*(\log n)$</span><span class="num">#29</span></h2>
+          <p><code>Find(x)</code>: спуск + обязательный <code>Splay</code> (при неудаче — последнего посещённого!). <code>Split(T,x)</code>: <code>Find(x)</code> + отрезка одного поддерева у корня ($\Delta\Phi_{\text{cut}}\le 0$). <code>Merge(L,R)</code>: <code>Splay(max(L))</code> (справа пусто!) + подвесить $R$ ($\Delta\Phi\le\log_2(n_1+n_2)$). <code>Insert/Erase</code> через <code>Split/Merge</code> — всё $O^*(\log n)$.</p>
+        </div>
+
+        <div class="card v">
+          <h2><span>Глубина $B$-дерева ($B\ge 2$)</span><span class="num">#30</span></h2>
+          <p>Все листья на глубине $h$. В корне $\ge 1$ ключ ($\ge 2$ детей). В остальных узлах $[B-1,\,2B-1]$ ключей и $[B,\,2B]$ детей. На глубине $i\ge 1$ не менее $2B^{i-1}$ узлов по $\ge B-1$ ключей: $n\ge 1+2(B-1)\sum_{i=1}^{h}B^{i-1}=1+2(B-1)\frac{B^h-1}{B-1}=2B^h-1\implies h\le\lfloor\log_B\frac{n+1}{2}\rfloor=O(\log_B n)$. Сверху: $n\le (2B)^{h+1}-1$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Топ-6 ловушек, которые нельзя забыть</span><span class="num">!</span></h2>
+          <ul>
+            <li><b>#1:</b> Без $g(n)&gt;0$ (напр. $\log_2 1=0$) убирать порог $N$ нельзя.</li>
+            <li><b>#10:</b> Сжимать массив при $s=c/2$ нельзя — нужно $s\le c/4$.</li>
+            <li><b>#14:</b> В <code>MergeSort</code> строго <code>L[i] &lt;= R[j]</code> (и стабильность, и инверсии).</li>
+            <li><b>#28:</b> <code>zig-zig</code>: сначала <b>$p$ вокруг $g$</b>, потом <b>$x$ вокруг $p$</b>!</li>
+            <li><b>#29, #36:</b> В Splay <code>Splay(last)</code> при неудачном <code>Find</code>; в ДО с <code>lazy</code> — <code>push</code> в точечном <code>Update</code>!</li>
+            <li><b>#40:</b> <code>SiftDown</code> в биномиальном $B_k$ стоит $\Theta(\log^2 n)$, не $O(\log n)$.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- COLUMN 3: Отрезки, Фенвик, Хеши, Биномиальные и Фибоначчиевы кучи -->
+      <div class="col">
+        <div class="card">
+          <h2><span>Sparse Table и ДО за $O(\log n)$</span><span class="num">#34–35</span></h2>
+          <p><b>ST:</b> <code>len</code> $=r-l+1$, $k=\lfloor\log_2\text{len}\rfloor\implies 2^k\le\text{len}\le 2\cdot 2^k-1$. Блоки $[l,\,l+2^k-1]$ и $[r-2^k+1,\,r]$: $r-2^k+1\le l+2^k-1&lt;l+2^k\le r+1$ — нет ни дырок, ни вылетов. По идемпотентности ($x\circ x=x$) пересечение не портит ответ (коммутативность не нужна!). Построение/память: $\le n(\lfloor\log_2 n\rfloor+1)=O(n\log n)$.</p>
+          <p><b>ДО:</b> <code>Build</code>: $T(n)=2T(n/2)+O(1)\implies O(n)$ и $2n-1&lt;4n$ узлов. <code>Query(l,r)</code>: на каждом уровне глубины $d$ не более $2$ вершин <i>частично</i> пересекают $[l,r]$ (те, что содержат границы $l$ и $r$). Каждая порождает $\le 2$ вызова $\implies\le 4$ узлов на уровень $\implies O(\log n)$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Дерево Фенвика (0-индексация)</span><span class="num">#38</span></h2>
+          <p>$f(x)=x\mathbin{\&}(x+1)$ (сброс хвостовых <code>1</code>), $g(x)=x\mathbin{|}(x+1)$ (прав. <code>0→1</code>). <code>T[i]</code> хранит сумму на $[f(i),\,i]$.</p>
+          <p><b><code>PrefixSum(r)</code>:</b> идём $i'=f(i)-1$. Отрезки примыкают вплотную до $f(i)=0$ ($i'=-1$). В двоичной записи $i+1$: если $i=\dots 101\dots 1$, то $f(i)=\dots 100\dots 0$, $f(i)-1=\dots 011\dots 1$ — каждый шаг сбрасывает самую правую <code>1</code> в $i+1$! Шагов $\le\operatorname{popcount}(r+1)\le\lfloor\log_2 n\rfloor+1$.</p>
+          <p><b><code>Add(pos, Δ)</code>:</b> нужно обойти все $j\in[0,n-1]$, для которых $f(j)\le\text{pos}\le j$. Пусть $j=P0\underbrace{1\dots 1}_{p}$, тогда $f(j)=P0\underbrace{0\dots 0}_{p}$. Неравенство $f(j)\le\text{pos}\le j$ равносильно тому, что старшие биты $P0$ у $\text{pos}$ и $j$ совпадают, а в хвосте из $p$ бит у $\text{pos}$ — любые биты. Шаг $g$ заменяет самый правый <code>0</code> на <code>1</code>, не трогая $P0$, и ровно за число нулей в хвосте приводит $\text{pos}$ к $j$. Каждый шаг $+1$ единица $\implies O(\log n)$.</p>
+        </div>
+
+        <div class="card">
+          <h2><span>Хеш-таблица на цепочках</span><span class="num">#39</span></h2>
+          <p>Простое равномерное хеширование: $\mathbb{P}[h(k)=j]=\frac{1}{m}$ для каждого $j\in\{0..m-1\}$. Пусть $n_j$ — длина $j$-й цепочки, $\sum n_j=n$, $\alpha=n/m$: $\mathbb{E}[n_{h(k)}]=\sum_{j=0}^{m-1}n_j\cdot\frac{1}{m}=\frac{n}{m}=\alpha$. Среднее время поиска/удаления: $O(1+\alpha)$.</p>
+        </div>
+
+        <div class="card g">
+          <h2><span>Биномиальные деревья $B_k$ и куча</span><span class="num">#40–41</span></h2>
+          <p><b>Индукция по $k$:</b> $B_0$ — 1 узел; $B_k=\text{link}(B_{k-1},B_{k-1})\implies |B_k|=2^{k-1}+2^{k-1}=2^k$, $h=k$. На глубине $i$ число узлов: $D(k,i)=D(k-1,i)+D(k-1,i-1)=\binom{k-1}{i}+\binom{k-1}{i-1}=\binom{k}{i}$ (Паскаль). <code>SiftDown</code> в $B_k$: $k+(k-1)+\dots+1=\Theta(\log^2 n)$.</p>
+          <p><b>Ленивая бином. куча (метод жетонов):</b> 1 жетон на новый корень оплачивает его <code>link</code>. При <code>ExtractMin</code>: $t$ корней, удалили минимум степени $d\le\log_2 n$, его $d$ детей получили жетоны ($O(\log n)$), после $\ell$ связываний осталось $r\le\log_2 n+1$ корней: $\ell=t-1+d-r$. Все $\ell$ связываний оплачены жетонами $\implies O^*(\log n)$.</p>
+        </div>
+
+        <div class="card r">
+          <h2><span>Фибоначчиева куча: оценка $D(n)=O(\log n)$</span><span class="num">#43</span></h2>
+          <p>Выпишем текущих детей $y_1,\dots,y_d$ узла $x$ в порядке последнего присоединения к $x$. Когда прицепляли $y_i$, дети $y_1,\dots,y_{i-1}$ уже были у $x\implies\deg(x)\ge i-1\implies$ при связывании $\deg(y_i)\ge i-1$. Пока $y_i$ под $x$, он мог потерять $\le 1$ ребёнка (правило меток!) $\implies\deg(y_i)\ge\max(0,\,i-2)$.</p>
+          <p>Пусть $L_d$ — мин. размер поддерева степени $\ge d$: $L_0=1$, $L_d=1+\sum_{i=1}^{d}L_{\max(0,i-2)}$. Сравнивая $d$ и $d-1$: $L_0=1,\,L_1=2,\,L_d=L_{d-1}+L_{d-2}=F_{d+2}$. Т.к. $L_d$ возрастает, $L_d\ge 2L_{d-2}$ (каждые 2 шага размер $\ge 2\times$) $\implies n\ge\operatorname{size}(x)\ge L_d\ge 2^{\lfloor d/2\rfloor}\implies D(n)\le 2\log_2 n+1=O(\log n)$ (точнее $\lfloor\log_\varphi n\rfloor$).</p>
+        </div>
+
+        <div class="card r">
+          <h2><span>Фибоначчиева куча: потенциал $\Phi=t+2m$</span><span class="num">#42–44</span></h2>
+          <p>$t$ — число корней, $m$ — число отмеченных (<code>mark=true</code>) узлов. <code>GetMin/Merge</code>: $\Delta\Phi=0\implies O(1)$. <code>Insert</code>: $\Delta t=+1,\Delta\Phi=+1\implies O(1)$.</p>
+          <p><b><code>ExtractMin</code>:</b> до удаления $t_0$ корней, степень минимума $d\le D(n)$, выполнено $\ell$ связываний, осталось $r\le D(n)+1$ корней: $r=t_0-1+d-\ell$. Новых меток нет ($\Delta m\le 0$), значит $\Delta\Phi\le r-t_0=d-1-\ell$. Работа $c=\ell+O(D(n)+1)\implies a=c+\Delta\Phi\le\ell+O(D(n)+1)+d-1-\ell=O(D(n)+1)=O^*(\log n)$.</p>
+          <p><b><code>DecreaseKey</code> ($k\ge 1$ отсечений):</b> работа $c\le c_0+k$. В корни ушло $k$ узлов ($\Delta t=+k$). У всех $k-1$ каскадных узлов метка снята ($-(k-1)$); в конце каскада $\le +1$ новая метка (на корне остановки — $0$), у 1-го узла метка могла лишь исчезнуть $\implies\Delta m\le 1-(k-1)=2-k$. Итого $\Delta\Phi=\Delta t+2\Delta m\le k+2(2-k)=4-k\implies a=c+\Delta\Phi\le(c_0+k)+(4-k)=c_0+4=O^*(1)$.</p>
+          <p class="note"><b>Почему 2 перед $m$?</b> При $\Phi=t+m$ каскад дал бы $\Delta\Phi=+1-1=0$ (не оплатит $+k$). Без меток строятся «звёзды» $S_0..S_{k-1}$ со степенью $\Theta(\sqrt{n})$.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>МФТИ ВШПИ · АиСД 1-й семестр · 44 билета</span>
+      <span>Подробный тренажёр: <code>Экзамен_АиСД_2026.html</code> · Сводка: <code>99_Шпаргалка_асимптотик_и_инвариантов.md</code></span>
+    </div>
+  </div>
+</body>
+</html>
